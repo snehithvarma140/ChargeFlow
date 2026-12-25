@@ -42,3 +42,9 @@ export function rankStations(stations, origin, connector, maxRange) {
     .sort((a,b)=>({matches:0,any:0,unknown:1,"no-match":2}[a.compatibility]-{matches:0,any:0,unknown:1,"no-match":2}[b.compatibility])||(a.distanceKm-b.distanceKm))
     .map(s=>({...s,withinEstimatedRange:s.distanceKm*1.25<=maxRange}));
 }
+
+export function nextAlternative(stations,selected){
+ if(!selected)return null;
+ const others=stations.filter(s=>s.id!==selected.id&&Number.isFinite(s.distanceKm)).sort((a,b)=>a.distanceKm-b.distanceKm);
+ return others.find(s=>s.distanceKm>=selected.distanceKm)??others[0]??null;
+}

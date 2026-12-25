@@ -1,4 +1,4 @@
-import { CITIES, distanceKm } from "./ev.mjs";
+import { CITIES, distanceKm, nextAlternative } from "./ev.mjs";
 import { nextSlots, reserveSlot, SLOT_MS } from "./booking.mjs";
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;return x;};
@@ -71,11 +71,20 @@ $("city").addEventListener("change",()=>{if(CITIES[$("city").value]){origin={...
 $("locate").addEventListener("click",requestLocation);$("reload").addEventListener("click",fetchStations);$("station-search").addEventListener("input",renderResults);
 $("zoom-in").onclick=()=>map?.zoomIn();$("zoom-out").onclick=()=>map?.zoomOut();$("recenter").onclick=()=>map?.setView([origin.lat,origin.lon],13);
 $("toggle-nearby").onclick=()=>{const list=$("station-list");list.hidden=!list.hidden;$("toggle-nearby").setAttribute("aria-expanded",String(!list.hidden));$("toggle-nearby").textContent=list.hidden?"+":"−";};
-function closePanel(){selected=null;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=true;routeLayer?.clearLayers();}
+function closePanel(){$("alternative-island").hidden=true;document.querySelector(".map-app").classList.remove("has-alternative");selected=null;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=true;routeLayer?.clearLayers();}
 $("close-panel").onclick=()=>{closePanel();renderResults();};document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("detail-panel").hidden){closePanel();renderResults();}});
 function heading(text){return e("h3",text,"section-label");}
 function metric(label,value){const x=e("div",null,"metric");x.append(e("small",label),e("strong",value));return x;}
-function openStation(station){selected=station;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=false;$("detail-panel").scrollTop=0;routeLayer?.clearLayers();if(map){const width=innerWidth>700?400:0;map.setView([station.lat,station.lon],Math.max(13,map.getZoom()));if(width)map.panBy([width/3,0],{animate:false});}renderDetails();renderResults();}
+function renderAlternative(){
+ const alt=nextAlternative(positions,selected);
+ const island=$("alternative-island");island.hidden=!alt;document.querySelector(".map-app").classList.toggle("has-alternative",!!alt);
+ if(!alt)return;
+ $("alternative-name").textContent=alt.name;
+ const extra=alt.distanceKm-selected.distanceKm;
+ $("alternative-distance").textContent=alt.distanceKm.toFixed(1)+" km from you · "+(extra>=0?"+"+extra.toFixed(1)+" km farther":Math.abs(extra).toFixed(1)+" km closer")+" (straight-line)";
+ island.onclick=()=>openStation(alt);
+}
+function openStation(station){selected=station;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=false;$("detail-panel").scrollTop=0;routeLayer?.clearLayers();if(map){const width=innerWidth>700?400:0;map.setView([station.lat,station.lon],Math.max(13,map.getZoom()));if(width)map.panBy([width/3,0],{animate:false});}renderDetails();renderResults();renderAlternative();}
 function renderDetails(){
  const s=selected;if(!s)return;
  const box=$("detail-content");box.replaceChildren();

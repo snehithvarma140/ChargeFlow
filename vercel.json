@@ -1,1 +1,1 @@
-{"version":2,"buildCommand":null,"outputDirectory":"public","functions":{"api/stations.js":{"maxDuration":60,"includeFiles":"data/bee-stations.json.gz"}}}
+{"version":2,"framework":null,"buildCommand":"","outputDirectory":"public","functions":{"api/stations.js":{"maxDuration":60,"includeFiles":"data/bee-stations.json.gz"}}}
