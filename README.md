@@ -1,21 +1,23 @@
 # ChargeFlow ⚡
 
-A mobile-first EV charging and journey assistant. This independent student project focuses on Andhra Pradesh first and supports several Indian cities.
+A map-first mobile web application for exploring EV charging stations. The map opens at the user's precise browser location when they grant permission, otherwise a clearly labelled city reference point. Select a glowing EV marker to reveal a navy glass information and trial-booking panel.
 
-## Features
-- Charging-station discovery using public OpenStreetMap data (Overpass API), city or explicit browser location.
-- Connector filtering and approximate distance-based ranking with unknown occupancy (never fabricates live availability).
-- Editable vehicle profile, usable range with reserve, estimated charging time and user-entered cost.
-- City-to-city routing using OSRM when available. Surface estimates and source limitations.
-- Browser-local saved stations and vehicle preferences.
+## Working features
+- Real public station locations from the Bureau of Energy Efficiency's published charging-station list in selected Andhra Pradesh areas. Overpass/OpenStreetMap lookup for other areas when available.
+- Closest-station ordering by great-circle distance and actual OSRM driving routes (no live traffic).
+- Station connector information from the source, map search, location permission and manual city fallback.
+- Explicitly simulated port availability, waiting times, rates and 30-minute reservation flow. Bookings persist and prevent overlapping reservations in the same browser. No actual reservations, payments or live occupancy.
+- Responsive, full-screen night map with glass panels, current-location car marker and blue/green station markers for demo status.
 
 ## Run
-Node.js 22+ is required, no runtime npm dependencies.
+Requires Node.js 22+; no runtime npm packages.
 ```sh
 npm test
 npm run dev
 ```
-Open http://localhost:3000. Vercel static output is `public/` and serverless endpoints are under `api/`.
+Open http://localhost:3000. Vercel output is `public/` and functions are under `api/`.
 
-## Data & limitations
-Station mapping © OpenStreetMap contributors; see https://www.openstreetmap.org/copyright. Tiles display attribution; Overpass and routing are public community services with fair-use limits. Requests are bounded and station responses cached in memory for 10 minutes. No guaranteed completeness, real-time traffic, tariffs, charger occupancy, or reservation ability. OSRM is a community demo routing service, not a commercial SLA. Never assume an unlisted or unverified charger is unavailable or available. Always confirm connector, operating hours and access with the operator. Geolocation requires explicit browser permission. No location history is retained by the application.
+## Data and limitations
+- [BEE public station list](https://beeindia.gov.in/WriteReadData/RTF1984/EV_PCS_Data_29277.pdf) (PDF metadata February 2026, retrieved December 25, 2026). The factual coordinate and connector subset was extracted using `scripts/extract-bee.py`; 350 deduplicated records within selected AP city areas, with source pages (compressed JSON; reproduce using the extraction script then gzip). Listing may be outdated or incomplete. Source fields are not proof of present operation. No real-time occupancy data is claimed.
+- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) supply tiles and alternate public station discovery, and [OSRM](https://project-osrm.org/) supplies driving route estimates. Community service limits apply; API errors are surfaced rather than invented locations. No guarantee of production availability.
+- Location is queried only after browser permission; no location history is stored. Demo bookings remain in the browser. Real bookings require an authorized charge-point operator's inventory/availability/booking API, server-side concurrency guarantees, real pricing, and authentication.
