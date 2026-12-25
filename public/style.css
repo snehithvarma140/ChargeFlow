@@ -50,3 +50,9 @@ select,.btn,.clear,.port,.booking-row,.slot{background:rgba(24,67,49,.42);border
 .station-marker span{display:none}.station-marker:before{content:"";position:absolute;inset:-16px;border-radius:50%;background:radial-gradient(circle,#6effb34d 0%,#45f39925 40%,transparent 72%);pointer-events:none}
 .station-marker.selected,.station-marker:hover{box-shadow:0 0 0 4px rgba(148,255,202,.35),0 0 12px 4px #b7ffd8,0 0 32px 13px #49f9a16e}
 @media(prefers-reduced-motion:reduce){.station-marker{transition:none}}
+
+/* Charging bolt floats over a diffuse emerald halo, no pin or circle. */
+.station-marker,.station-marker.free-marker{position:absolute;left:0;top:12px;width:38px;height:38px;display:grid;place-items:center;transform:none;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+.station-marker:before{content:"";position:absolute;inset:-9px;border-radius:50%;background:radial-gradient(circle,rgba(92,255,151,.52) 0%,rgba(41,231,130,.25) 34%,rgba(28,218,112,.10) 52%,transparent 74%);filter:blur(4px);pointer-events:none}
+.station-marker span{display:block;position:relative;z-index:1;transform:none;font-family:system-ui,sans-serif;font-size:32px;line-height:1;font-weight:900;color:#b3ffcc;text-shadow:0 0 4px #baffd3,0 0 11px #39f88c,0 0 19px #25ee79}
+.station-marker.selected,.station-marker:hover{box-shadow:none}.station-marker.selected:before,.station-marker:hover:before{inset:-15px;background:radial-gradient(circle,rgba(143,255,188,.66) 0%,rgba(58,240,136,.28) 37%,transparent 75%);filter:blur(4px)}.station-marker.selected span{color:#e6fff0;text-shadow:0 0 6px #fff,0 0 15px #5bffa4,0 0 26px #4dff9b}
