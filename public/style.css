@@ -29,3 +29,18 @@
 @keyframes charge-flow{to{stroke-dashoffset:-14}}@keyframes pulse-charge{50%{opacity:.45}}
 @media(max-width:700px){.demo-labelled{display:none}.alternative-island{top:132px;z-index:710}.map-controls{top:132px}.has-alternative .map-controls{top:218px}.has-alternative .detail-panel{max-height:65dvh}.bay-grid{gap:4px}.bay{padding:4px 1px 6px}}
 @media(prefers-reduced-motion:reduce){.charge-cable,.charge-pulse{animation:none}}
+
+/* Emerald electric-mobility palette for interface chrome only; map tiles and marker colors unchanged. */
+:root{--muted:#b0c9bd;--text:#f2faf6;--edge:rgba(191,244,216,.26)}
+.glass,.topbar,.map-controls{background:linear-gradient(145deg,rgba(35,75,58,.34),rgba(8,28,24,.51));border-color:rgba(195,247,219,.27);box-shadow:0 12px 36px rgba(0,12,11,.39),inset 0 1px 0 rgba(255,255,255,.12)}
+.detail-panel{background:linear-gradient(145deg,rgba(36,79,60,.35),rgba(6,28,23,.61))}
+.alternative-island{background:linear-gradient(145deg,rgba(31,100,74,.39),rgba(8,37,31,.53));border-color:#9ff3ce69}
+.brand span:not(.brand-icon){color:#a0ffc8}.brand small,.eyebrow,.alt-text small,.detail-distance,.slot-tariff,.pill,.demo-labelled{color:#a6f6cd}
+.brand-icon{background:linear-gradient(150deg,#52a88085,#153a2c);color:#c4ffe2;border-color:#95eac569;box-shadow:0 0 24px #69ffb430}
+.pill i{background:#8ffbc5;box-shadow:0 0 12px #8ffbc5}.search{background:#0b211a72;color:#a7ead0;border-color:#87d4b446}.search input::placeholder{color:#a5c6b7}
+select,.btn,.clear,.port,.booking-row,.slot{background:rgba(24,67,49,.42);border-color:#b6f6d143;color:#edfff5}
+.primary{background:linear-gradient(135deg,#b0ffd2,#49c794);color:#082a1b;border-color:#acffdb;box-shadow:0 0 20px #7cffb02c}
+.close,.alt-arrow,a{color:#b5ffdb}.detail-title{color:#f6fff9}.detail-desc,.tiny-demo,.alt-text>span{color:#d2e8dc}
+.bay{background:rgba(18,56,44,.38);border-color:#b1e6c64a}.bay.available{border-color:#9cffc178}.bay.occupied{border-color:#ffcd8c66}.bay.active{border-color:#a4ffd6;box-shadow:0 0 15px #93fbbd3a}
+.charger-body{fill:#285447;stroke:#9feac7}.charger-screen{fill:#91ffbc;filter:drop-shadow(0 0 3px #9bffd5)}.charger-foot{fill:#a4d8c3}.car-body{fill:#557a73;stroke:#c1e8d7}.car-window{fill:#203f3b;stroke:#a0c6b7}.charge-cable{stroke:#a0ffcf}.charge-pulse{fill:#c1ffdc;filter:drop-shadow(0 0 4px #9bffcf)}
+.slot-tariff{background:#22513e60;border-color:#b5ffe04c}.slot.selected{background:#246c4d;color:#d8ffeb}.map-controls button:hover{background:#4f87685d}.toast{color:#edfff6}
