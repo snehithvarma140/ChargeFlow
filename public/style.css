@@ -44,3 +44,9 @@ select,.btn,.clear,.port,.booking-row,.slot{background:rgba(24,67,49,.42);border
 .bay{background:rgba(18,56,44,.38);border-color:#b1e6c64a}.bay.available{border-color:#9cffc178}.bay.occupied{border-color:#ffcd8c66}.bay.active{border-color:#a4ffd6;box-shadow:0 0 15px #93fbbd3a}
 .charger-body{fill:#285447;stroke:#9feac7}.charger-screen{fill:#91ffbc;filter:drop-shadow(0 0 3px #9bffd5)}.charger-foot{fill:#a4d8c3}.car-body{fill:#557a73;stroke:#c1e8d7}.car-window{fill:#203f3b;stroke:#a0c6b7}.charge-cable{stroke:#a0ffcf}.charge-pulse{fill:#c1ffdc;filter:drop-shadow(0 0 4px #9bffcf)}
 .slot-tariff{background:#22513e60;border-color:#b5ffe04c}.slot.selected{background:#246c4d;color:#d8ffeb}.map-controls button:hover{background:#4f87685d}.toast{color:#edfff6}
+
+/* A station is a location, not a live availability indicator. Every station has a green luminous point. */
+.station-marker,.station-marker.free-marker{position:absolute;left:10px;top:22px;width:18px;height:18px;border-radius:50%;transform:none;display:block;background:radial-gradient(circle at 43% 38%,#defff0 0%,#a7ffcb 24%,#43f390 62%,#00b967 100%);border:1.5px solid #c4ffdc;box-shadow:0 0 5px #bcffd8,0 0 13px 4px #51ff9baf,0 0 25px 9px #29e58b50;transition:box-shadow .2s}
+.station-marker span{display:none}.station-marker:before{content:"";position:absolute;inset:-16px;border-radius:50%;background:radial-gradient(circle,#6effb34d 0%,#45f39925 40%,transparent 72%);pointer-events:none}
+.station-marker.selected,.station-marker:hover{box-shadow:0 0 0 4px rgba(148,255,202,.35),0 0 12px 4px #b7ffd8,0 0 32px 13px #49f9a16e}
+@media(prefers-reduced-motion:reduce){.station-marker{transition:none}}
