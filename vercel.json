@@ -1,1 +1,40 @@
-{"version":2,"framework":null,"buildCommand":"","outputDirectory":"public","functions":{"api/stations.js":{"maxDuration":60,"includeFiles":"data/bee-stations.json.gz"}}}
+{
+  "version": 2,
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "public",
+  "functions": {
+    "api/stations.js": {
+      "maxDuration": 60,
+      "includeFiles": "data/bee-stations.json.gz"
+    }
+  },
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
+}

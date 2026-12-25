@@ -55,3 +55,6 @@ select,.btn,.clear,.port,.booking-row,.slot{background:rgba(24,67,49,.42);border
 /* User location is intentionally distinct from green charger dots. */
 .car-marker{width:46px;height:46px;border-radius:50%;background:#0c376a;border:2px solid #d7f4ff;box-shadow:0 0 0 9px rgba(99,184,255,.26),0 0 22px #75bbffac;display:grid;place-items:center}.car-marker svg{width:29px;height:29px;fill:#f0fbff}
 .location-map-label{background:rgba(7,26,42,.90)!important;border:1px solid #b3e4fb88!important;color:#f5fcff!important;box-shadow:0 3px 12px #020e19aa!important;border-radius:8px!important;padding:4px 7px!important;font-size:10px!important;font-weight:700;letter-spacing:.3px}.location-map-label:before{display:none}
+
+#install-app[hidden]{display:none!important}#install-app{border-color:#adf7cb70;color:#b9ffdb;white-space:nowrap}
+@media(max-width:390px){#install-app{font-size:10px;padding:7px 8px}}

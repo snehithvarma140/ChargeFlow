@@ -4,7 +4,7 @@ import {resolve,extname} from "node:path";
 import {getStations} from "./src/stations.mjs";
 import {routeBetween} from "./api/route.js";
 const root=resolve("public");
-const contentTypes={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".json":"application/json",".webmanifest":"application/manifest+json"};
+const contentTypes={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".json":"application/json",".webmanifest":"application/manifest+json",".png":"image/png"};
 function json(res,code,data){res.writeHead(code,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(data));}
 const server=http.createServer(async(req,res)=>{
  try{

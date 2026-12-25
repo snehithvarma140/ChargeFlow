@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "ChargeFlow — EV Charging Map",
+  "short_name": "ChargeFlow",
+  "description": "Discover real mapped EV charging locations and plan your route. Availability and reservations are demonstrations.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#071325",
+  "theme_color": "#102f25",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

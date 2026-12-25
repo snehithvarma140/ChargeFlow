@@ -4,6 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#071427"><meta name="description" content="ChargeFlow: find EV charging stations near you and plan your next charge.">
 <title>ChargeFlow | Find your next charge</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
 <link rel="stylesheet" href="/style.css">
@@ -15,7 +17,7 @@
 <a href="/" class="brand" aria-label="ChargeFlow home"><span class="brand-icon">ϟ</span><div>Charge<span>Flow</span><small>EV CHARGING NETWORK</small></div></a>
 <div class="header-controls"><label class="search"><span>⌕</span><input id="station-search" placeholder="Search nearby chargers" aria-label="Search station name"></label>
 <select id="city" aria-label="Search by city"></select><button id="locate" class="btn primary" aria-label="Use my current location">◎ <span>Near me</span></button></div>
-<div class="top-right"><span class="pill"><i></i> STATION MAP</span><span class="demo-labelled" title="Real station locations; availability, pricing and reservations are simulated">DEMO STATUS</span><button id="demo-button" class="btn clear" title="Try a simulated reservation">Test booking</button></div>
+<div class="top-right"><button id="install-app" class="btn clear" hidden aria-label="Install ChargeFlow">↓ Install</button><span class="pill"><i></i> STATION MAP</span><span class="demo-labelled" title="Real station locations; availability, pricing and reservations are simulated">DEMO STATUS</span><button id="demo-button" class="btn clear" title="Try a simulated reservation">Test booking</button></div>
 </header>
 <div class="sr-only" role="status" aria-live="polite"><span id="map-status">Finding chargers…</span><span id="location-status">Allow location access or select a city.</span></div>
 <button id="alternative-island" class="alternative-island glass" hidden aria-label="Open alternate charging station"><span class="alt-icon">↗</span><span class="alt-text"><small>ANOTHER CHARGER NEARBY</small><strong id="alternative-name"></strong><span id="alternative-distance"></span></span><span class="alt-arrow">›</span></button>
@@ -28,4 +30,4 @@
 <div id="toast" class="glass toast" role="status" hidden></div>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script><script type="module" src="/app.js"></script>
-</body></html>
+<script src="/install.js" defer></script></body></html>
