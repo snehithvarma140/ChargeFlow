@@ -1,6 +1,6 @@
 # ChargeFlow ⚡
 
-A map-first mobile web application for exploring EV charging stations. The map opens at the user's precise browser location when they grant permission, otherwise a clearly labelled city reference point. Select a glowing EV marker to reveal a navy glass information and trial-booking panel.
+A map-first mobile web application for exploring EV charging stations. The map opens at the browser-reported location when permission is granted, marks its accuracy radius, and refreshes while the page is visible. If permission is unavailable, it shows a clearly labelled city reference point. Accuracy depends on the device and browser. Select a glowing EV marker to reveal a navy glass information and trial-booking panel.
 
 ## Working features
 - Real public station locations from the Bureau of Energy Efficiency's published charging-station list in selected Andhra Pradesh areas. Overpass/OpenStreetMap lookup for other areas when available.

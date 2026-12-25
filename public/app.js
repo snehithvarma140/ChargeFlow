@@ -7,6 +7,7 @@ const save=(key,data)=>{try{localStorage.setItem(key,JSON.stringify(data));retur
 const fmt=t=>new Date(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"});
 const day=t=>new Date(t).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",timeZone:"Asia/Kolkata"});
 let origin={...CITIES.rajahmundry,actual:false},positions=[],selected=null,selectedPort=null,selectedSlot=null,seq=0,map,markerLayer,routeLayer,originLayer,toastTimer;
+let watchId=null,watchGeneration=0,trackingWanted=false,lastSearchOrigin=null,lastSearchAt=0,following=true;
 let bookings=read("cf-demo-bookings-v1",[]), demoStart=read("cf-demo-start-v1",null);
 if(!Number.isFinite(demoStart)||Date.now()-demoStart>24*60*60*1000){demoStart=Date.now();save("cf-demo-start-v1",demoStart);}
 const hash=s=>Array.from(String(s)).reduce((v,c)=>((v*31+c.charCodeAt(0))>>>0),0);
@@ -26,13 +27,18 @@ function initMap(){
  map=L.map("map",{zoomControl:false,minZoom:3}).setView([origin.lat,origin.lon],13);
  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
  L.control.scale({imperial:false,position:"bottomright"}).addTo(map);
- markerLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);originLayer=L.layerGroup().addTo(map);
+ markerLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);originLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{following=false;});
 }
 function renderOrigin(){
  if(!map)return;originLayer.clearLayers();
  const car='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l2-5h10l2 5 2 2v5h-3v-2H6v2H3v-5zM7 7.5 5.8 11h12.4L17 7.5zM6 13a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm12 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>';
  const icon=L.divIcon({className:"",html:origin.actual?'<div class="car-marker">'+car+'</div>':'<div class="origin-marker"></div>',iconSize:origin.actual?[45,45]:[20,20],iconAnchor:origin.actual?[22,22]:[10,10]});
- L.marker([origin.lat,origin.lon],{icon,zIndexOffset:1000}).addTo(originLayer).bindTooltip(origin.actual?"Your current location":origin.name+" city reference point");
+ if(origin.actual&&Number.isFinite(origin.accuracy)&&origin.accuracy>0){
+  L.circle([origin.lat,origin.lon],{radius:origin.accuracy,color:"#a6f7dc",weight:1,dashArray:"5 6",fillColor:"#67e6bb",fillOpacity:.09,interactive:false}).addTo(originLayer);
+ }
+ const accurate=origin.actual&&origin.accuracy<=100;
+ const label=origin.actual?(origin.stale?"LAST LOCATION":accurate?"YOU":"APPROX. YOU")+" · ±"+Math.round(origin.accuracy||0)+" m":origin.name+" · CITY REFERENCE";
+ L.marker([origin.lat,origin.lon],{icon,zIndexOffset:1000}).addTo(originLayer).bindTooltip(label,{permanent:true,direction:"bottom",className:"location-map-label",offset:[0,origin.actual?25:12]});
 }
 function renderMap(list){
  if(!map)return;markerLayer.clearLayers();renderOrigin();
@@ -43,29 +49,60 @@ function renderResults(){
  const visible=positions.filter(s=>!q||[s.name,s.address,s.operator,...(s.connectors??[]).map(c=>c.type)].some(x=>String(x??"").toLowerCase().includes(q)));
  renderMap(visible);
 }
-async function fetchStations(){
+async function fetchStations({recenter=true,preserve=false}={}){ const lookup={lat:origin.lat,lon:origin.lon};lastSearchOrigin=lookup;lastSearchAt=Date.now();
  const run=++seq;$("map-status").textContent="Finding mapped chargers…";$("location-status").textContent=origin.actual?"Using your current location":origin.name+" · city reference point";
- closePanel();positions=[];markerLayer?.clearLayers();routeLayer?.clearLayers();map?.setView([origin.lat,origin.lon],13);renderOrigin();
+ if(!preserve){closePanel();positions=[];markerLayer?.clearLayers();routeLayer?.clearLayers();}if(recenter)map?.setView([origin.lat,origin.lon],Math.max(13,map.getZoom()));renderOrigin();
  try{
- const r=await fetch(`/api/stations?lat=${origin.lat}&lon=${origin.lon}&radius=25000`);const d=await r.json();if(!r.ok)throw Error(d.error||"Stations unavailable");if(run!==seq)return;
- positions=d.stations.map(s=>({...s,distanceKm:distanceKm(origin,s)})).sort((a,b)=>a.distanceKm-b.distanceKm);
+ const r=await fetch(`/api/stations?lat=${lookup.lat}&lon=${lookup.lon}&radius=25000`);const d=await r.json();if(!r.ok)throw Error(d.error||"Stations unavailable");if(run!==seq)return;
+ positions=d.stations.map(s=>({...s,distanceKm:distanceKm(origin,s)})).sort((a,b)=>a.distanceKm-b.distanceKm);if(selected){const fresh=positions.find(s=>s.id===selected.id);if(fresh){selected=fresh;renderAlternative();} }
  $("map-status").textContent=positions.length+" listed stations within 25 km";
  $("location-status").textContent=(origin.actual?"Current location":"City reference: "+origin.name)+" · "+(d.snapshot?"BEE published list":"OpenStreetMap data");
  if(!positions.length)toast("No listed stations within 25 km. Try another city.");
  renderResults();
  }catch(err){if(run!==seq)return;$("map-status").textContent="Station source unavailable";toast(err.message);}
 }
+function stopWatch(){if(watchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(watchId);watchId=null;}watchGeneration++;}
+function updateLocation(p,{force=false}={}){
+ const next={name:"Your location",lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy,actual:true,fixedAt:p.timestamp};
+ if(![next.lat,next.lon,next.accuracy].every(Number.isFinite))return;
+ const first=!origin.actual;
+ // Reject a suddenly much less precise reading if a better fix was acquired very recently.
+ if(!force&&origin.actual&&origin.accuracy<=200&&next.accuracy>Math.max(1000,origin.accuracy*5)&&Date.now()-(origin.fixedAt||0)<90000){
+  $("location-status").textContent="Waiting for a more accurate location fix";return;
+ }
+ origin=next;$("city").selectedIndex=-1;$("locate").disabled=false;renderOrigin();
+ $("location-status").textContent=(origin.accuracy<=100?"Location":"Approximate location")+" · accuracy ±"+Math.round(origin.accuracy)+" m";
+ if(first&&origin.accuracy>1000)toast("Your browser returned an approximate location. Try phone GPS or tap Near me.");
+ if(following&&map)map.setView([origin.lat,origin.lon],Math.max(map.getZoom(),first?14:13),{animate:false});
+ const moved=lastSearchOrigin?distanceKm(lastSearchOrigin,origin):Infinity;
+ if(first||force||!lastSearchOrigin||moved>=1&&Date.now()-lastSearchAt>=30000){fetchStations({recenter:following,preserve:!first&&!force});}
+ else{
+  positions=positions.map(s=>({...s,distanceKm:distanceKm(origin,s)})).sort((a,b)=>a.distanceKm-b.distanceKm);
+  if(selected){const fresh=positions.find(s=>s.id===selected.id);if(fresh){selected=fresh;renderAlternative();const d=document.querySelector(".detail-distance");if(d)d.textContent=selected.distanceKm.toFixed(1)+" km from your location (straight-line)";}}
+  renderResults();
+ }
+}
 function requestLocation(){
  if(!navigator.geolocation){toast("Location unsupported. Select a city.");return;}
+ stopWatch();trackingWanted=true;following=true;
  $("locate").disabled=true;$("location-status").textContent="Waiting for location permission…";
- navigator.geolocation.getCurrentPosition(p=>{
- $("locate").disabled=false;origin={name:"Your location",lat:p.coords.latitude,lon:p.coords.longitude,actual:true,accuracy:p.coords.accuracy};
- $("city").selectedIndex=-1;fetchStations();
- },()=>{$("locate").disabled=false;$("location-status").textContent="Location not shared · showing "+origin.name+" city reference";},{timeout:10000,maximumAge:0,enableHighAccuracy:true});
+ const generation=watchGeneration;let fresh=true;
+ watchId=navigator.geolocation.watchPosition(p=>{
+  if(generation!==watchGeneration)return;
+  const force=fresh;fresh=false;updateLocation(p,{force});
+ },err=>{
+  if(generation!==watchGeneration)return;$("locate").disabled=false;
+  if(err.code===1){trackingWanted=false;stopWatch();}
+  $("location-status").textContent=origin.actual?"Location temporarily unavailable; last fix shown":"Location not shared · showing city reference";
+  if(origin.actual){origin={...origin,stale:true};renderOrigin();}
+  else toast("Current location unavailable. Map is showing a city reference. Allow location access and try Near me.");
+ },{timeout:15000,maximumAge:0,enableHighAccuracy:true});
 }
-$("city").addEventListener("change",()=>{if(CITIES[$("city").value]){origin={...CITIES[$("city").value],actual:false};fetchStations();}});
+$("city").addEventListener("change",()=>{if(CITIES[$("city").value]){trackingWanted=false;stopWatch();$("locate").disabled=false;origin={...CITIES[$("city").value],actual:false};fetchStations();}});
 $("locate").addEventListener("click",requestLocation);$("station-search").addEventListener("input",renderResults);
-$("zoom-in").onclick=()=>map?.zoomIn();$("zoom-out").onclick=()=>map?.zoomOut();$("recenter").onclick=()=>map?.setView([origin.lat,origin.lon],13);
+$("zoom-in").onclick=()=>map?.zoomIn();$("zoom-out").onclick=()=>map?.zoomOut();$("recenter").onclick=()=>{following=true;if(origin.actual)map?.setView([origin.lat,origin.lon],Math.max(14,map.getZoom()));else requestLocation();};
+document.addEventListener("visibilitychange",()=>{if(document.hidden){stopWatch();}else if(trackingWanted){requestLocation();}});
+window.addEventListener("pagehide",stopWatch);
 function closePanel(){$("alternative-island").hidden=true;document.querySelector(".map-app").classList.remove("has-alternative");selected=null;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=true;routeLayer?.clearLayers();}
 $("close-panel").onclick=()=>{closePanel();renderResults();};document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("detail-panel").hidden){closePanel();renderResults();}});
 function heading(text){return e("h3",text,"section-label");}
@@ -79,7 +116,7 @@ function renderAlternative(){
  $("alternative-distance").textContent=alt.distanceKm.toFixed(1)+" km from you · "+(extra>=0?"+"+extra.toFixed(1)+" km farther":Math.abs(extra).toFixed(1)+" km closer")+" (straight-line)";
  island.onclick=()=>openStation(alt);
 }
-function openStation(station){selected=station;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=false;$("detail-panel").scrollTop=0;routeLayer?.clearLayers();if(map){const width=innerWidth>700?400:0;map.setView([station.lat,station.lon],Math.max(13,map.getZoom()));if(width)map.panBy([width/3,0],{animate:false});}renderDetails();renderResults();renderAlternative();}
+function openStation(station){following=false;selected=station;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=false;$("detail-panel").scrollTop=0;routeLayer?.clearLayers();if(map){const width=innerWidth>700?400:0;map.setView([station.lat,station.lon],Math.max(13,map.getZoom()));if(width)map.panBy([width/3,0],{animate:false});}renderDetails();renderResults();renderAlternative();}
 function renderDetails(){
  const s=selected;if(!s)return;
  const box=$("detail-content");box.replaceChildren();
