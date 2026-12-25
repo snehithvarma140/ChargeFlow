@@ -8,3 +8,12 @@
 .free-marker{background:linear-gradient(150deg,#c0ffe9,#1da878);border-color:#e0fff6;box-shadow:0 0 16px #59f5b2c0,0 5px 12px #001127}.free-marker span{color:#063a2d}.port-button{width:100%;text-align:left;color:var(--text)}.port-button.active{border-color:var(--blue);background:#234669}
 .alternative-island{position:absolute;top:177px;left:18px;z-index:460;display:flex;align-items:center;gap:10px;width:330px;max-width:calc(100vw - 36px);border-radius:20px;padding:13px;color:#fff;text-align:left;background:linear-gradient(135deg,rgba(20,64,66,.83),rgba(8,29,46,.87));border:1px solid #6bf1c85a;box-shadow:0 0 20px #41efb117,0 13px 35px #00122680}.alternative-island[hidden]{display:none}.alt-icon{width:37px;height:37px;flex-shrink:0;display:grid;place-items:center;background:#1e664c70;border:1px solid #7df8c483;border-radius:13px;color:#9bffdb;font-size:22px}.alt-text{flex:1;min-width:0}.alt-text small{display:block;color:#95f0d1;font-size:9px;font-weight:800;letter-spacing:1px}.alt-text strong{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:4px 0;color:#f0fff8}.alt-text>span{display:block;font-size:10px;line-height:1.4;color:#b9e7de}.alt-arrow{font-size:24px;color:#bcfae7}.has-alternative .map-controls{top:283px}
 @media(max-width:700px){.alternative-island{top:204px;left:8px;max-width:calc(100vw - 16px);width:300px;padding:10px;z-index:710}.has-alternative .map-controls{top:292px}.has-alternative .detail-panel{max-height:60dvh}.alt-icon{width:30px;height:30px}.alt-text>span{font-size:9px}}
+
+/* Clear frosted-glass surfaces: preserve map detail behind every overlay. */
+.glass{background:linear-gradient(135deg,rgba(41,74,112,.46),rgba(7,19,36,.63));backdrop-filter:blur(16px) saturate(135%);-webkit-backdrop-filter:blur(16px) saturate(135%);border-color:rgba(205,236,255,.29);box-shadow:0 12px 36px rgba(0,8,25,.36),inset 0 1px 0 rgba(255,255,255,.15)}
+.detail-panel{background:linear-gradient(145deg,rgba(51,86,130,.45),rgba(6,19,39,.67));}
+.alternative-island{background:linear-gradient(135deg,rgba(31,98,92,.45),rgba(6,34,50,.57));border-color:rgba(137,255,218,.43)}
+.metric,.port,.booking-row,.slot,.search,.clear,select{background:rgba(18,43,69,.38);border-color:rgba(183,216,249,.24)}
+.test-warning{background:rgba(65,47,89,.48);border-color:rgba(196,174,252,.4)}
+.map-legend,.nearby-panel,.map-status,.map-controls,.topbar{background:linear-gradient(145deg,rgba(38,70,111,.48),rgba(8,22,40,.59))}
+@supports not (backdrop-filter:blur(1px)){.glass{background:rgba(9,26,46,.9)}}
