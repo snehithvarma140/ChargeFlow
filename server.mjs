@@ -1,0 +1,18 @@
+import http from "node:http";
+import {readFile} from "node:fs/promises";
+import {resolve,extname} from "node:path";
+import {getStations} from "./src/stations.mjs";
+import {routeBetween} from "./api/route.js";
+const root=resolve("public");
+const contentTypes={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".json":"application/json",".webmanifest":"application/manifest+json"};
+function json(res,code,data){res.writeHead(code,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(data));}
+const server=http.createServer(async(req,res)=>{
+ try{
+ const url=new URL(req.url,"http://localhost");
+ if(url.pathname==="/api/stations"){const q=url.searchParams;if(!q.has("lat")||!q.has("lon"))return json(res,400,{error:"Location required"});return json(res,200,await getStations(Number(q.get("lat")),Number(q.get("lon")),Number(q.get("radius")||15000)));}
+ if(url.pathname==="/api/route"){const q=url.searchParams;return json(res,200,await routeBetween({lat:Number(q.get("aLat")),lon:Number(q.get("aLon"))},{lat:Number(q.get("bLat")),lon:Number(q.get("bLon"))}));}
+ const path=resolve(root,"."+ (url.pathname==="/" ? "/index.html":url.pathname));
+ if(!path.startsWith(root+"/"))return json(res,403,{error:"Forbidden"});
+ const data=await readFile(path);res.writeHead(200,{"Content-Type":contentTypes[extname(path)]||"application/octet-stream"});res.end(data);
+ }catch(e){json(res,e.code==="ENOENT"?404:503,{error:e.code==="ENOENT"?"Not found":e.message});}
+});server.listen(Number(process.env.PORT)||3000,"0.0.0.0",()=>console.log("ChargeFlow ready"));

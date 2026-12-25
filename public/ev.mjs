@@ -1,0 +1,44 @@
+export const CITIES = {
+  rajahmundry: { name: "Rajamahendravaram", lat: 17.0005, lon: 81.8040 },
+  kakinada: { name: "Kakinada", lat: 16.9891, lon: 82.2475 },
+  vijayawada: { name: "Vijayawada", lat: 16.5062, lon: 80.6480 },
+  visakhapatnam: { name: "Visakhapatnam", lat: 17.6868, lon: 83.2185 },
+  bhimavaram: { name: "Bhimavaram", lat: 16.5449, lon: 81.5212 },
+  guntur: { name: "Guntur", lat: 16.3067, lon: 80.4365 },
+  hyderabad: { name: "Hyderabad", lat: 17.3850, lon: 78.4867 },
+  bengaluru: { name: "Bengaluru", lat: 12.9716, lon: 77.5946 },
+  chennai: { name: "Chennai", lat: 13.0827, lon: 80.2707 }
+};
+export function distanceKm(a,b) {
+  const rad = n => n*Math.PI/180;
+  const dLat = rad(b.lat-a.lat), dLon = rad(b.lon-a.lon);
+  const x = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
+  return 6371*2*Math.asin(Math.sqrt(Math.min(1,x)));
+}
+const socketNames = {"type2":"Type 2","type2_combo":"CCS2","chademo":"CHAdeMO","type1":"Type 1","type1_combo":"CCS1","schuko":"Schuko","cee_blue":"CEE","domestic":"Domestic","bharat_ac001":"Bharat AC001","bharat_dc001":"Bharat DC001","tesla_supercharger":"Tesla"};
+export function normalizeStation(el) {
+  const lat=Number(el.lat??el.center?.lat),lon=Number(el.lon??el.center?.lon), t=el.tags??{};
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat===0&&lon===0) return null;
+  const connectors = Object.entries(t).filter(([k,v]) => /^socket:[^:]+$/.test(k)&&v!=="no"&&v!=="0").map(([k,v])=>({type:socketNames[k.slice(7)]??k.slice(7).replaceAll("_"," "), count:v==="yes"?null:Number(v)||null,power:t[k+":output"]??null}));
+  const address=[t["addr:street"],t["addr:city"],t["addr:postcode"]].filter(Boolean).join(", ");
+  return {id:el.type+"/"+el.id,name:t.name||t.operator||t.brand||"EV charging station",lat,lon,address,operator:t.operator||t.brand||null,connectors,
+    capacity:Number(t.capacity)||null, openingHours:t.opening_hours||null,access:t.access||null,fee:t.fee||null,
+    website:t.website||t["contact:website"]||null, updatedAt:el.timestamp||null,source:"OpenStreetMap", status:"unknown"};
+}
+export function compatible(station, connector) {
+  if (!connector || connector==="any") return "any";
+  if (!station.connectors.length) return "unknown";
+  return station.connectors.some(x=>x.type.toLowerCase()===connector.toLowerCase())?"matches":"no-match";
+}
+export function energyPlan({batteryKwh,consumption,chargePercent,reservePercent,targetPercent,chargerKw,pricePerKwh=0}) {
+  const values = [batteryKwh,consumption,chargePercent,reservePercent,targetPercent,chargerKw,pricePerKwh];
+  if (!values.every(Number.isFinite)|| batteryKwh<=0||consumption<=0||chargerKw<=0||pricePerKwh<0||chargePercent<0||chargePercent>100||reservePercent<0||reservePercent>=100||targetPercent<chargePercent||targetPercent>100) throw Error("Check the vehicle and charging values.");
+  const available = batteryKwh*Math.max(0,chargePercent-reservePercent)/100;
+  const add = batteryKwh*(targetPercent-chargePercent)/100;
+  return {rangeKm:available/consumption*100,energyKwh:add,minutes:add/(chargerKw*0.85)*60,cost:add*pricePerKwh};
+}
+export function rankStations(stations, origin, connector, maxRange) {
+  return stations.map(s=>({...s,distanceKm:distanceKm(origin,s),compatibility:compatible(s,connector)}))
+    .sort((a,b)=>({matches:0,any:0,unknown:1,"no-match":2}[a.compatibility]-{matches:0,any:0,unknown:1,"no-match":2}[b.compatibility])||(a.distanceKm-b.distanceKm))
+    .map(s=>({...s,withinEstimatedRange:s.distanceKm*1.25<=maxRange}));
+}

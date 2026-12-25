@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1716"><meta name="description" content="Find EV chargers, plan your range and make better charging decisions.">
+<title>ChargeFlow — Drive further.</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+<a class="brand" href="/" aria-label="ChargeFlow home"><span class="logo">ϟ</span><span>Charge<span class="accent">Flow</span><small>EV MOBILITY INTELLIGENCE</small></span></a>
+<div class="nav-label">WORKSPACE</div>
+<nav aria-label="Main navigation">
+<button class="nav active" data-page="discover"><span>◎</span> Discover chargers</button>
+<button class="nav" data-page="trip"><span>↗</span> Trip planner</button>
+<button class="nav" data-page="vehicle"><span>▣</span> My vehicle</button>
+<button class="nav" data-page="saved"><span>♡</span> Saved stations</button>
+</nav>
+<div class="side-bottom"><span class="small-pill"><i></i> Public map data</span><h4>Drive with confidence.</h4><p>Station details from public map data. Live occupancy requires operator confirmation.</p><span class="version">CHARGEFLOW · V0.1</span></div>
+</aside>
+<main>
+<header><button id="mobile-menu" class="icon-btn mobile-only" aria-label="Toggle navigation">☰</button><div><span class="eyebrow">YOUR ELECTRIC JOURNEY</span><h1 id="page-title">Discover chargers<span class="accent">.</span></h1></div><div class="top-actions"><span class="top-label"><i></i> INDIA / IST</span><button id="vehicle-top" class="btn subtle">▣ <span id="profile-label">My EV</span></button></div></header>
+<section id="discover" class="page">
+<div class="hero"><div><span class="kicker"><i></i> INTELLIGENT CHARGING NETWORK</span><h2>Power your next<br> <em>possibility.</em></h2><p>Find charging points that fit your vehicle. Plan your next stop with range and connector insights.</p></div><div class="hero-radar" aria-hidden="true"><span></span><span></span><span></span><div class="radar-core">ϟ</div></div></div>
+<div class="stats"><article><span class="stat-label">EST. USABLE RANGE</span><strong id="range-stat">—</strong><small>Based on your battery + reserve</small></article><article><span class="stat-label">STATIONS FOUND</span><strong id="count-stat">—</strong><small id="data-stat">Select a location</small></article><article><span class="stat-label">COMPATIBLE MATCHES</span><strong id="match-stat">—</strong><small>Only documented sockets</small></article></div>
+<div class="toolbar"><div><label for="city">Explore a city</label><select id="city"></select></div><div><label for="connector">Connector type</label><select id="connector"><option value="any">All connectors</option><option>CCS2</option><option>Type 2</option><option>CHAdeMO</option><option>Bharat AC001</option><option>Bharat DC001</option></select></div><div><label for="radius">Search radius</label><select id="radius"><option value="5000">5 km</option><option value="15000" selected>15 km</option><option value="25000">25 km</option></select></div><button class="btn primary" id="load-stations">Search stations ↗</button><button class="btn subtle" id="locate" title="Use your current location">◎ Near me</button></div>
+<div class="workspace"><div class="map-panel"><div class="panel-top"><div><b>Charging map</b><small>Public station locations</small></div><span class="pill">● Map data</span></div><div id="map" aria-label="Map of charging stations"></div><div id="map-fallback" hidden>Interactive map could not load. Station list and navigation links are still available.</div><div class="map-caption">Map © OpenStreetMap contributors · Station occupancy is not verified live.</div></div><div class="list-panel"><div class="panel-top"><div><b>Nearby stations</b><small id="list-count">Waiting for search</small></div><input id="station-search" placeholder="Filter" aria-label="Filter stations"></div><div id="station-list" class="station-list" aria-live="polite"><div class="empty"><span>◎</span><h3>Find your first charge.</h3><p>Select a city, then search for mapped stations.</p></div></div></div></div>
+<p class="notice" id="source-notice">Public information may be incomplete or outdated. Verify access, operating hours and charger status with the operator before travelling.</p>
+</section>
+<section id="trip" class="page" hidden><div class="section-intro"><span class="kicker">ROUTE INTELLIGENCE</span><h2>Plan your next journey.</h2><p>Use road distances and your estimated usable battery range. Verify chargers along the route before departure.</p></div><div class="form-card"><div class="field-grid"><div><label for="origin">Starting city</label><select id="origin"></select></div><div><label for="destination">Destination city</label><select id="destination"></select></div></div><button id="plan-route" class="btn primary">Calculate driving route ↗</button><div id="route-result" class="result" aria-live="polite">Select two cities to estimate trip feasibility.</div><div id="route-map" aria-label="Trip route map"></div></div><p class="notice">Route estimates do not account for live traffic, steep gradients, weather, detours or actual charging occupancy. Never rely solely on a predicted range.</p></section>
+<section id="vehicle" class="page" hidden><div class="section-intro"><span class="kicker">VEHICLE PROFILE</span><h2>Your vehicle. Your range.</h2><p>Enter your own vehicle's battery specification and recent energy consumption. All values are editable estimates.</p></div><form id="vehicle-form" class="form-card"><div class="field-grid"><label>Vehicle name<input id="vehicle-name" maxlength="40" required></label><label>Battery capacity (kWh)<input type="number" id="battery" min="0.5" max="500" step="0.1" required></label><label>Consumption (kWh / 100 km)<input type="number" id="consumption" min="1" max="100" step="0.1" required></label><label>Current battery (%)<input type="number" id="charge" min="0" max="100" required></label><label>Safety reserve (%)<input type="number" id="reserve" min="0" max="100" required></label><label>Target charging level (%)<input type="number" id="target" min="0" max="100" required></label><label>Charger power (kW)<input type="number" id="power" min="0.1" max="350" step="0.1" required></label><label>Estimated tariff (₹ / kWh)<input type="number" id="tariff" min="0" max="100" step=".1" required></label><label>Connector<select id="vehicle-connector"><option value="any">Unknown / any</option><option>CCS2</option><option>Type 2</option><option>CHAdeMO</option><option>Bharat AC001</option><option>Bharat DC001</option></select></label></div><button class="btn primary" type="submit">Save vehicle & calculate</button><div id="vehicle-result" class="result" aria-live="polite"></div></form><p class="notice">Charging-time estimate assumes 85% usable power; actual speed tapers and varies by vehicle and charger. Tariff is your assumption, not an operator quote.</p></section>
+<section id="saved" class="page" hidden><div class="section-intro"><span class="kicker">YOUR NETWORK</span><h2>Saved stations.</h2><p>Keep charging points on hand. Stored only in this browser.</p></div><div class="form-card"><div id="saved-list" class="station-list"></div></div></section>
+<footer>ChargeFlow · An independent EV journey assistant <span>Source: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a></span></footer>
+</main></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script type="module" src="/app.js"></script>
+</body></html>
