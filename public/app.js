@@ -41,23 +41,19 @@ function renderMap(list){
 function renderResults(){
  const q=$("station-search").value.trim().toLowerCase();
  const visible=positions.filter(s=>!q||[s.name,s.address,s.operator,...(s.connectors??[]).map(c=>c.type)].some(x=>String(x??"").toLowerCase().includes(q)));
- $("station-count").textContent=visible.length;
- const container=$("station-list");container.replaceChildren();
- if(!visible.length){container.append(e("p","No listed stations match. Try another city or search.","muted"));renderMap(visible);return;}
- for(const s of visible){const b=e("button",null,"nearby-item"+(selected?.id===s.id?" active":""));b.type="button";b.append(e("span","ϟ","nearby-icon"));const text=e("span",null,"nearby-name");text.append(e("b",s.name),e("small",demoFree(s)+" demo ports free · not live"));b.append(text,e("span",s.distanceKm.toFixed(1)+" km","nearby-distance"));b.addEventListener("click",()=>openStation(s));container.append(b);}
  renderMap(visible);
 }
 async function fetchStations(){
- const run=++seq;$("map-status").textContent="Finding mapped chargers…";$("location-status").textContent=origin.actual?"Using your current location":origin.name+" · city reference point";$("station-list").replaceChildren(e("p","Loading station locations…","muted"));$("station-count").textContent="—";
+ const run=++seq;$("map-status").textContent="Finding mapped chargers…";$("location-status").textContent=origin.actual?"Using your current location":origin.name+" · city reference point";
  closePanel();positions=[];markerLayer?.clearLayers();routeLayer?.clearLayers();map?.setView([origin.lat,origin.lon],13);renderOrigin();
  try{
  const r=await fetch(`/api/stations?lat=${origin.lat}&lon=${origin.lon}&radius=25000`);const d=await r.json();if(!r.ok)throw Error(d.error||"Stations unavailable");if(run!==seq)return;
  positions=d.stations.map(s=>({...s,distanceKm:distanceKm(origin,s)})).sort((a,b)=>a.distanceKm-b.distanceKm);
  $("map-status").textContent=positions.length+" listed stations within 25 km";
  $("location-status").textContent=(origin.actual?"Current location":"City reference: "+origin.name)+" · "+(d.snapshot?"BEE published list":"OpenStreetMap data");
- $("data-attribution").textContent=(d.coverage||d.source)+" • Blue/green markers refer to demo availability only.";
+ if(!positions.length)toast("No listed stations within 25 km. Try another city.");
  renderResults();
- }catch(err){if(run!==seq)return;$("map-status").textContent="Station source unavailable";$("station-count").textContent="—";$("station-list").replaceChildren(e("p",err.message,"muted"));$("data-attribution").textContent="No sample locations are shown. Choose another city.";}
+ }catch(err){if(run!==seq)return;$("map-status").textContent="Station source unavailable";toast(err.message);}
 }
 function requestLocation(){
  if(!navigator.geolocation){toast("Location unsupported. Select a city.");return;}
@@ -68,13 +64,12 @@ function requestLocation(){
  },()=>{$("locate").disabled=false;$("location-status").textContent="Location not shared · showing "+origin.name+" city reference";},{timeout:10000,maximumAge:0,enableHighAccuracy:true});
 }
 $("city").addEventListener("change",()=>{if(CITIES[$("city").value]){origin={...CITIES[$("city").value],actual:false};fetchStations();}});
-$("locate").addEventListener("click",requestLocation);$("reload").addEventListener("click",fetchStations);$("station-search").addEventListener("input",renderResults);
+$("locate").addEventListener("click",requestLocation);$("station-search").addEventListener("input",renderResults);
 $("zoom-in").onclick=()=>map?.zoomIn();$("zoom-out").onclick=()=>map?.zoomOut();$("recenter").onclick=()=>map?.setView([origin.lat,origin.lon],13);
-$("toggle-nearby").onclick=()=>{const list=$("station-list");list.hidden=!list.hidden;$("toggle-nearby").setAttribute("aria-expanded",String(!list.hidden));$("toggle-nearby").textContent=list.hidden?"+":"−";};
 function closePanel(){$("alternative-island").hidden=true;document.querySelector(".map-app").classList.remove("has-alternative");selected=null;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=true;routeLayer?.clearLayers();}
 $("close-panel").onclick=()=>{closePanel();renderResults();};document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("detail-panel").hidden){closePanel();renderResults();}});
 function heading(text){return e("h3",text,"section-label");}
-function metric(label,value){const x=e("div",null,"metric");x.append(e("small",label),e("strong",value));return x;}
+
 function renderAlternative(){
  const alt=nextAlternative(positions,selected);
  const island=$("alternative-island");island.hidden=!alt;document.querySelector(".map-app").classList.toggle("has-alternative",!!alt);
@@ -91,14 +86,26 @@ function renderDetails(){
  $("detail-label").textContent="REAL LOCATION · DEMO SERVICE";
  box.append(e("h1",s.name,"detail-title"),e("p",s.address||"Address not listed","detail-desc"));
  const source=e("a","View original station listing ↗","muted");source.target="_blank";source.rel="noopener noreferrer";source.href=s.sourceUrl||"https://www.openstreetmap.org/"+s.id;box.append(source);
- const ports=demoPorts(s),free=demoFree(s),metrics=e("div",null,"metrics");metrics.append(metric("NEARBY DISTANCE",s.distanceKm.toFixed(1)+" km"),metric("DEMO AVAILABLE",free+" / "+ports.length));box.append(metrics);
- const practical=e("div","Location is real. Availability, waiting times, price and reservations below are simulated; they are NOT confirmed by the charging operator.","test-warning");box.append(practical);
- if(s.connectors?.length){box.append(heading("Published connector details"));for(const c of s.connectors){const x=e("div",null,"port");x.append(e("span","ϟ","port-symbol"));const y=e("div",null,"port-text");y.append(e("b",c.type),e("small",[c.power,c.count?c.count+" listed connector(s)":null].filter(Boolean).join(" · ")||"Specifications incomplete"));x.append(y);box.append(x);}}
+ const ports=demoPorts(s),free=demoFree(s);
+ const location=e("p",s.distanceKm.toFixed(1)+" km from your location (straight-line)","detail-distance");box.append(location);
+ const top=e("div",null,"bay-title");top.append(heading("Charging points"),e("span",free+" of "+ports.length+" demo bays free","bay-count"));box.append(top);
+ box.append(e("p","Sample availability, prices and reservations. Station location is real.","tiny-demo"));
+ const overview=e("div",null,"bay-grid");
+ for(const p of ports){
+  const now=Date.now(),active=bookings.find(b=>b.connector===p.id&&b.from<=now&&b.to>now),busy=Math.max(p.busyUntil,active?.to||0),isBusy=busy>now;
+  const mins=Math.max(1,Math.ceil((busy-now)/60000));
+  const bay=e("button",null,"bay "+(isBusy?"occupied":"available")+(selectedPort?.id===p.id?" active":""));bay.type="button";bay.setAttribute("aria-label",p.name+", "+(isBusy?"demo occupied, about "+mins+" minutes remaining":"demo available"));
+  const picture=e("div",null,"bay-art");
+  picture.innerHTML='<svg viewBox="0 0 86 112" role="img" aria-label="'+(isBusy?'Car connected to charger':'Empty charging bay')+'"><path class="bay-floor" d="M4 102H82M12 86L4 102M74 86L82 102"/><rect x="17" y="8" width="28" height="54" rx="7" class="charger-body"/><rect x="22" y="15" width="18" height="16" rx="3" class="charger-screen"/><path d="M32 34l-6 8h5l-1 6 8-10h-6z" class="charger-bolt"/><rect x="22" y="55" width="18" height="5" rx="2" class="charger-foot"/>'+(isBusy?'<path d="M45 30C71 28 73 48 57 63" class="charge-cable"/><path d="M18 89L24 71Q27 65 33 65H56Q61 65 64 72L70 89V99H18z" class="car-body"/><path d="M29 73H58L62 84H25z" class="car-window"/><rect x="20" y="91" width="10" height="5" rx="2" class="car-light"/><rect x="58" y="91" width="10" height="5" rx="2" class="car-light"/><circle cx="58" cy="63" r="3" class="charge-pulse"/>':'<rect x="25" y="75" width="37" height="17" rx="3" class="empty-bay"/><path d="M43 79v9m-4-4h8" class="empty-plus"/>')+'</svg>';
+  bay.append(picture,e("b",p.name),e("span",isBusy?mins+" min left":"Free now","bay-state"));bay.onclick=()=>{selectedPort=p;selectedSlot=null;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest",behavior:"smooth"});};overview.append(bay);
+ }
+ box.append(overview);
  const route=e("button","Route to station ↗","btn primary wide");route.onclick=()=>drawRoute(s,route);box.append(route);
- box.append(heading("Demo charging points"),e("p","Select a test charging point to see its next available 30-minute slot and estimated tariff.","muted"));
- for(const p of ports){const now=Date.now(),active=bookings.find(b=>b.connector===p.id&&b.from<=now&&b.to>now),busy=Math.max(p.busyUntil,active?.to||0),isBusy=busy>now;
- const row=e("button",null,"port port-button"+(selectedPort?.id===p.id?" active":""));row.type="button";const text=e("div",null,"port-text");text.append(e("b",p.name+" · "+p.type),e("small",p.power+" kW (sample) · ₹"+p.price+"/kWh sample"));row.append(e("span","ϟ","port-symbol"),text,e("span",isBusy?"Busy · "+fmt(busy):"Free now","status "+(isBusy?"busy":"free")));row.onclick=()=>{selectedPort=p;selectedSlot=null;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest"});};box.append(row);}
- if(selectedPort){const p=selectedPort;const h=heading("Book a demo slot · "+p.name);h.id="slot-heading";box.append(h,e("p","Time shown in IST · 30 minutes per reservation · no actual charging or payment.","muted"));
+ box.append(heading("Reserve a charging slot"),e("p","Select a charging bay above to view sample pricing and reserve a 30-minute demo slot.","muted"));
+ if(!selectedPort){
+  const p=ports.find(p=>p.busyUntil<=Date.now())||ports[0];if(p){const c=e("button","View "+p.name+" slots","btn clear wide");c.onclick=()=>{selectedPort=p;selectedSlot=null;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest"});};box.append(c);}
+ }
+ if(selectedPort){const p=selectedPort;const h=heading("Book a demo slot · "+p.name);h.id="slot-heading";box.append(h,e("p",p.type+" · "+p.power+" kW sample · ₹"+p.price+"/kWh sample","slot-tariff"),e("p","30-minute reservations · IST · no actual charging or payment.","muted"));
  const grid=e("div",null,"slot-grid");const slots=nextSlots(Date.now(),bookings,p.id,p.busyUntil,10);for(const slot of slots){const b=e("button",day(slot.from)+" · "+fmt(slot.from),"slot"+(selectedSlot?.from===slot.from?" selected":""));b.disabled=!slot.free;b.onclick=()=>{selectedSlot=slot;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest"});};grid.append(b);}box.append(grid);
  if(selectedSlot){box.append(e("p",fmt(selectedSlot.from)+" – "+fmt(selectedSlot.to)+" · Sample tariff ₹"+p.price+"/kWh · No payment","muted"));const confirm=e("button","Confirm demo reservation","btn primary wide");confirm.onclick=()=>{
  try{bookings=read("cf-demo-bookings-v1",[]);const b=reserveSlot(bookings,selectedSlot,Date.now(),p.busyUntil);b.stationId=s.id;b.stationName=s.name;b.portName=p.name;bookings.push(b);if(!save("cf-demo-bookings-v1",bookings)){bookings.pop();throw Error("Browser storage is unavailable; reservation not saved.");}selectedSlot=null;renderDetails();renderResults();toast("Demo reservation saved. No real charger has been booked.");}
