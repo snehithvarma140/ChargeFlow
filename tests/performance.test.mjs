@@ -48,6 +48,8 @@ test('production build fingerprints scripts, inlines first-paint CSS and keeps a
   assert.ok(page.indexOf('rel="modulepreload"')<page.indexOf('id="cf-first-paint-css"'));
   assert.ok(page.includes('/'+result.directory+'/app.js'));
   assert.doesNotMatch(page,/src="\/theme\.js"/);
+  assert.doesNotMatch(page,/src="\/startup\.js"/);
+  assert.match(page,/chargeflowInitialPosition/);
   assert.equal((page.match(/leaflet\.js"/g)||[]).length,1);
   for(const name of result.files)assert.ok(existsSync(join(temp,result.directory,name)));
   const css=readFileSync(join(temp,result.directory,'map.css'),'utf8');

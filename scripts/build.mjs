@@ -6,7 +6,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const files=['app.js','ev.mjs','booking.mjs','install.js','analytics.js'];
 export function build(source=join(root,'public'),output=join(root,'dist')){
  const read=(path)=>readFileSync(join(source,path),'utf8');
- const theme=read('theme.js'),leafletCSS=read('vendor/leaflet-1.9.4/leaflet.css'),style=read('style.css');
+ const startup=read('startup.js'),theme=read('theme.js'),leafletCSS=read('vendor/leaflet-1.9.4/leaflet.css'),style=read('style.css');
  // Keep Leaflet's CSS images on their original versioned URLs. No map-tile proxy or prefetch.
  const css=leafletCSS.replace(/url\((['"]?)images\//g,'url($1/vendor/leaflet-1.9.4/images/')+'\n'+style;
  const assets=Object.fromEntries(files.map(name=>[name,read(name)]));assets['map.css']=css;
@@ -16,6 +16,7 @@ export function build(source=join(root,'public'),output=join(root,'dist')){
  mkdirSync(join(output,directory),{recursive:true});
  for(const [name,value] of Object.entries(assets))writeFileSync(join(output,directory,name),value);
  let html=read('index.html')
+  .replace(/<script src="\/startup\.js"([^>]*)><\/script>/,(_,attrs)=>'<script'+attrs+'>'+startup.replace(/<\/script/gi,'<\\/script')+'</script>')
   .replace('<script src="/theme.js"></script>','<script>'+theme.replace(/<\/script/gi,'<\\/script')+'</script>')
   .replace(/<link rel="stylesheet" href="\/vendor\/leaflet-1\.9\.4\/leaflet\.css"[^>]*>\s*/,'')
   .replace('<link rel="stylesheet" href="/style.css">',()=>'<style id="cf-first-paint-css">'+css.replace(/<\/style/gi,'<\\/style')+'</style>');

@@ -86,14 +86,15 @@ function updateLocation(p,{force=false}={}){
   renderResults();
  }
 }
-function requestLocation(){
+function requestLocation({reuseRecentFix=false}={}){
  if(!navigator.geolocation){toast("Location unsupported. Select a city.");return;}
  stopWatch();trackingWanted=true;following=true;
- $("locate").disabled=true;$("location-status").textContent="Waiting for location permission…";
+ if(!reuseRecentFix){$("locate").disabled=true;$("location-status").textContent="Waiting for location permission…";}
  const generation=watchGeneration;let fresh=true;
  watchId=navigator.geolocation.watchPosition(p=>{
   if(generation!==watchGeneration)return;
-  const force=fresh;fresh=false;updateLocation(p,{force});
+  const movedFromFirst=distanceKm(origin,{lat:p.coords.latitude,lon:p.coords.longitude});
+  const force=fresh&&(!reuseRecentFix||movedFromFirst>=1);fresh=false;updateLocation(p,{force});
  },err=>{
   if(generation!==watchGeneration)return;$("locate").disabled=false;
   if(err.code===1){trackingWanted=false;stopWatch();}
@@ -172,6 +173,18 @@ function startInitialMap(){
 // For an already-authorized GPS fix, give the actual location a brief chance
 // to arrive before fetching fallback city tiles and stations. Never wait for a permission prompt.
 function startInitialLocation(){
+ // The initial document selects the first viewport and preloads its center tile.
+ // Consume the same fix, preventing fallback tiles and duplicate station requests.
+ const early=window.chargeflowInitialPosition;
+ if(early){
+  early.then(fix=>{
+   window.chargeflowInitialPosition=null;
+   if(initialMapStarted)return;
+   if(fix){updateLocation(fix,{force:true});requestLocation({reuseRecentFix:true});}
+   else{startInitialMap();requestLocation();}
+  }).catch(()=>{startInitialMap();requestLocation();});
+  return;
+ }
  const start=()=>{startInitialMap();requestLocation();};
  if(!navigator.geolocation||!navigator.permissions?.query){start();return;}
  let settled=false;
