@@ -8,7 +8,7 @@ import adminAuth from "./api/admin-auth.js";
 import adminStats from "./api/admin-stats.js";
 const analyticRoutes={"/api/telemetry":telemetry,"/api/admin-auth":adminAuth,"/api/admin-stats":adminStats};
 const root=resolve("public");
-const contentTypes={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".json":"application/json",".webmanifest":"application/manifest+json",".png":"image/png"};
+const contentTypes={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".json":"application/json",".webmanifest":"application/manifest+json",".png":"image/png",".webp":"image/webp"};
 function json(res,code,data){res.writeHead(code,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(data));}
 const server=http.createServer(async(req,res)=>{
  try{

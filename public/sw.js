@@ -1,10 +1,13 @@
-const CACHE="chargeflow-offline-v1";
+const CACHE="chargeflow-offline-v2";
 const OFFLINE="/offline.html";
-self.addEventListener("install",event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll([OFFLINE,"/manifest.webmanifest","/icon-192.png","/icon-512.png"]);await self.skipWaiting();})()));
+const OFFLINE_ICONS=["/icon-192.png","/icons/v1/icon-80.webp","/icons/v1/icon-160.webp","/icons/v1/icon-240.webp"];
+const ICONS=new Set([...OFFLINE_ICONS,"/icon-512.png","/icons/v1/icon-192.webp","/icons/v1/icon-512.webp"]);
+self.addEventListener("install",event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll([OFFLINE,"/manifest.webmanifest",...OFFLINE_ICONS]);await self.skipWaiting();})()));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{for(const key of await caches.keys()){if(key.startsWith("chargeflow-offline-")&&key!==CACHE)await caches.delete(key);}await self.clients.claim();})()));
 self.addEventListener("fetch",event=>{
  const req=event.request;if(req.method!=="GET"||new URL(req.url).origin!==self.location.origin)return;
  // Do not cache API responses, user location, booking state, map tiles or stale map content.
  if(req.mode==="navigate"){event.respondWith(fetch(req).catch(()=>caches.match(OFFLINE)));return;}
- if(["/icon-192.png","/icon-512.png"].includes(new URL(req.url).pathname)){event.respondWith(caches.match(req).then(cached=>cached||fetch(req)));}
+ // The manifest's larger installation icons are only downloaded if the browser needs them.
+ if(ICONS.has(new URL(req.url).pathname)){event.respondWith(caches.match(req).then(cached=>cached||fetch(req)));}
 });
