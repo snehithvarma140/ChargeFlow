@@ -53,3 +53,11 @@ test('production build fingerprints the app, combines CSS and keeps admin separa
   assert.match(readFileSync(join(temp,'admin.html'),'utf8'),/admin\.js/);
  }finally{rmSync(temp,{recursive:true,force:true})}
 });
+
+test('initial GPS startup has a short bounded fallback and one map initialization',()=>{
+ const js=read('public/app.js');
+ assert.match(js,/if\(initialMapStarted\)return/);
+ assert.match(js,/if\(!initialMapStarted\)\{startInitialMap\(\);return;\}/);
+ assert.match(js,/initialMapTimer=setTimeout\(startInitialMap,250\)/);
+ assert.match(js,/permission\.state==="granted"/);
+});

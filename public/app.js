@@ -7,6 +7,7 @@ const save=(key,data)=>{try{localStorage.setItem(key,JSON.stringify(data));retur
 const fmt=t=>new Date(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"});
 const day=t=>new Date(t).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",timeZone:"Asia/Kolkata"});
 let origin={...CITIES.rajahmundry,actual:false},positions=[],selected=null,selectedPort=null,selectedSlot=null,seq=0,map,markerLayer,routeLayer,originLayer,toastTimer;
+let initialMapStarted=false,initialMapTimer=null;
 let watchId=null,watchGeneration=0,trackingWanted=false,lastSearchOrigin=null,lastSearchAt=0,following=true;
 let bookings=read("cf-demo-bookings-v1",[]), demoStart=read("cf-demo-start-v1",null);
 if(!Number.isFinite(demoStart)||Date.now()-demoStart>24*60*60*1000){demoStart=Date.now();save("cf-demo-start-v1",demoStart);}
@@ -24,7 +25,7 @@ function markerIcon(station,active=false){
 }
 function initMap(){
  if(!window.L){$("map").hidden=true;$("map-fallback").hidden=false;return;}
- map=L.map("map",{zoomControl:false,minZoom:3,fadeAnimation:false}).setView([origin.lat,origin.lon],13);
+ map=L.map("map",{zoomControl:false,minZoom:3,fadeAnimation:false}).setView([origin.lat,origin.lon],origin.actual?14:13);
  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
  L.control.scale({imperial:false,position:"bottomright"}).addTo(map);
  markerLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);originLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{following=false;});
@@ -71,7 +72,9 @@ function updateLocation(p,{force=false}={}){
  if(!force&&origin.actual&&origin.accuracy<=200&&next.accuracy>Math.max(1000,origin.accuracy*5)&&Date.now()-(origin.fixedAt||0)<90000){
   $("location-status").textContent="Waiting for a more accurate location fix";return;
  }
- origin=next;$("city").selectedIndex=-1;$("locate").disabled=false;renderOrigin();
+ origin=next;$("city").selectedIndex=-1;$("locate").disabled=false;
+ if(!initialMapStarted){startInitialMap();return;}
+ renderOrigin();
  $("location-status").textContent=(origin.accuracy<=100?"Location":"Approximate location")+" · accuracy ±"+Math.round(origin.accuracy)+" m";
  if(first&&origin.accuracy>1000)toast("Your browser returned an approximate location. Try phone GPS or tap Near me.");
  if(following&&map)map.setView([origin.lat,origin.lon],Math.max(map.getZoom(),first?14:13),{animate:false});
@@ -161,5 +164,23 @@ async function drawRoute(s,button){
 }
 $("demo-button").onclick=()=>{if(positions[0]){openStation(positions[0]);toast("Demonstration uses an actual listed station, not real availability.");}else toast("Load a real listed station first.");};
 document.addEventListener("storage",ev=>{if(ev.key==="cf-demo-bookings-v1"){bookings=read("cf-demo-bookings-v1",[]);renderResults();if(selected)renderDetails();}});
-initMap();fetchStations();requestLocation();
+function startInitialMap(){
+ if(initialMapStarted)return;
+ initialMapStarted=true;clearTimeout(initialMapTimer);
+ initMap();fetchStations();
+}
+// For an already-authorized GPS fix, give the actual location a brief chance
+// to arrive before fetching fallback city tiles and stations. Never wait for a permission prompt.
+function startInitialLocation(){
+ const start=()=>{startInitialMap();requestLocation();};
+ if(!navigator.geolocation||!navigator.permissions?.query){start();return;}
+ let settled=false;
+ const fallback=setTimeout(()=>{if(!settled){settled=true;start();}},100);
+ navigator.permissions.query({name:"geolocation"}).then(permission=>{
+  if(settled)return;settled=true;clearTimeout(fallback);
+  if(permission.state==="granted"){initialMapTimer=setTimeout(startInitialMap,250);requestLocation();}
+  else start();
+ }).catch(()=>{if(!settled){settled=true;clearTimeout(fallback);start();}});
+}
+startInitialLocation();
 setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot)renderDetails();}},60000);
