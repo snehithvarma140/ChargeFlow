@@ -48,3 +48,26 @@ export function nextAlternative(stations,selected){
  const others=stations.filter(s=>s.id!==selected.id&&Number.isFinite(s.distanceKm)).sort((a,b)=>a.distanceKm-b.distanceKm);
  return others.find(s=>s.distanceKm>=selected.distanceKm)??others[0]??null;
 }
+
+// Leaflet requests visible tiles in center-first order. Give only the first two
+// of each batch high priority, before assigning src; do not prefetch off-screen
+// tiles or change the tile provider, resolution, coordinates, or browser cache.
+export function priorityTileLayer(L,url,options,documentRef=globalThis.document){
+ const layer=L.tileLayer(url,options);
+ let priorityBudget=2;
+ layer.on("loading",()=>{priorityBudget=2;});
+ layer.createTile=function(coords,done){
+  const tile=documentRef.createElement("img");
+  L.DomEvent.on(tile,"load",L.Util.bind(this._tileOnLoad,this,done,tile));
+  L.DomEvent.on(tile,"error",L.Util.bind(this._tileOnError,this,done,tile));
+  if(this.options.crossOrigin||this.options.crossOrigin==="")tile.crossOrigin=this.options.crossOrigin===true?"":this.options.crossOrigin;
+  if(typeof this.options.referrerPolicy==="string")tile.referrerPolicy=this.options.referrerPolicy;
+  tile.alt="";
+  tile.loading="eager";
+  tile.fetchPriority=priorityBudget>0?"high":"auto";
+  priorityBudget=Math.max(0,priorityBudget-1);
+  tile.src=this.getTileUrl(coords);
+  return tile;
+ };
+ return layer;
+}

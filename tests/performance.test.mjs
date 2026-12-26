@@ -32,7 +32,7 @@ test('origin location is noninteractive and explicitly named; station controls h
  assert.match(js,/getElement\(\)\?\.setAttribute\("aria-label",s.name\)/);
 });
 
-test('production build fingerprints the app, combines CSS and keeps admin separate',async()=>{
+test('production build fingerprints scripts, inlines first-paint CSS and keeps admin separate',async()=>{
  const {mkdtempSync,rmSync,existsSync}=await import('node:fs');
  const {tmpdir}=await import('node:os');
  const {join}=await import('node:path');
@@ -43,13 +43,16 @@ test('production build fingerprints the app, combines CSS and keeps admin separa
   const result=build(fileURLToPath(new URL('public/',root)),temp);
   const page=readFileSync(join(temp,'index.html'),'utf8');
   assert.match(result.directory,/^assets\/cf-[0-9a-f]{16}$/);
-  assert.ok(page.includes('/'+result.directory+'/map.css'));
+  assert.match(page,/<style id="cf-first-paint-css">/);
+  assert.doesNotMatch(page,/<link rel="stylesheet"/);
+  assert.ok(page.indexOf('rel="modulepreload"')<page.indexOf('id="cf-first-paint-css"'));
   assert.ok(page.includes('/'+result.directory+'/app.js'));
   assert.doesNotMatch(page,/src="\/theme\.js"/);
   assert.equal((page.match(/leaflet\.js"/g)||[]).length,1);
   for(const name of result.files)assert.ok(existsSync(join(temp,result.directory,name)));
   const css=readFileSync(join(temp,result.directory,'map.css'),'utf8');
   assert.match(css,/\/vendor\/leaflet-1\.9\.4\/images\/layers\.png/);
+  assert.ok(page.includes(css));
   assert.match(readFileSync(join(temp,'admin.html'),'utf8'),/admin\.js/);
  }finally{rmSync(temp,{recursive:true,force:true})}
 });

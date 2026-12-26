@@ -18,7 +18,7 @@ export function build(source=join(root,'public'),output=join(root,'dist')){
  let html=read('index.html')
   .replace('<script src="/theme.js"></script>','<script>'+theme.replace(/<\/script/gi,'<\\/script')+'</script>')
   .replace(/<link rel="stylesheet" href="\/vendor\/leaflet-1\.9\.4\/leaflet\.css"[^>]*>\s*/,'')
-  .replace('href="/style.css"','href="/'+directory+'/map.css"');
+  .replace('<link rel="stylesheet" href="/style.css">',()=>'<style id="cf-first-paint-css">'+css.replace(/<\/style/gi,'<\\/style')+'</style>');
  for(const name of files)html=html.replaceAll('"/'+name+'"','"/'+directory+'/'+name+'"');
  writeFileSync(join(output,'index.html'),html);
  return {directory,files:Object.keys(assets)};

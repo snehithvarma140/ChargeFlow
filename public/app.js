@@ -1,4 +1,4 @@
-import { CITIES, distanceKm, nextAlternative } from "./ev.mjs";
+import { CITIES, distanceKm, nextAlternative, priorityTileLayer } from "./ev.mjs";
 import { nextSlots, reserveSlot, SLOT_MS } from "./booking.mjs";
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;return x;};
@@ -26,7 +26,7 @@ function markerIcon(station,active=false){
 function initMap(){
  if(!window.L){$("map").hidden=true;$("map-fallback").hidden=false;return;}
  map=L.map("map",{zoomControl:false,minZoom:3,fadeAnimation:false}).setView([origin.lat,origin.lon],origin.actual?14:13);
- L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
+ priorityTileLayer(L,"https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
  L.control.scale({imperial:false,position:"bottomright"}).addTo(map);
  markerLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);originLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{following=false;});
 }
