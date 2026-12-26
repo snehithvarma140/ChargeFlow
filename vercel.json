@@ -1,8 +1,8 @@
 {
   "version": 2,
   "framework": null,
-  "buildCommand": "",
-  "outputDirectory": "public",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
   "functions": {
     "api/stations.js": {
       "maxDuration": 60,
@@ -10,6 +10,15 @@
     }
   },
   "headers": [
+    {
+      "source": "/assets/cf-:version/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
     {
       "source": "/vendor/leaflet-1.9.4/(.*)",
       "headers": [

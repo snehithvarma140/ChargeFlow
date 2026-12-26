@@ -38,11 +38,12 @@ function renderOrigin(){
  }
  const accurate=origin.actual&&origin.accuracy<=100;
  const label=origin.actual?(origin.stale?"LAST LOCATION":accurate?"YOU":"APPROX. YOU")+" · ±"+Math.round(origin.accuracy||0)+" m":origin.name+" · CITY REFERENCE";
- L.marker([origin.lat,origin.lon],{icon,zIndexOffset:1000}).addTo(originLayer).bindTooltip(label,{permanent:true,direction:"bottom",className:"location-map-label",offset:[0,origin.actual?25:12]});
+ const marker=L.marker([origin.lat,origin.lon],{icon,zIndexOffset:1000,interactive:false,keyboard:false,title:label}).addTo(originLayer).bindTooltip(label,{permanent:true,direction:"bottom",className:"location-map-label",offset:[0,origin.actual?25:12]});
+ const markerEl=marker.getElement();if(markerEl){markerEl.setAttribute("role","img");markerEl.setAttribute("aria-label",label);}
 }
 function renderMap(list){
  if(!map)return;markerLayer.clearLayers();renderOrigin();
- for(const s of list){const m=L.marker([s.lat,s.lon],{icon:markerIcon(s,selected?.id===s.id),title:s.name}).addTo(markerLayer);const t=e("span",s.name);m.bindTooltip(t,{direction:"top",offset:[0,-20]});m.on("click",()=>openStation(s));}
+ for(const s of list){const m=L.marker([s.lat,s.lon],{icon:markerIcon(s,selected?.id===s.id),title:s.name}).addTo(markerLayer);m.getElement()?.setAttribute("aria-label",s.name);const t=e("span",s.name);m.bindTooltip(t,{direction:"top",offset:[0,-20]});m.on("click",()=>openStation(s));}
 }
 function renderResults(){
  const q=$("station-search").value.trim().toLowerCase();

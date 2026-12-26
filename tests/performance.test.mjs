@@ -24,3 +24,32 @@ test('immutable caching is confined to the pinned library version',()=>{
  assert.match(read('public/sw.js'),/Do not cache API responses/);
  assert.match(read('public/app.js'),/fadeAnimation:false/);
 });
+
+test('origin location is noninteractive and explicitly named; station controls have names',()=>{
+ const js=read('public/app.js');
+ assert.match(js,/interactive:false,keyboard:false,title:label/);
+ assert.match(js,/markerEl\.setAttribute\("aria-label",label\)/);
+ assert.match(js,/getElement\(\)\?\.setAttribute\("aria-label",s.name\)/);
+});
+
+test('production build fingerprints the app, combines CSS and keeps admin separate',async()=>{
+ const {mkdtempSync,rmSync,existsSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {fileURLToPath}=await import('node:url');
+ const {build}=await import('../scripts/build.mjs');
+ const temp=mkdtempSync(join(tmpdir(),'cf-build-test-'));
+ try{
+  const result=build(fileURLToPath(new URL('public/',root)),temp);
+  const page=readFileSync(join(temp,'index.html'),'utf8');
+  assert.match(result.directory,/^assets\/cf-[0-9a-f]{16}$/);
+  assert.ok(page.includes('/'+result.directory+'/map.css'));
+  assert.ok(page.includes('/'+result.directory+'/app.js'));
+  assert.doesNotMatch(page,/src="\/theme\.js"/);
+  assert.equal((page.match(/leaflet\.js"/g)||[]).length,1);
+  for(const name of result.files)assert.ok(existsSync(join(temp,result.directory,name)));
+  const css=readFileSync(join(temp,result.directory,'map.css'),'utf8');
+  assert.match(css,/\/vendor\/leaflet-1\.9\.4\/images\/layers\.png/);
+  assert.match(readFileSync(join(temp,'admin.html'),'utf8'),/admin\.js/);
+ }finally{rmSync(temp,{recursive:true,force:true})}
+});

@@ -1,0 +1,26 @@
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const files=['app.js','ev.mjs','booking.mjs','install.js','analytics.js'];
+export function build(source=join(root,'public'),output=join(root,'dist')){
+ const read=(path)=>readFileSync(join(source,path),'utf8');
+ const theme=read('theme.js'),leafletCSS=read('vendor/leaflet-1.9.4/leaflet.css'),style=read('style.css');
+ // Keep Leaflet's CSS images on their original versioned URLs. No map-tile proxy or prefetch.
+ const css=leafletCSS.replace(/url\((['"]?)images\//g,'url($1/vendor/leaflet-1.9.4/images/')+'\n'+style;
+ const assets=Object.fromEntries(files.map(name=>[name,read(name)]));assets['map.css']=css;
+ const hash=createHash('sha256').update(JSON.stringify(assets)).digest('hex').slice(0,16);
+ const directory='assets/cf-'+hash;
+ cpSync(source,output,{recursive:true});
+ mkdirSync(join(output,directory),{recursive:true});
+ for(const [name,value] of Object.entries(assets))writeFileSync(join(output,directory,name),value);
+ let html=read('index.html')
+  .replace('<script src="/theme.js"></script>','<script>'+theme.replace(/<\/script/gi,'<\\/script')+'</script>')
+  .replace(/<link rel="stylesheet" href="\/vendor\/leaflet-1\.9\.4\/leaflet\.css"[^>]*>\s*/,'')
+  .replace('href="/style.css"','href="/'+directory+'/map.css"');
+ for(const name of files)html=html.replaceAll('"/'+name+'"','"/'+directory+'/'+name+'"');
+ writeFileSync(join(output,'index.html'),html);
+ return {directory,files:Object.keys(assets)};
+}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log('ChargeFlow build:',build());
