@@ -24,7 +24,7 @@ function markerIcon(station,active=false){
 }
 function initMap(){
  if(!window.L){$("map").hidden=true;$("map-fallback").hidden=false;return;}
- map=L.map("map",{zoomControl:false,minZoom:3}).setView([origin.lat,origin.lon],13);
+ map=L.map("map",{zoomControl:false,minZoom:3,fadeAnimation:false}).setView([origin.lat,origin.lon],13);
  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
  L.control.scale({imperial:false,position:"bottomright"}).addTo(map);
  markerLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);originLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{following=false;});
