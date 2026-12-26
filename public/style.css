@@ -104,3 +104,11 @@ html[data-theme="light"] #map .leaflet-overlay-pane path[stroke="#a6f7dc"]{strok
 @media(max-width:390px){.top-right{gap:4px}.brand{font-size:18px;gap:5px}.brand-icon{width:30px;height:30px;font-size:24px}.top-right #demo-button{padding-inline:7px}}
 @media(max-width:350px){#install-app{font-size:0;padding:6px 8px}#install-app:before{content:"↓";font-size:15px}}
 @supports not (backdrop-filter:blur(1px)){html[data-theme="light"] .glass{background:#f0f8f2}}
+
+/* A small optional analytics preference that never blocks the map or tracking consent. */
+.privacy-settings{position:absolute;left:12px;bottom:26px;z-index:480;border-radius:10px;padding:6px 10px;font-size:11px;font-weight:700}
+.analytics-consent{position:absolute;bottom:26px;left:12px;z-index:490;width:min(340px,calc(100% - 24px));border-radius:16px;padding:13px;color:var(--text)}
+.analytics-consent strong{font-size:14px}.analytics-consent p{font-size:11px;line-height:1.45;color:var(--text);margin:6px 0 10px}
+.analytics-consent>div{display:flex;gap:8px}
+.analytics-consent .btn{font-size:11px;min-height:35px;padding:6px 10px}
+.analytics-consent[hidden],.privacy-settings[hidden]{display:none!important}

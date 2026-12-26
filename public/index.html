@@ -28,7 +28,9 @@
 <div class="panel-handle" aria-hidden="true"></div><div class="panel-header"><span class="eyebrow" id="detail-label">CHARGING STATION</span><button id="close-panel" aria-label="Close station details" class="close">×</button></div><div id="detail-content" aria-live="polite"></div>
 </section>
 
+<button id="privacy-settings" class="privacy-settings glass" type="button" hidden>Privacy</button>
+<section id="analytics-consent" class="analytics-consent glass" aria-label="Anonymous analytics preference" hidden><strong>Help improve ChargeFlow</strong><p>Optional anonymous usage counts help improve the app. No GPS history, email, search text or booking details are collected. A random browser ID resets each day. You can change this anytime in Privacy.</p><div><button id="analytics-allow" type="button" class="btn primary">Allow analytics</button><button id="analytics-decline" type="button" class="btn clear">No thanks</button></div></section>
 <div id="toast" class="glass toast" role="status" hidden></div>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script><script type="module" src="/app.js"></script>
-<script src="/install.js" defer></script></body></html>
+<script src="/install.js" defer></script><script src="/analytics.js" defer></script></body></html>

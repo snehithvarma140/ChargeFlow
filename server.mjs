@@ -3,12 +3,28 @@ import {readFile} from "node:fs/promises";
 import {resolve,extname} from "node:path";
 import {getStations} from "./src/stations.mjs";
 import {routeBetween} from "./api/route.js";
+import telemetry from "./api/telemetry.js";
+import adminAuth from "./api/admin-auth.js";
+import adminStats from "./api/admin-stats.js";
+const analyticRoutes={"/api/telemetry":telemetry,"/api/admin-auth":adminAuth,"/api/admin-stats":adminStats};
 const root=resolve("public");
 const contentTypes={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".json":"application/json",".webmanifest":"application/manifest+json",".png":"image/png"};
 function json(res,code,data){res.writeHead(code,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(data));}
 const server=http.createServer(async(req,res)=>{
  try{
  const url=new URL(req.url,"http://localhost");
+ if(analyticRoutes[url.pathname]){
+  req.query=Object.fromEntries(url.searchParams);
+  if(req.method==="POST"){
+   let raw="";
+   for await(const chunk of req){raw+=chunk;if(raw.length>4096)return json(res,413,{error:"Request too large"});}
+   req.body=raw;
+  }
+  res.status=code=>{res.statusCode=code;return res;};
+  res.json=data=>json(res,res.statusCode,data);
+  return await analyticRoutes[url.pathname](req,res);
+ }
+
  if(url.pathname==="/api/stations"){const q=url.searchParams;if(!q.has("lat")||!q.has("lon"))return json(res,400,{error:"Location required"});return json(res,200,await getStations(Number(q.get("lat")),Number(q.get("lon")),Number(q.get("radius")||15000)));}
  if(url.pathname==="/api/route"){const q=url.searchParams;return json(res,200,await routeBetween({lat:Number(q.get("aLat")),lon:Number(q.get("aLon"))},{lat:Number(q.get("bLat")),lon:Number(q.get("bLon"))}));}
  const path=resolve(root,"."+ (url.pathname==="/" ? "/index.html":url.pathname));
