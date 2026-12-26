@@ -13,7 +13,6 @@ async function auth(action){
   const d=await r.json();
   if(!r.ok)throw Error(d.error||'Sign-in failed');
   $('password').value='';
-  if(action==='signup'){$('login-message').textContent='Check your Gmail and verify the account. Then return here and sign in. If you already have an account, use Sign in.';return;}
   if(action==='logout'){state('login');return;}
   await load();
  }catch(e){$('login-message').textContent=e.message;if(action==='logout'){state('login');}}
@@ -31,7 +30,6 @@ function render(data){
   chart.append(bar);
  }
  const labels=$('chart-labels');labels.replaceChildren();for(const d of [days[0],days.at(-1)])if(d){const e=document.createElement('span');e.textContent=d.day;labels.append(e);}
- const rows=$('daily-rows');rows.replaceChildren();for(const d of [...days].reverse()){const tr=document.createElement('tr');for(const key of ['day','visitors','browser','app','installs','searches','routes','bookings']){const td=document.createElement('td');td.textContent=key==='day'?d.day:format(d[key]);tr.append(td);}rows.append(tr);}
 }
 async function load(){
  $('refresh').disabled=true;
@@ -43,4 +41,4 @@ async function load(){
  }catch(e){const logged=!$('dashboard').hidden;if(!logged)state('login');$(logged?'dashboard-message':'login-message').textContent=e.message;}
  finally{$('refresh').disabled=false;}
 }
-$('login-form').addEventListener('submit',e=>{e.preventDefault();auth('login');});$('signup').onclick=()=>auth('signup');$('logout').onclick=()=>auth('logout');$('refresh').onclick=load;$('range').onchange=load;load();
+$('login-form').addEventListener('submit',e=>{e.preventDefault();auth('login');});$('logout').onclick=()=>auth('logout');$('refresh').onclick=load;$('range').onchange=load;load();

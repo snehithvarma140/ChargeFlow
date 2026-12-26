@@ -12,14 +12,10 @@ export default async function handler(req,res){
    if(t)try{await upstream(cfg,'/auth/v1/logout',{method:'POST',token:t});}catch{}
    return res.status(200).json({ok:true});
   }
-  if(!['login','signup'].includes(b.action)||typeof b.email!=='string'||b.email.trim().toLowerCase()!==cfg.email||typeof b.password!=='string'||b.password.length<12||b.password.length>256)
+  if(b.action==='signup')return res.status(403).json({error:'Registration closed. Owner account only.'});
+  if(b.action!=='login'||typeof b.email!=='string'||b.email.trim().toLowerCase()!==cfg.email||typeof b.password!=='string'||b.password.length<12||b.password.length>256)
     return res.status(401).json({error:'Use the authorized admin email and a password of at least 12 characters.'});
   const body={email:cfg.email,password:b.password};
-  if(b.action==='signup'){
-   const r=await upstream(cfg,'/auth/v1/signup?redirect_to='+encodeURIComponent(cfg.origin+'/admin.html'),{method:'POST',body});
-   if(!r.ok)return res.status(400).json({error:'Could not create admin account. If you already registered, sign in or verify your inbox.'});
-   return res.status(200).json({ok:true,verification:true});
-  }
   const r=await upstream(cfg,'/auth/v1/token?grant_type=password',{method:'POST',body});
   if(!r.ok)return res.status(401).json({error:'Incorrect credentials or email not verified.'});
   const data=await r.json();

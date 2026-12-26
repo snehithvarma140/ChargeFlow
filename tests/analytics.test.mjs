@@ -52,3 +52,5 @@ test('a non-owner access token is rejected even if it has a verified email',asyn
   const r=response();await stats(req('GET',null,{cookie:'__Host-cf-admin='+token}),r);assert.equal(r.code,401);assert.equal(calls,1);
  }finally{global.fetch=saved;}
 });
+
+test("new account creation is blocked even with the owner email",async()=>{const r=response();await auth(req("POST",{action:"signup",email:cfg.email,password:"NotARealPassword"}),r);assert.equal(r.code,403);assert.match(r.payload.error,/Registration closed/);});
