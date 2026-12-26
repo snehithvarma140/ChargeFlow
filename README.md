@@ -24,3 +24,6 @@ Open http://localhost:3000. Vercel output is `public/` and functions are under `
 
 ## Install as an app
 Open the production HTTPS URL in Chrome on Android and select **Install ChargeFlow** (when browser promotion is available) or the Chrome menu's **Install app / Add to Home screen** option. On desktop Chrome, use the address-bar installation control. The app has an install manifest and same-origin offline fallback; maps/routing require an internet connection. It does not cache API responses or location history. No Play Store listing or APK is provided in this version.
+
+## Appearance
+The sun/moon button switches between the original dark map and a daytime map with emerald-tinted light glass panels. The app follows your device's appearance until you choose a mode; that choice is remembered in your browser. Switching colors does not change location tracking, station information or demo bookings.

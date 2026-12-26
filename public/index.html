@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#071427"><meta name="description" content="ChargeFlow: find EV charging stations near you and plan your next charge.">
+<meta name="theme-color" content="#102f25">
+<script src="/theme.js"></script><meta name="description" content="ChargeFlow: find EV charging stations near you and plan your next charge.">
 <title>ChargeFlow | Find your next charge</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -17,7 +18,7 @@
 <a href="/" class="brand" aria-label="ChargeFlow home"><span class="brand-icon">ϟ</span><div>Charge<span>Flow</span><small>EV CHARGING NETWORK</small></div></a>
 <div class="header-controls"><label class="search"><span>⌕</span><input id="station-search" placeholder="Search nearby chargers" aria-label="Search station name"></label>
 <select id="city" aria-label="Search by city"></select><button id="locate" class="btn primary" aria-label="Use my current location">◎ <span>Near me</span></button></div>
-<div class="top-right"><button id="install-app" class="btn clear" hidden aria-label="Install ChargeFlow">↓ Install</button><span class="pill"><i></i> STATION MAP</span><span class="demo-labelled" title="Real station locations; availability, pricing and reservations are simulated">DEMO STATUS</span><button id="demo-button" class="btn clear" title="Try a simulated reservation">Test booking</button></div>
+<div class="top-right"><button id="theme-toggle" type="button" class="btn clear theme-toggle" aria-label="Switch to light mode" title="Switch to light mode"><svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"/></svg><svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1 9 9 0 1 0 20.9 13.35Z"/></svg></button><button id="install-app" class="btn clear" hidden aria-label="Install ChargeFlow">↓ Install</button><span class="pill"><i></i> STATION MAP</span><span class="demo-labelled" title="Real station locations; availability, pricing and reservations are simulated">DEMO STATUS</span><button id="demo-button" class="btn clear" title="Try a simulated reservation">Test booking</button></div>
 </header>
 <div class="sr-only" role="status" aria-live="polite"><span id="map-status">Finding chargers…</span><span id="location-status">Allow location access or select a city.</span></div>
 <button id="alternative-island" class="alternative-island glass" hidden aria-label="Open alternate charging station"><span class="alt-icon">↗</span><span class="alt-text"><small>ANOTHER CHARGER NEARBY</small><strong id="alternative-name"></strong><span id="alternative-distance"></span></span><span class="alt-arrow">›</span></button>
