@@ -1,0 +1,45 @@
+.facility-showcase{--facility-line:var(--view-border);padding-bottom:16px}
+.facility-showcase h2,.facility-showcase p{margin:0}
+.facility-showcase .evflow-intro{margin:0 0 18px}
+.facility-eyebrow{font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--view-accent)}
+.facility-hub{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:25px 24px;border-radius:23px;border:1px solid var(--facility-line);background:var(--view-card)}
+.facility-hub h2{font-size:clamp(19px,3vw,29px);letter-spacing:-.8px;margin:7px 0}
+.facility-hub p{font-size:12px;color:var(--view-muted);line-height:1.5;max-width:560px;margin:6px 0}
+.facility-hub .evflow-actions{flex-shrink:0}
+.facility-disclaimer,.facility-notice{font-size:12px;color:var(--view-muted);line-height:1.55;margin:14px 0!important;padding-left:12px;border-left:3px solid var(--view-accent)}
+.facility-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 0;scroll-margin-top:85px}
+.facility-card{border-radius:22px;overflow:hidden;border:1px solid var(--facility-line);background:var(--view-card);display:flex;flex-direction:column;box-shadow:0 8px 26px #00000014}
+.facility-photo{position:relative;aspect-ratio:16/9;overflow:hidden;background:#8a998d33}
+.facility-photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .45s ease}
+.facility-card:hover .facility-photo img{transform:scale(1.035)}
+.facility-category,.facility-photo-label{position:absolute;background:#102018b8;border:1px solid #ffffff35;color:#fff;backdrop-filter:blur(12px);border-radius:9px;line-height:1.2;letter-spacing:1px;font-weight:750;font-size:10px;padding:8px 10px;top:12px;left:12px}
+.facility-photo-label{top:auto;bottom:10px;left:auto;right:12px;letter-spacing:0;font-size:9px}
+.facility-card-body{padding:18px;display:flex;gap:10px;flex-direction:column;flex:1}
+.facility-verification{font-size:10px;font-weight:750;color:var(--view-accent);line-height:1.5}
+.facility-card-caption{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.facility-card-caption h2{font-size:clamp(18px,2.3vw,24px);letter-spacing:-.65px;line-height:1.1;margin-bottom:6px}
+.facility-card-caption p,.facility-duration{font-size:12px;line-height:1.5;color:var(--view-muted)}
+.facility-price{text-align:right;white-space:nowrap;display:grid;gap:4px;color:inherit}
+.facility-price strong{font-size:20px;font-weight:800;letter-spacing:-.5px}
+.facility-price small{font-size:10px;color:var(--view-muted)}
+.facility-card-body .evflow-actions{margin-top:auto}
+.facility-card-body .evflow-primary{width:100%}
+.facility-card-body button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--view-accent)}
+.facility-checkout{border-radius:22px;padding:23px;border:1px solid var(--facility-line);background:var(--view-card);scroll-margin-top:82px}
+.facility-checkout[hidden]{display:none!important}
+.facility-checkout-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:15px}
+.facility-checkout-head h2{font-size:26px;letter-spacing:-.75px;margin:5px 0}
+.facility-checkout-head p:not(.facility-eyebrow){font-size:12px;color:var(--view-muted)}
+.facility-checkout-head>button{background:var(--view-card);border:1px solid var(--facility-line);font-size:12px;padding:10px 14px;min-height:40px;border-radius:10px;color:inherit}
+.facility-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.facility-summary{display:flex;align-items:center;justify-content:space-between;gap:15px;border-top:1px solid var(--facility-line);border-bottom:1px solid var(--facility-line);padding:16px 0;margin:14px 0}
+.facility-summary>div{display:grid;gap:3px}
+.facility-summary span,.facility-summary p,.facility-confirmation p{font-size:12px;color:var(--view-muted);line-height:1.6}
+.facility-summary strong{font-size:28px;letter-spacing:-1px}
+.facility-confirmation{text-align:center;display:grid;gap:8px;justify-items:center;padding:15px;line-height:1.5}
+.facility-check{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#a0f8c2;color:#0d6d3b;font-size:30px;margin-bottom:6px}
+.facility-confirmation h2{font-size:25px}.facility-confirmation .evflow-actions{justify-content:center;margin-top:12px}
+.facility-credits{font-size:11px;color:var(--view-muted);line-height:1.6;margin-top:20px}
+.facility-credits a{display:inline-block;margin-right:10px;color:var(--view-accent)}
+@media(max-width:740px){.facility-hub{flex-direction:column;align-items:flex-start;padding:18px}.facility-grid{grid-template-columns:1fr;gap:14px}.facility-card-body{padding:15px}.facility-form-grid{grid-template-columns:1fr;gap:0}.facility-checkout{padding:17px}.facility-price strong{font-size:20px}}
+@media(prefers-reduced-motion:reduce){.facility-photo img{transition:none}.facility-card:hover .facility-photo img{transform:none}}

@@ -47,3 +47,21 @@ test("API validates coordinates and ranges before any outside routing call",asyn
  const p=await planTrip(query,{router:async(a,b)=>{assert.deepEqual(a,origin);assert.deepEqual(b,destination);return route;},stations:[station("real fixture",80.5)]});
  assert.equal(p.stops[0].id,"real fixture");assert.equal(p.route,route);
 });
+
+test("demo planning assumptions are explicit, vehicle-aware and require no live telemetry",async()=>{
+ const {demoTripAssumptions}=await import("../public/trip-planner.mjs");
+ const mg=demoTripAssumptions({type:"car",brand:"MG"});
+ assert.equal(mg.name,"MG ZS EV demo");assert.equal(mg.chargePercent,64);assert.equal(mg.currentRange,192);assert.equal(mg.chargedRange,240);assert.equal(mg.connector,"CCS2");
+ assert.equal(demoTripAssumptions({type:"car",brand:"MG"},"Comet EV").connector,"Other / unknown");
+ assert.equal(demoTripAssumptions({type:"bike",brand:"Ather"}).connector,"Other / unknown");
+ assert.ok(demoTripAssumptions({type:"bike",brand:"Ather"}).currentRange<mg.currentRange);
+});
+test("route schematic derives stop positions and distinguishes incomplete coverage",async()=>{
+ const {routeSchematic}=await import("../public/trip-planner.mjs");
+ const complete=routeSchematic(route,[{alongKm:60}]);assert.equal(complete.stops.length,1);
+ assert.ok(complete.end.x>complete.start.x);assert.ok(complete.stops[0].x>complete.start.x&&complete.stops[0].x<complete.end.x);
+ assert.equal(complete.path,complete.plannedPath);
+ const partial=routeSchematic(route,[{alongKm:24}],24);
+ assert.notEqual(partial.path,partial.plannedPath);assert.equal(routeSchematic(route,[],0).plannedPath,"");
+ assert.ok([partial.start,partial.end,...partial.stops].every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));
+});

@@ -20,6 +20,67 @@ export function profileSpend(bookings=[]){
  }
  return {amount,count,energy};
 }
+const monthKey=t=>{try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit"}).format(t);}catch{return "";}}
+export function monthlySpend(bookings=[],now=Date.now(),months=6){
+ const date=new Date(now+5.5*60*60*1000);
+ const buckets=Array.from({length:months},(_,i)=>{
+  const at=Date.UTC(date.getUTCFullYear(),date.getUTCMonth()-months+1+i,1);
+  return {key:monthKey(at),label:new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",month:"short",year:"2-digit"}).format(at),amount:0,count:0};
+ });
+ for(const b of Array.isArray(bookings)?bookings:[]){
+  if(!b||b.cancelled||b.status==="cancelled"||!b.receipt?.demo||!Number.isFinite(b.receipt.paidAt)||b.receipt.paidAt>now||typeof b.receipt.total!=="number"||!Number.isFinite(b.receipt.total)||b.receipt.total<0)continue;
+  const bucket=buckets.find(x=>x.key===monthKey(b.receipt.paidAt));if(bucket){bucket.amount+=b.receipt.total;bucket.count++;}
+ }
+ return buckets;
+}
+function renderMonthlyChart(stats,bookings){
+ const data=monthlySpend(bookings),max=Math.max(1,...data.map(m=>m.amount)),chart=el("section","evf-monthly-chart");
+ chart.append(el("h3",null,"Monthly charging spend"),el("p","evf-scene-note","Last six calendar months (IST). Recorded demo receipts only."));
+ const graph=el("div","evf-month-bars");graph.setAttribute("role","list");graph.setAttribute("aria-label","Monthly demo charging expenditure");
+ for(const month of data){
+  const bar=el("div","evf-month");bar.setAttribute("role","listitem");
+  const column=el("div","evf-month-column"),fill=el("div","evf-month-fill");fill.style.height=(month.amount/max*100).toFixed(1)+"%";column.append(fill);
+  bar.append(el("strong",null,money(month.amount)),column,el("small",null,month.label));bar.setAttribute("aria-label",month.label+": "+money(month.amount));graph.append(bar);
+ }
+ chart.append(graph);
+ if(data.every(x=>x.amount===0))chart.append(el("p","evf-scene-note","No paid demo sessions recorded during this period."));
+ stats.append(chart);
+}
+export function classifyVisit(a,now=Date.now()){
+ if(a?.demo===true&&Number.isFinite(a.completedAt)&&a.completedAt>=a.from&&a.completedAt<=now)return "completed";
+ if(Number.isFinite(a?.from)&&a.from>now)return "scheduled";
+ return "unconfirmed";
+}
+function renderVisits(page,ctx){
+ const box=el("section","evf-health-section evf-visit-section"),heading=el("div","evf-health-head");
+ heading.append(el("div"),el("span","evf-demo-tag","Local demo"));
+ heading.firstChild.append(el("span","evf-kicker","MY VEHICLE CARE"),el("h2",null,"Service visits"));
+ box.append(heading);const body=el("div");
+ function draw(){
+  body.replaceChildren();const now=Date.now(),raw=ctx.getAppointments?.()??ctx.read?.("cf-care-appointments-v1",[])??[];
+  const visits=(Array.isArray(raw)?raw:[]).filter(a=>a?.demo===true&&Number.isFinite(a.from)&&Number.isFinite(a.to)).sort((a,b)=>b.from-a.from);
+  const groups=el("div","evf-stat-grid evf-visit-grid");
+  for(const [status,label] of [["completed","Completed demo visits"],["scheduled","Upcoming appointments"],["unconfirmed","Past · unconfirmed"]]){
+   const tile=el("div","evf-stat-card");tile.append(el("span",null,label),el("strong",null,String(visits.filter(a=>classifyVisit(a,now)===status).length)));groups.append(tile);
+  }
+  body.append(groups,el("h3","evf-visit-heading","Appointment history"));
+  if(!visits.length)body.append(el("p","evf-scene-note","No local demo appointments saved yet. Choose a service point on the map to request a demo visit."));
+  for(const a of visits){
+   const status=classifyVisit(a,now),card=el("article","evf-visit-card"),copy=el("div","evf-visit-copy");
+   const date=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"}).format(a.from);
+   copy.append(el("strong",null,String(a.placeName||"EV service point")),el("span",null,date+" IST · "+String(a.job||"Service visit")),el("small",null,String(a.brand||"")+" · "+(status==="completed"?"Completion recorded on this device.":status==="scheduled"?"Scheduled locally, not confirmed by the workshop.":"Appointment time passed; service not confirmed.")));
+   const tag=el("span","evf-visit-tag evf-visit-"+status,status==="completed"?"Completed":status==="scheduled"?"Scheduled":"Unconfirmed");
+   card.append(copy,tag);
+   if(status==="unconfirmed"&&typeof ctx.completeAppointment==="function"){
+    const button=el("button","evf-action","Mark demo visit completed");button.type="button";button.onclick=async()=>{button.disabled=true;try{const ok=await ctx.completeAppointment(a);if(ok!==false)draw();else button.disabled=false;}catch{button.disabled=false;ctx.toast?.("Could not save demo visit.");}};card.append(button);
+   }
+   body.append(card);
+  }
+  if(typeof ctx.openAppointments==="function"){const c=el("button","evf-action","Manage appointments");c.type="button";c.onclick=()=>ctx.openAppointments();body.append(c);}
+ }
+ box.append(body,el("p","evf-scene-note","These records are device-local demonstrations. They are not appointments or repair outcomes confirmed by a service provider."));
+ draw();page.append(box);
+}
 export function renderProfile(container,ctx){
  const profile=ctx.getProfile?.(),stored=ctx.read?.(OWNER_KEY,{})??{},owner={name:typeof stored.name==="string"?stored.name.slice(0,60):"",model:typeof stored.model==="string"&&stored.vehicleKey===(profile?.type||"")+":"+(profile?.brand||"")?stored.model.slice(0,60):""};
  let cleanScene=()=>{};
@@ -52,6 +113,7 @@ export function renderProfile(container,ctx){
   const card=el("div","evf-stat-card");card.append(el("span",null,label),el("strong",null,value),el("small",null,note));grid.append(card);
  }
  stats.append(grid,el("p","evf-scene-note","No real charges or energy readings are shown without an authorized provider. A reservation is not a payment."));
+ renderMonthlyChart(stats,bookings);
  page.append(stats);
  cleanScene=renderVehicleVisual(page,profile,{mode:"profile"});
  const health=el("section","evf-health-section");
@@ -66,6 +128,7 @@ export function renderProfile(container,ctx){
  }
  health.append(hs,el("p","evf-scene-note","Future vehicle health readings require manufacturer-approved sensor access and validation. These sample values cannot identify faults or indicate that a vehicle is safe to drive."));
  page.append(health);
+ renderVisits(page,ctx);
  const out=el("section","evf-signout");
  out.append(el("h2",null,"Switch to another EV"),el("p",null,"Sign out of this local profile to choose a friend’s or relative’s vehicle."));
  const button=el("button","evf-action evf-signout-button","Sign out");button.type="button";button.onclick=()=>ctx.signOut?.();out.append(button);page.append(out);

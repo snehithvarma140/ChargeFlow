@@ -42,3 +42,19 @@ test("EVFlow brand and both entry points exist without changing stable PWA ident
  const page=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");const manifest=JSON.parse(readFileSync(new URL("../public/manifest.webmanifest",import.meta.url),"utf8"));
  assert.match(page,/EV NETWORK/);assert.match(page,/id="profile-open"/);assert.match(page,/id="features-open"/);assert.match(page,/id="map-wait"/);assert.equal(manifest.short_name,"EVFlow");assert.equal(manifest.id,"/");
 });
+test("monthly spending is actual demo receipts grouped by IST, not unpaid tariffs", async()=>{
+ const {monthlySpend}=await import("../public/profile.mjs");
+ const now=Date.parse("2026-12-27T18:00:00+05:30");
+ const paidAt=Date.parse("2026-11-30T19:00:00Z");
+ const b=[{tariff:100,from:paidAt},{receipt:{demo:true,total:125,paidAt}},{receipt:{demo:true,total:900,paidAt:Date.parse("2026-11-30T17:00:00Z")}}];
+ const months=monthlySpend(b,now);
+ assert.equal(months.length,6);
+ assert.equal(months.at(-1).amount,125);
+ assert.equal(months.at(-2).amount,900);
+});
+test("visit history never counts a past appointment as completed without explicit demo completion",async()=>{
+ const {classifyVisit}=await import("../public/profile.mjs");
+ assert.equal(classifyVisit({demo:true,from:5,to:10},20),"unconfirmed");
+ assert.equal(classifyVisit({demo:true,from:30,to:40},20),"scheduled");
+ assert.equal(classifyVisit({demo:true,from:5,to:10,completedAt:15},20),"completed");
+});

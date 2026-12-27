@@ -1,6 +1,6 @@
 import { CITIES, distanceKm, nextAlternative, priorityTileLayer } from "./ev.mjs";
 import { VEHICLES, validProfile, nearbyCare, mergeCare, WRENCH_SVG } from "./care.mjs";
-import { DAY_NAMES, istDateKey, addDays, dailyHours, timeLabel, openingState, appointmentSlots, saveAppointment } from "./appointments.mjs";
+import { DAY_NAMES, istDateKey, addDays, dailyHours, timeLabel, openingState, appointmentSlots, saveAppointment, completeDemoAppointment } from "./appointments.mjs";
 import { nextSlots, reserveSlot, SLOT_MS } from "./booking.mjs";
 import {priceForPort,bookingState} from "./flow-tools.mjs";
 const $=id=>document.getElementById(id);
@@ -193,7 +193,8 @@ function cancelAppointment(id){
 function appointmentCard(a,onCancel){
  const row=e("div",null,"appointment-card");
  row.append(e("strong",a.placeName),e("span",day(a.from)+" · "+fmt(a.from)+" IST · "+a.brand,"muted"),e("span",a.job,"muted"),e("span","Demo only · "+(a.hoursConfirmed?"within listed hours":"time preference, hours unconfirmed"),"appt-demo"));
- if(a.to>Date.now()){const c=e("button","Cancel appointment","btn clear");c.type="button";c.onclick=()=>{if(cancelAppointment(a.id))onCancel();};row.append(c);}
+ if(Number.isFinite(a.completedAt))row.append(e("span","Demo service recorded as completed","appt-demo"));
+ if(a.to>Date.now()&&!Number.isFinite(a.completedAt)){const c=e("button","Cancel appointment","btn clear");c.type="button";c.onclick=()=>{if(cancelAppointment(a.id))onCancel();};row.append(c);}
  return row;
 }
 function renderAppointmentsList(){
@@ -459,25 +460,36 @@ function reviewWidget(p){
 }
 function checkSessions(){
  const old=read("cf-demo-bookings-v1",[]);if(!Array.isArray(old))return;let changed=false;
- for(const b of old){if(b.session?.demo&&b.session.endAt<=Date.now()&&!b.session.notified){b.session.notified=true;changed=true;toast("Demo charge completed at "+(b.stationName||"your station")+". Open Bookings to record a demo payment.");
+ for(const b of old){if(b.session?.demo&&b.session.endAt<=Date.now()&&!b.session.notified){b.session.notified=true;changed=true;const enabled=read("cf-completion-alert-v1",("Notification" in window&&Notification.permission==="granted"))===true;if(!enabled)continue;toast("Demo charge completed at "+(b.stationName||"your station")+". Open Bookings to record a demo payment.");
   try{if("Notification" in window&&Notification.permission==="granted"&&document.hidden)navigator.serviceWorker?.ready.then(reg=>reg.showNotification("EVFlow · Demo charging complete",{body:"Your simulated session has finished. Open EVFlow to view the sample receipt.",tag:"evflow-demo-completion"})).catch(()=>{});}catch{}
  }}
  if(changed&&save("cf-demo-bookings-v1",old))bookings=old;
 }
 setInterval(checkSessions,1000);document.addEventListener("visibilitychange",checkSessions);
-const ctx={getProfile:()=>profile,getOrigin:()=>({...origin}),getStations:()=>positions.slice(),getCare:()=>careNearby.slice(),getBookings:()=>bookings.slice(),getReviews:()=>({...reviews}),read,save,toast,closeView,showFeature,openStation:openStationFromView,openCare:p=>{closeView();openCare(p);},showRoute,changeBooking,openAppointments:showMyAppointments,
+function completeAppointment(a){
+ const records=read("cf-care-appointments-v1",[]);
+ try{
+  const next=completeDemoAppointment(records,a.id);
+  if(!save("cf-care-appointments-v1",next))throw Error("Could not save demo service completion.");
+  appointments=next;toast("Demo visit recorded as completed. No workshop confirmation is implied.");return true;
+ }catch(err){toast(err.message);return false;}
+}
+const ctx={getAppointments:()=>{const records=read("cf-care-appointments-v1",[]);return Array.isArray(records)?records:[];},completeAppointment,getProfile:()=>profile,getOrigin:()=>({...origin}),getStations:()=>positions.slice(),getCare:()=>careNearby.slice(),getBookings:()=>bookings.slice(),getReviews:()=>({...reviews}),read,save,toast,closeView,showFeature,openStation:openStationFromView,openCare:p=>{closeView();openCare(p);},showRoute,changeBooking,openAppointments:showMyAppointments,
  editVehicle:()=>{closeView();openVehicleDialog();},signOut:()=>{
   if(!window.confirm("Sign out on this device? Your local profile, demo charging bookings, service visits and experience ratings will be cleared. No online account is connected."))return;
-  for(const key of ["cf-owner-v1","cf-vehicle-v1","cf-demo-bookings-v1","cf-care-appointments-v1","cf-reviews-v1","cf-facility-visits-v1"]){try{localStorage.removeItem(key);}catch{toast("Storage unavailable; clear browser data manually.");return;}}
+  for(const key of ["cf-owner-v1","cf-vehicle-v1","cf-demo-bookings-v1","cf-care-appointments-v1","cf-reviews-v1","cf-facility-visits-v1","cf-completion-alert-v1"]){try{localStorage.removeItem(key);}catch{toast("Storage unavailable; clear browser data manually.");return;}}
   profile=null;bookings=[];appointments=[];reviews={};import("./trip.mjs").then(m=>m.clearTrip()).catch(()=>{});updateVehicleLabel();closeView();closePanel();recomputeCare();openVehicleDialog();
  }};
 function featureBlock(name,title,desc,icon){const b=e("button",null,"evflow-feature");b.type="button";const i=e("i",icon);i.setAttribute("aria-hidden","true");b.append(i,e("strong",title),e("small",desc),e("b","↗"));b.onclick=()=>showFeature(name);return b;}
 async function renderMenu(token){
  viewContent.append(e("p","EV NETWORK","evflow-kicker"),e("h1","Your EV, beyond the map.","evflow-title"),e("p","One place to plan, charge, maintain and get help for your electric vehicle.","evflow-intro"));
- const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charge timers and sample receipts.","▤"),featureBlock("facilities","Facilities","Find published amenities while charging.","▧"),featureBlock("assistance","Assistance","Understand warnings and find qualified help.","✚"));viewContent.append(grid);
+ const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charge timers and sample receipts.","▤"),featureBlock("facilities","Facilities","Explore the Voltran hub amenity demo while charging.","▧"),featureBlock("assistance","Assistance","Understand warnings and find qualified help.","✚"));viewContent.append(grid);
  const visual=e("section");viewContent.append(visual);
  const module=await import("./vehicle-visual.mjs");if(token!==viewSequence)return;
- viewCleanup=module.renderVehicleVisual(visual,profile,{mode:"features"});
+ const cleanVehicle=module.renderVehicleVisual(visual,profile,{mode:"features"});
+ const story=e("section");viewContent.append(story);
+ const cleanStory=module.renderFeatureStory?.(story,profile,{openFeature:showFeature});
+ viewCleanup=()=>{cleanVehicle?.();if(typeof cleanStory==="function")cleanStory();};
  viewContent.append(e("h2","For your "+(profile?VEHICLES[profile.type].label.toLowerCase():"electric vehicle"),"evflow-section-title"));
  const further=e("div",null,"evflow-feature-grid");
  if(profile&&["auto","bus","truck","bike","car"].includes(profile.type))further.append(featureBlock("commercial",profile.type==="bus"?"Terminal layover charging":profile.type==="auto"?"Charge while waiting":"Smart charging breaks","Estimate charging during your available waiting time.","◷"));
@@ -505,3 +517,5 @@ async function showFeature(name,meta={}){
 $("profile-open").onclick=()=>showFeature("profile");$("features-open").onclick=()=>showFeature("features");
 $("evflow-close").onclick=closeView;$("evflow-back").onclick=()=>viewReturn?showFeature(viewReturn):closeView();
 view.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();viewReturn?showFeature(viewReturn):closeView();}if(ev.key==="Tab"){const all=[...view.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex='0']")].filter(x=>x.offsetWidth||x.offsetHeight);if(!all.length)return;if(ev.shiftKey&&document.activeElement===all[0]){ev.preventDefault();all.at(-1).focus();}else if(!ev.shiftKey&&document.activeElement===all.at(-1)){ev.preventDefault();all[0].focus();}}});
+// Refresh local profile history after managing an appointment in the native dialog.
+$("appointments-dialog").addEventListener("close",()=>{if(activeView==="profile"){const y=view.scrollTop;showFeature("profile").then(()=>{if(activeView==="profile")view.scrollTop=y;});}});

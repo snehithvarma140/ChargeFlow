@@ -60,3 +60,14 @@ test("minimal top bar no longer advertises demo controls but preserves honest bo
  assert.match(html,/id="appointments-open"/);assert.match(js,/Confirm demo reservation/);
  assert.match(js,/Save demo appointment/);assert.match(js,/No real-time charger connection/);
 });
+
+test("only a past demo service appointment can be explicitly completed", async()=>{
+ const {completeDemoAppointment}=await import("../public/appointments.mjs");
+ const v={id:"visit",demo:true,from:100,to:200};
+ assert.throws(()=>completeDemoAppointment([v],"visit",199));
+ assert.throws(()=>completeDemoAppointment([{...v,demo:false}],"visit",300));
+ const result=completeDemoAppointment([v],"visit",300);
+ assert.equal(result[0].completedAt,300);
+ assert.equal(v.completedAt,undefined);
+ assert.deepEqual(completeDemoAppointment(result,"visit",500),result);
+});

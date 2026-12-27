@@ -125,3 +125,39 @@ export function makeTripPlan(route,stations,{origin,currentRange,chargedRange,co
   const alternatives=nearbyAlternatives.length<=24?nearbyAlternatives:Array.from({length:24},(_,i)=>nearbyAlternatives[Math.floor(i*(nearbyAlternatives.length-1)/23)]);
   return {route,stops,candidates:alternatives,totalCandidates:candidates.length,coverage:"Selected Andhra Pradesh locations from the BEE published station list (not exhaustive; not live).",status,gap,endLegKm:path.endLegKm,currentPlanningRangeKm:round(currentLimit),postChargePlanningRangeKm:round(nextLimit)};
 }
+
+// Fictional planning inputs, never interpreted as live battery or model specifications.
+export function demoTripAssumptions(profile,model="") {
+  const type=profile?.type||"car",brand=String(profile?.brand||"").trim();
+  const claimedModel=String(model||"").trim();
+  const mgDemo=type==="car"&&(!brand||brand.toLowerCase()==="mg"&&(!claimedModel||/zs[\s-]*ev/i.test(claimedModel)));
+  const fullRange=mgDemo?300:({car:260,bike:90,auto:110,bus:200,truck:180}[type]??180);
+  return {name:mgDemo?"MG ZS EV demo":(brand?brand+" "+(claimedModel||({car:"car",bike:"bike",auto:"auto",bus:"bus",truck:"truck"}[type]||"EV")):"EV")+" demo",
+    chargePercent:64,targetPercent:80,fullRange,currentRange:Math.round(fullRange*.64),chargedRange:Math.round(fullRange*.8),
+    connector:mgDemo?"CCS2":"Other / unknown"};
+}
+
+// Diagram is derived from the same driving polyline, rotated so the journey reads
+// left-to-right; it is a schematic, not geographic navigation.
+export function routeSchematic(route,stops=[],gapKm=null) {
+  const {segments,travelled}=segmentsOf(route.geometry);
+  const first=segments[0].a,last=segments.at(-1).b;
+  const lonScale=Math.cos(rad((first.lat+last.lat)/2));
+  const angle=Math.atan2(last.lat-first.lat,(last.lon-first.lon)*lonScale);
+  function local(p){const x=(p.lon-first.lon)*lonScale,y=p.lat-first.lat;return {x:x*Math.cos(angle)+y*Math.sin(angle),y:-x*Math.sin(angle)+y*Math.cos(angle)};}
+  const base=[local(first),...segments.map(s=>local(s.b))];
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const p of base){minX=Math.min(p.x,minX);maxX=Math.max(p.x,maxX);minY=Math.min(p.y,minY);maxY=Math.max(p.y,maxY);}
+  const scale=Math.min(540/Math.max(1e-10,maxX-minX),140/Math.max(1e-10,maxY-minY));
+  function display(p){return {x:340+(p.x-(minX+maxX)/2)*scale,y:120-(p.y-(minY+maxY)/2)*scale};}
+  function sample(frac){
+    const at=Math.min(1,Math.max(0,frac))*travelled;
+    let low=0,high=segments.length-1;
+    while(low<high){const mid=(low+high)>>1;if(segments[mid].start+segments[mid].length<at)low=mid+1;else high=mid;}
+    const seg=segments[low],t=Math.min(1,Math.max(0,(at-seg.start)/seg.length));
+    return display(local({lat:seg.a.lat+(seg.b.lat-seg.a.lat)*t,lon:seg.a.lon+(seg.b.lon-seg.a.lon)*t}));
+  }
+  function path(fraction){if(fraction<=0)return "";const steps=Math.min(320,Math.max(2,Math.ceil(320*fraction)));return Array.from({length:steps+1},(_,i)=>{const p=sample(i/steps*fraction);return (i?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1);}).join(" ");}
+  const fraction=gapKm===null?1:Math.min(1,Math.max(0,gapKm/route.distanceKm));
+  return {path:path(1),plannedPath:path(fraction),start:sample(0),end:sample(1),stops:stops.map((s,i)=>({...sample(s.alongKm/route.distanceKm),number:i+1}))};
+}

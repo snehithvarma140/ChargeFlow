@@ -1,0 +1,4 @@
+Images: independently generated original conceptual automotive advertising illustrations for EVFlow using OpenAI built-in image generation. Generated 2026-12-27. No external source, no hotlink, not manufacturer photographs, not exact vehicle specifications, not actual providers or partnered locations.
+Prompt: premium photorealistic cinematic automotive advertising triptych, metallic dark emerald 2022 MG ZS EV-inspired compact electric crossover on a lush Indian highway, at a modern fast-charging station, and in a tasteful EV service workshop; no words, logos or watermarks.
+Cropped to three optimized WebP files for on-site display.
+3D vehicle-model.mjs independently modeled for EVFlow; not official MG CAD.

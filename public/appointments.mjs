@@ -64,3 +64,11 @@ export function saveAppointment(list,place,profile,{date,time,job},now=Date.now(
  const slot=preferredAppointment(place,date,time,list,now);
  return {id:globalThis.crypto.randomUUID(),placeId:place.id,placeName:place.name,kind:place.kind,vehicleType:profile.type,brand:profile.brand,job,...slot,createdAt:now,demo:true};
 }
+
+export function completeDemoAppointment(list,id,now=Date.now()){
+ if(!Array.isArray(list)||!Number.isFinite(now))throw Error("Invalid appointment details.");
+ const item=list.find(a=>a?.id===id);
+ if(!item||item.demo!==true||!Number.isFinite(item.to)||item.to>now)throw Error("Only a past demo visit can be marked completed.");
+ if(Number.isFinite(item.completedAt))return list;
+ return list.map(a=>a.id===id?{...a,completedAt:now}:a);
+}

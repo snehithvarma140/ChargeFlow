@@ -1,3 +1,4 @@
+import {mountVehicleModel} from "./vehicle-model.mjs";
 // Original schematic EV illustrations; values here are intentionally simulated,
 // never read from a vehicle or interpreted as diagnostics for a specific model.
 const HEALTH = Object.freeze([
@@ -46,21 +47,22 @@ export function renderVehicleVisual(container,profile,{mode="profile"}={}){
  scene.dataset.mode=mode;
  const caption=el("div","evf-scene-head");
  const heading=el("div");
- heading.append(el("span","evf-kicker","VEHICLE OVERVIEW"),el("h2",null,profile?.brand?profile.brand+" · "+spec.label:spec.label),el("p","evf-scene-desc",mode==="features"?"Scroll to explore the systems inside your EV.":"Scroll down to explore sample condition of major EV systems."));
+ const showModel=!profile?.type||(profile.type==="car"&&/^mg(?: motor)?$/i.test(profile.brand||""));
+ heading.append(el("span","evf-kicker","VEHICLE OVERVIEW"),el("h2",null,showModel?"MG ZS EV · Concept":profile?.brand?profile.brand+" · "+spec.label:spec.label),el("p","evf-scene-desc",showModel?"An original rotating electric crossover illustration. Scroll to reveal the component systems.":"Explore the illustrative component systems inside your vehicle."));
  caption.append(heading,el("span","evf-demo-tag","Demo data"));
  const frame=el("div","evf-vehicle-frame");
  frame.style.setProperty("--body-shift",spec.bodyShift+"px");
  frame.style.setProperty("--wheel-shift",spec.wheelShift+"px");
- frame.innerHTML=sceneMarkup(spec,id);
+ if(!showModel)frame.innerHTML=sceneMarkup(spec,id);else frame.classList.add("evf-model-frame");
  const progress=el("div","evf-scene-progress");
  progress.append(el("span",null,"SCROLL TO EXPLORE"),el("div","evf-scene-line"));
- const foot=el("p","evf-scene-note","Illustrative geometry, not a model-specific diagram. Health is simulated until an authorized vehicle connection exists.");
+ const foot=el("p","evf-scene-note",showModel?"MG ZS EV-inspired original illustrative 3D model, not official MG CAD or your exact vehicle configuration. Component placement and health values are simulated.":"Illustrative geometry, not a model-specific diagram. Health is simulated until an authorized vehicle connection exists.");
  const components=el("div","evf-scene-components");
  for(const part of HEALTH.slice(0,4)){const chip=el("span","evf-component-chip");chip.append(el("span",null,part.name),el("b",null,part.value+"%"));components.append(chip);}
  scene.append(caption,frame,progress,components,foot);
  container.append(scene);
  const motion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
- let raf=0;
+ let raf=0,progressValue=0,model=null;
  const scrollRoot=()=>{
   let p=scene.parentElement;while(p && p!==document.body){
    const css=getComputedStyle(p);if(/auto|scroll/.test(css.overflowY)&&p.scrollHeight>p.clientHeight+3)return p;p=p.parentElement;
@@ -70,12 +72,33 @@ export function renderVehicleVisual(container,profile,{mode="profile"}={}){
   raf=0;if(!scene.isConnected)return;
   const r=frame.getBoundingClientRect(),root=scrollRoot(),v=root?root.getBoundingClientRect():{top:0,height:window.innerHeight};
   // Explode as the frame moves from the lower into the upper viewport.
-  const p=motion?.matches?1:Math.max(0,Math.min(1,(v.top+v.height*.72-r.top)/Math.max(125,v.height*.48)));
-  frame.style.setProperty("--explode",p.toFixed(3));
+  const p=motion?.matches?1:Math.max(0,Math.min(1,(v.top+v.height*.38-r.top)/Math.max(125,v.height*.48)));
+  progressValue=p;frame.style.setProperty("--explode",p.toFixed(3));
+  if(motion?.matches)model?.draw();
   frame.classList.toggle("evf-exploded",p>.08);
   progress.style.setProperty("--scene-progress",(p*100).toFixed(1)+"%");
  };
  const queue=()=>{if(!raf)raf=requestAnimationFrame(update);};
+ if(showModel){model=mountVehicleModel(frame,{getProgress:()=>progressValue,reduced:motion?.matches===true});if(!model){frame.classList.remove("evf-model-frame");frame.innerHTML=sceneMarkup(spec,id);}}
  document.addEventListener("scroll",queue,{capture:true,passive:true});window.addEventListener("resize",queue,{passive:true});motion?.addEventListener?.("change",queue);queue();
- return ()=>{document.removeEventListener("scroll",queue,true);window.removeEventListener("resize",queue);motion?.removeEventListener?.("change",queue);if(raf)cancelAnimationFrame(raf);};
+ return ()=>{model?.dispose();document.removeEventListener("scroll",queue,true);window.removeEventListener("resize",queue);motion?.removeEventListener?.("change",queue);if(raf)cancelAnimationFrame(raf);};
+}
+
+// Editorial full-width stories after the rotating vehicle, based on the existing
+// app features. The images illustrate use cases; no real operators are depicted.
+export function renderFeatureStory(container,profile,{openFeature}={}){
+ const story=el("section","evf-story");
+ story.append(el("p","evf-kicker","EVFLOW · EVERY JOURNEY"),el("h2","evf-story-title","Beyond the charging point"),el("p","evf-story-intro","Discover, plan, charge and look after your "+(profile?.type==="bike"?"electric two-wheeler":profile?.type==="auto"?"electric auto":profile?.type==="bus"?"electric bus":profile?.type==="truck"?"commercial EV":"electric vehicle")+" with one connected experience."));
+ const scenes=[
+  {src:"drive.webp",alt:"Original illustration of an electric SUV on a scenic Indian highway",num:"01 / JOURNEY",title:"Go further. Plan smarter.",body:"Plan your route around compatible charging locations and see suggested charging stops before you leave. Availability and prices still need operator confirmation.",cta:"Plan a trip",route:"trip"},
+  {src:"charge.webp",alt:"Illustrative modern EV charging pavilion",num:"02 / CHARGING",title:"Make the most of your charging time.",body:"Explore local charging stations, demo reservations, estimated charging sessions, sample receipts and published amenities nearby.",cta:"Explore bookings",route:"bookings"},
+  {src:"care.webp",alt:"Illustrative EV service workshop with diagnostic equipment",num:"03 / CARE",title:"Confidence beyond the road.",body:"Find brand service centres and basic repair shops on the map. Use warning explanations, roadside guidance and service appointments without pretending to have live diagnostics.",cta:"Explore assistance",route:"assistance"}
+ ];
+ for(const item of scenes){
+  const panel=el("article","evf-story-panel"),pic=el("img","evf-story-img");pic.src="/assets/evflow-story/"+item.src;pic.alt=item.alt;pic.width=520;pic.height=782;pic.loading="lazy";pic.decoding="async";
+  const copy=el("div","evf-story-copy");copy.append(el("span","evf-kicker",item.num),el("h3",null,item.title),el("p",null,item.body));
+  if(typeof openFeature==="function"){const b=el("button","evf-action evf-action-primary",item.cta+" ↗");b.type="button";b.onclick=()=>openFeature(item.route);copy.append(b);}
+  panel.append(pic,copy);story.append(panel);
+ }
+ story.append(el("p","evf-story-credit","Original conceptual imagery, not manufacturer photos, not actual partners or locations."));container.append(story);
 }
