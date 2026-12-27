@@ -78,3 +78,50 @@ test('speaker is user-initiated, stoppable, completes cleanly and falls back wit
  assert.match(states.at(-1)[1],/No matching on-device/);assert.equal(queued.length,2);
  controller.stop();assert.equal(cancelCount,1);
 });
+
+import {createLocalDictation} from '../public/assistance.mjs';
+
+test('dictation starts only on confirmed local recognition and appends final text',async()=>{
+ let sessions=[],checks=[],texts=[],states=[];
+ class Speech{
+  static async available(options){checks.push(options);return options.langs[0]==='en-IN'?'available':'unavailable';}
+  get processLocally(){return this.local;} set processLocally(value){this.local=value;}
+  start(){sessions.push(this);} stop(){this.onend?.();} abort(){this.onend?.();}
+ }
+ const c=createLocalDictation({Speech,onText:t=>texts.push(t),onState:(a,t)=>states.push([a,t])});
+ assert.equal(sessions.length,0);await c.toggle();assert.equal(sessions.length,1);
+ assert.equal(sessions[0].processLocally,true);assert.equal(checks[0].processLocally,true);assert.equal(c.active,true);
+ const partial=[{transcript:'partial'}];partial.isFinal=false;
+ const final=[{transcript:'Battery warning'}];final.isFinal=true;
+ sessions[0].onresult({resultIndex:0,results:[partial,final]});assert.deepEqual(texts,['Battery warning']);
+ await c.toggle();assert.equal(c.active,false);assert.match(states.at(-1)[1],/Review the transcribed/);
+});
+test('dictation denies remote-only browser and cancels pending availability safely',async()=>{
+ let started=0,states=[],resolve;
+ class Legacy{start(){started++;}}
+ const legacy=createLocalDictation({Speech:Legacy,onState:(a,t)=>states.push([a,t])});
+ await legacy.toggle();assert.equal(started,0);assert.match(states.at(-1)[1],/unavailable/);
+ class Speech{
+  static available(){return new Promise(r=>resolve=r);}
+  get processLocally(){return this.local;} set processLocally(value){this.local=value;}
+  start(){started++;}
+ }
+ const local=createLocalDictation({Speech,onState:(a,t)=>states.push([a,t])});
+ const task=local.toggle();local.cancel();resolve('available');await task;assert.equal(started,0);assert.equal(local.active,false);
+});
+
+test('downloadable local English pack requires an explicit download action, then a fresh mic tap',async()=>{
+ let installs=[],starts=0,checks=[],packs=[],states=[],installed=false;
+ class Speech{
+  static async available(o){checks.push(o);return installed?'available':'downloadable';}
+  static async install(o){installs.push(o);installed=true;return true;}
+  get processLocally(){return this.local;} set processLocally(value){this.local=value;}
+  start(){starts++;} abort(){}
+ }
+ const c=createLocalDictation({Speech,onPack:v=>packs.push(v),onState:(a,t)=>states.push([a,t])});
+ await c.toggle();assert.equal(installs.length,0);assert.equal(starts,0);
+ assert.equal(packs.at(-1).lang,'en-IN');assert.equal(checks[0].quality,'dictation');
+ await c.installPack();assert.equal(installs.length,1);assert.deepEqual(installs[0],{langs:['en-IN'],processLocally:true,quality:'dictation'});
+ assert.equal(starts,0);assert.equal(packs.at(-1),null);assert.match(states.at(-1)[1],/ready/);
+ await c.toggle();assert.equal(starts,1);
+});

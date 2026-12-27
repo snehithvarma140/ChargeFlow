@@ -64,3 +64,27 @@ html[data-theme="light"] .evflow-actions .evflow-alert-enabled{background:#13764
 .evflow-demo-payment>strong{font-size:clamp(24px,4vw,36px);letter-spacing:-.035em;color:var(--view-accent)}
 .evflow-live-countdown{color:var(--view-accent)}
 #evflow-content progress{width:100%;accent-color:var(--view-accent)}
+
+/* Checkout-only demo refinement. No shared map or feature styling changes. */
+.evflow-booking-card{padding:clamp(16px,2.6vw,26px);gap:15px}
+.evflow-booking-details,.evflow-checkout-bill{display:grid;gap:0;padding:6px 12px;border:1px solid var(--view-border);border-radius:12px}
+.evflow-booking-row{display:flex;justify-content:space-between;gap:14px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--view-border)}
+.evflow-booking-row:last-child{border-bottom:0}
+.evflow-booking-row span{color:var(--view-muted);font-size:12px;min-width:0}
+.evflow-booking-row strong{text-align:right;overflow-wrap:anywhere;font-size:13px}
+.evflow-checkout-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:4px 0}
+.evflow-checkout-step{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;color:var(--view-muted);min-width:0}
+.evflow-checkout-step small{font-size:11px;line-height:1.3}
+.evflow-checkout-steps .evflow-step-circle{width:35px;height:35px;flex:none;min-width:0;display:grid;place-items:center;border-radius:50%;padding:0;font-size:13px}
+.evflow-checkout-step.current .evflow-step-circle,.evflow-checkout-step.done .evflow-step-circle{color:var(--view-accent);background:#30b97625;border-color:#30b97680;font-weight:800}
+.evflow-checkout-step.current{font-weight:800;color:var(--view-accent)}
+.evflow-checkout-panel{display:grid;gap:12px;padding:17px;border:1px solid var(--view-border);border-radius:16px;background:var(--view-card)}
+.evflow-charge-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.evflow-charge-heading .evflow-charge-percent{font-size:20px;color:var(--view-accent)}
+.evflow-charge-timer{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.evflow-charge-timer .evflow-live-countdown{font-size:clamp(29px,7vw,43px);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.evflow-charge-timer small,.evflow-charge-energy{font-size:12px;color:var(--view-muted)}
+.evflow-checkout-charging progress{height:15px;border-radius:10px;overflow:hidden}
+.evflow-checkout-receipt{border-color:#4dcc85a0}
+.evflow-checkout-receipt .evflow-receipt-total{font-size:35px;color:var(--view-accent)}
+@media(max-width:420px){.evflow-checkout-step small{font-size:10px}.evflow-booking-row strong{font-size:12px}.evflow-checkout-steps .evflow-step-circle{width:30px;height:30px}.evflow-checkout-panel{padding:13px}.evflow-booking-details,.evflow-checkout-bill{padding:4px 9px}}

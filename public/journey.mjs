@@ -4,6 +4,18 @@ const e=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.t
 const action=(text,fn,primary=false)=>{const b=e("button",text,primary?"evflow-primary":"evflow-secondary");b.type="button";b.onclick=fn;return b;};
 const group=(...items)=>{const box=e("div",null,"evflow-actions");box.append(...items);return box;};
 const fmt=t=>new Date(t).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"});
+const clockTime=t=>new Date(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"});
+const demoTimeLeft=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+function bookingRow(label,value){const row=e("div",null,"evflow-booking-row");row.append(e("span",label),e("strong",value));return row;}
+function demoSteps(state){
+ const labels=["Slot confirmed","Charging","Payment","Receipt"];
+ const active={reserved:0,charging:1,completed:2,paid:3,expired:-1}[state]??-1;
+ const steps=e("div",null,"evflow-demo-steps evflow-checkout-steps");steps.setAttribute("aria-label","Demo charging journey");
+ labels.forEach((text,i)=>{const step=e("div",null,"evflow-checkout-step");const done=active>=0&&(i<active||state==="paid");
+  step.classList.toggle("done",done);step.classList.toggle("current",i===active&&state!=="paid");if(i===active)step.setAttribute("aria-current","step");
+  step.append(e("span",done?"✓":String(i+1),"evflow-step-circle"),e("small",text));steps.append(step);
+ });return steps;
+}
 const money=v=>"₹"+Number(v).toLocaleString("en-IN",{maximumFractionDigits:2});
 function intro(box,kicker,title,text){box.append(e("p",kicker,"evflow-kicker"),e("h1",title,"evflow-title"),e("p",text,"evflow-intro"));}
 function field(label,input){const l=e("label",label,"evflow-field");l.append(input);return l;}
@@ -17,26 +29,39 @@ export function renderBookings(container,ctx,selection={}){
  let timer,signature="";const statusSignature=()=>ctx.getBookings().map(b=>b.id+":"+bookingState(b)).join("|");
  const render=()=>{signature=statusSignature();
   container.replaceChildren();intro(container,"YOUR JOURNEY","Bookings","View your charging reservations, demo sessions and payments. Actual operator booking, swap reservations and financial payments are not connected.");
-  const bks=ctx.getBookings().slice().sort((a,b)=>(b.id===selection.reservationId)-(a.id===selection.reservationId)||b.from-a.from);if(!bks.length)container.append(e("p","No charging reservations yet. Open a green point on the map to choose a demo charging slot.","evflow-empty"));
-  container.append(group(action("Find chargers on map",ctx.closeView,true),action("Plan a trip",()=>ctx.showFeature("trip"))));
+  const bks=ctx.getBookings().slice().sort((a,b)=>(b.id===selection.reservationId)-(a.id===selection.reservationId)||b.from-a.from);if(!bks.length){const preview=card(e("span","DEMO WALKTHROUGH","evflow-tag"),e("h3","Your charging journey"),demoSteps("reserved"),e("p","Start by selecting a green charging point on the map and reserving a sample slot. The booking confirmation, charging timer, demo payment and receipt will appear here."));container.append(preview);}
+  container.append(group(action("Find chargers on map",ctx.closeView,true)));
   for(const b of bks){
-   const state=bookingState(b);const c=card(e("span",state.toUpperCase()+" · DEMO","evflow-tag"),e("h3",b.stationName||"Charging station"),e("p",(b.portName||"Port")+" · "+fmt(b.from)+" – "+fmt(b.to)+" IST"));
-   if(Number.isFinite(b.tariff))c.append(e("p","Locked sample tariff "+money(b.tariff)+"/kWh"));
-   const steps=e("div",null,"evflow-demo-steps");for(const [i,title] of ["Reserve","Charge","Pay"].entries()){const step=e("span",(i+1)+" · "+title);const complete=state==="paid"||i===0||i===1&&["charging","completed"].includes(state);if(complete)step.className="done";steps.append(step);}c.append(steps);
+   const state=bookingState(b);const labels={reserved:"✓ DEMO SLOT CONFIRMED",charging:"⚡ DEMO CHARGING",completed:"✓ DEMO CHARGING COMPLETE",paid:"✓ DEMO PAYMENT COMPLETE",expired:"DEMO SLOT EXPIRED"};
+   const c=card(e("span",labels[state],"evflow-tag"),e("h3",b.stationName||"Charging station"));c.classList.add("evflow-booking-card");
+   const details=e("div",null,"evflow-booking-details");
+   details.append(bookingRow("Charging point",b.portName||"Port"),bookingRow("Reserved for",fmt(b.from)+" – "+clockTime(b.to)+" IST"));
+   if(Number.isFinite(b.tariff))details.append(bookingRow("Sample tariff",money(b.tariff)+"/kWh"));
+   c.append(details,demoSteps(state));
    if(state==="reserved"){
-    c.append(e("p","Demo session: 12 kWh · 1 minute simulation. No actual charger will be activated."));
-    c.append(group(action("Continue demo charging",()=>{try{if(!ctx.changeBooking(b,createSession(b,12,1,Date.now())))return;ctx.toast("Demo session started. No physical charger was activated.");render();}catch(err){ctx.toast(err.message);}},true),action("Cancel reservation",()=>{ctx.changeBooking(b,null);render();})));
+    const confirmed=e("section",null,"evflow-checkout-panel");confirmed.append(e("h3","Your demo slot is reserved"),e("p","Ready for a 1 minute charging simulation. Sample energy: 12 kWh. No physical charger will be activated."));
+    confirmed.append(group(action("Continue demo charging",()=>{try{if(!ctx.changeBooking(b,createSession(b,12,1,Date.now())))return;ctx.toast("Demo charging started.");render();}catch(err){ctx.toast(err.message);}},true),action("Cancel reservation",()=>{ctx.changeBooking(b,null);render();})));c.append(confirmed);
    }else if(state==="charging"){
-    const countdown=e("strong","Charging in progress","evflow-live-countdown");countdown.dataset.booking=b.id;
-    const p=e("progress");p.setAttribute("aria-label","Demo charging progress");p.dataset.booking=b.id;p.max=Math.max(1,b.session.endAt-b.session.startedAt);p.value=Math.max(0,Date.now()-b.session.startedAt);
-    c.append(countdown,p,e("p","EVFlow will show the completed session and demo payment when the timer ends. No electricity or money is transferred."));
-    c.append(group(action("Finish simulation now",()=>{const now=Date.now();if(!ctx.changeBooking(b,{...b,session:{...b.session,endAt:now}}))return;ctx.toast("Demo charge completed. You can now preview payment.");render();})));
+    const charging=e("section",null,"evflow-checkout-panel evflow-checkout-charging");
+    const top=e("div",null,"evflow-charge-heading");const h=e("h3","Charging in progress");const pct=e("strong","0%","evflow-charge-percent");pct.dataset.booking=b.id;top.append(h,pct);
+    const countdown=e("strong","01:00","evflow-live-countdown");countdown.dataset.booking=b.id;
+    const timer=e("div",null,"evflow-charge-timer");timer.append(countdown,e("small","Time remaining · simulated"));
+    const p=e("progress");p.setAttribute("aria-label","Demo charging progress");p.dataset.booking=b.id;p.max=Math.max(1,b.session.endAt-b.session.startedAt);p.value=Math.max(0,Math.min(p.max,Date.now()-b.session.startedAt));
+    const energy=e("span","0.0 / "+b.session.energyKwh+" kWh","evflow-charge-energy");energy.dataset.booking=b.id;
+    charging.append(top,timer,p,energy,e("p","When this demo charge completes, payment will become available. No electricity or money is transferred."));
+    charging.append(group(action("Finish simulation now",()=>{const now=Date.now();if(!ctx.changeBooking(b,{...b,session:{...b.session,endAt:now}}))return;ctx.toast("Demo charge completed. You can now preview payment.");render();})));c.append(charging);
    }else if(state==="completed"){
-    const pay=e("section",null,"evflow-demo-payment");
-    pay.append(e("span","✓ CHARGING COMPLETE · SAMPLE RECEIPT","evflow-tag"),e("h3","Demo payment"),e("p",b.session.energyKwh+" kWh · "+money(b.tariff)+"/kWh"),e("strong",money(b.session.estimatedTotal)),e("p","Example online checkout. No banking details or money are used."),group(action("Pay sample amount",()=>{try{if(!ctx.changeBooking(b,demoPay(b)))return;ctx.toast("Demo payment recorded. No money moved.");render();}catch(err){ctx.toast(err.message);}},true)));
-    c.append(pay);
-   }else if(state==="paid"){c.append(e("span","✓ DEMO PAYMENT COMPLETE","evflow-tag"),e("strong","Sample payment: "+money(b.receipt.total)),e("p","Demo receipt · "+fmt(b.receipt.paidAt)+" IST. No real funds transferred."));}
-   else c.append(e("p","Slot ended without a recorded demo charge."));
+    const pay=e("section",null,"evflow-demo-payment evflow-checkout-panel");
+    pay.append(e("span","✓ CHARGING COMPLETE","evflow-tag"),e("h3","Demo payment"),e("p","Charging simulation has finished. Review the sample bill and complete a mock online payment."));
+    const bill=e("div",null,"evflow-checkout-bill");bill.append(bookingRow("Energy charged",b.session.energyKwh+" kWh"),bookingRow("Charging tariff",money(b.tariff)+"/kWh"),bookingRow("Payment method","Online payment · demo only"),bookingRow("Total amount",money(b.session.estimatedTotal)));
+    pay.append(bill,e("strong",money(b.session.estimatedTotal)),e("p","No actual money moves. No UPI ID, bank or card details are needed."),group(action("Pay sample amount",()=>{try{if(!ctx.changeBooking(b,demoPay(b)))return;ctx.toast("Demo payment complete. Your sample receipt is ready.");render();}catch(err){ctx.toast(err.message);}},true)));c.append(pay);
+   }else if(state==="paid"){
+    const receipt=e("section",null,"evflow-checkout-panel evflow-checkout-receipt");
+    receipt.append(e("span","✓ MOCK PAYMENT SUCCESSFUL","evflow-tag"),e("h3","Demo payment receipt"),e("strong",money(b.receipt.total),"evflow-receipt-total"));
+    const bill=e("div",null,"evflow-checkout-bill");
+    bill.append(bookingRow("Reference","DEMO-"+String(b.id||"LOCAL").replace(/[^a-zA-Z0-9]/g,"").slice(-8).toUpperCase()),bookingRow("Station",b.stationName||"Charging station"),bookingRow("Charging point",b.portName||"Port"),bookingRow("Energy charged",b.receipt.energyKwh+" kWh"),bookingRow("Payment date",fmt(b.receipt.paidAt)+" IST"),bookingRow("Total paid (simulated)",money(b.receipt.total)));
+    receipt.append(bill,e("p","Sample receipt saved on this device. No actual payment was made."));c.append(receipt);
+   }else c.append(e("p","Slot ended without a recorded demo charge."));
    c.append(group(action("Station facilities",()=>ctx.showFeature("facilities",{stationId:b.stationId,stationName:b.stationName}))));container.append(c);
   }
   const alerts=card(e("h3","Charging completion alert"),e("p","Enable alerts for simulated sessions while EVFlow is open. Device notifications also require browser permission. These reminders are not connected to a physical charger or a guarantee against overheating or fire."));
@@ -64,8 +89,13 @@ export function renderBookings(container,ctx,selection={}){
   const now=Date.now();for(const b of ctx.getBookings()){if(bookingState(b,now)!=="charging")continue;
    const countdown=[...container.querySelectorAll(".evflow-live-countdown")].find(n=>n.dataset.booking===b.id);
    const p=[...container.querySelectorAll("progress[data-booking]")].find(n=>n.dataset.booking===b.id);
-   if(countdown)countdown.textContent="Demo charging · "+Math.max(0,Math.ceil((b.session.endAt-now)/1000))+"s remaining";
-   if(p)p.value=Math.max(0,Math.min(p.max,now-b.session.startedAt));
+   const seconds=Math.max(0,Math.ceil((b.session.endAt-now)/1000)),elapsed=Math.max(0,Math.min(1,(now-b.session.startedAt)/Math.max(1,b.session.endAt-b.session.startedAt)));
+   if(countdown)countdown.textContent=demoTimeLeft(seconds);
+   if(p)p.value=elapsed*p.max;
+   const pct=[...container.querySelectorAll(".evflow-charge-percent")].find(n=>n.dataset.booking===b.id);
+   const energy=[...container.querySelectorAll(".evflow-charge-energy")].find(n=>n.dataset.booking===b.id);
+   if(pct)pct.textContent=Math.floor(elapsed*100)+"%";
+   if(energy)energy.textContent=(elapsed*b.session.energyKwh).toFixed(1)+" / "+b.session.energyKwh+" kWh · simulated";
   }
  }
  render();refreshCountdowns();timer=setInterval(refreshCountdowns,1000);return ()=>clearInterval(timer);

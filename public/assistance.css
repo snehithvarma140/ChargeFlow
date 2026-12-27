@@ -48,3 +48,11 @@ html[data-theme="light"] .ef-assist-primary{color:white!important}html[data-them
 .ef-assist-speaker{gap:9px;background:rgba(55,144,103,.14);min-height:44px}
 .ef-assist-speaker svg{width:19px;height:19px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ef-assist-speaker[aria-pressed="true"]{background:#0b8a55;color:#fff!important;border-color:#22ba7d}
+.ef-assist-issue-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ef-assist-issue-head h2{min-width:0}
+.ef-assist-mic{width:44px;height:44px;min-height:44px;flex-shrink:0;padding:0;border-radius:50%;background:rgba(55,144,103,.16);color:var(--green)}
+.ef-assist-mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ef-assist-mic[aria-pressed="true"]{background:#b62b41;border-color:#fb8e9d;color:#fff!important}
+.ef-assist-mic-status:empty{display:none}
+html[data-theme="light"] .ef-assist-mic{color:#08774d}
+.ef-assist-pack[hidden]{display:none!important}

@@ -144,6 +144,68 @@ export function createGuidanceSpeaker({synthesis,Utterance,onState=()=>{}}){
  return {toggle,stop};
 }
 
+// Never start a microphone session unless the browser confirms on-device recognition.
+export function createLocalDictation({Speech,onText=()=>{},onState=()=>{},onPack=()=>{}}){
+ let recognition=null,token=0,packCandidate=null,installing=false,phase='idle';
+ const idle=message=>{phase='idle';recognition=null;onState(false,message);};
+ const cancel=()=>{token++;const rec=recognition;packCandidate=null;installing=false;onPack(null);idle('');try{rec?.abort?.();}catch{}};
+ const toggle=async()=>{
+  if(installing){onState(false,'The on-device voice pack is downloading. You can type while it finishes.');return;}
+  if(phase==='checking'){cancel();return;}
+  if(phase==='listening'){
+   phase='finishing';onState(true,'Finishing voice input…');
+   try{recognition.stop();}catch{cancel();}return;
+  }
+  if(phase==='finishing')return;
+  const unavailable='Local speech recognition is unavailable on this device. Use keyboard dictation or type your warning.';
+  if(typeof Speech!=='function'||typeof Speech.available!=='function'||!Speech.prototype||!('processLocally' in Speech.prototype)){
+   idle(unavailable);return;
+  }
+  const n=++token;packCandidate=null;onPack(null);phase='checking';onState(true,'Checking on-device voice input…');
+  try{
+   let lang,downloadable;
+   for(const candidate of ['en-IN','en-US','en-GB']){
+    const available=await Speech.available({langs:[candidate],processLocally:true,quality:'dictation'});
+    if(n!==token)return;
+    if(available==='available'){lang=candidate;break;}
+    if(!downloadable&&['downloadable','downloading'].includes(available)&&typeof Speech.install==='function')downloadable=candidate;
+   }
+   if(!lang){
+    if(downloadable){packCandidate=downloadable;onPack({lang:downloadable,installing:false});idle('An on-device English voice pack is needed. Download it only if you want to use the microphone, or type your warning.');}
+    else idle(unavailable);
+    return;
+   }
+   const rec=new Speech();recognition=rec;rec.processLocally=true;rec.lang=lang;rec.interimResults=false;rec.continuous=false;
+   if(rec.processLocally!==true){idle(unavailable);return;}
+   let gotText=false,error=false;
+   rec.onresult=e=>{
+    if(n!==token)return;
+    for(let i=e.resultIndex||0;i<e.results.length;i++){
+     const value=e.results[i];if(value.isFinal===false)continue;
+     const transcript=String(value[0]?.transcript||'').trim();
+     if(transcript){gotText=true;onText(transcript);}
+    }
+    if(gotText)onState(true,'Review the transcribed words before continuing.');
+   };
+   rec.onerror=()=>{if(n!==token)return;error=true;idle('Voice input could not start or was interrupted. Check microphone permission or type your warning.');};
+   rec.onend=()=>{if(n!==token||error)return;idle(gotText?'Review the transcribed words before continuing.':'No speech detected. Tap the microphone to try again, or type your warning.');};
+   phase='listening';onState(true,'Listening on this device… Tap again to finish.');rec.start();
+  }catch{if(n===token)idle(unavailable);}
+ };
+ const installPack=async()=>{
+  if(!packCandidate||installing||phase!=='idle'||typeof Speech?.install!=='function')return;
+  const n=++token,lang=packCandidate;installing=true;onPack({lang,installing:true});onState(false,'Downloading the on-device voice pack… No microphone input is being sent.');
+  try{
+   const success=await Speech.install({langs:[lang],processLocally:true,quality:'dictation'});
+   if(n!==token)return;
+   installing=false;
+   if(success){packCandidate=null;onPack(null);idle('On-device English voice pack ready. Tap the microphone again to speak.');}
+   else {onPack({lang,installing:false});idle('Voice pack could not be installed. Retry, use keyboard dictation, or type your warning.');}
+  }catch{if(n===token){installing=false;onPack({lang,installing:false});idle('Voice pack could not be installed. Retry, use keyboard dictation, or type your warning.');}}
+ };
+ return {toggle,cancel,installPack,get active(){return phase!=='idle';}};
+}
+
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 function button(text,fn,cls='ef-assist-btn'){const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;}
 function link(text,href,cls='ef-assist-btn'){const a=node('a',text,cls);a.href=href;if(href.startsWith('https:')){a.target='_blank';a.rel='noopener noreferrer';}return a;}
@@ -152,7 +214,7 @@ const addText=(parent,tag,text,cls)=>parent.append(node(tag,text,cls));
 
 export function renderAssistance(container,ctx){
  container.replaceChildren();
- let imageURL=null,file=null,generation=0,recognition=null,closed=false,speaker=null;
+ let imageURL=null,file=null,generation=0,closed=false,speaker=null;
  const wrapper=node('div',null,'ef-assistance');
  container.append(wrapper);
  addText(wrapper,'div','EV CARE · GUIDED TRIAGE','ef-assist-kicker');
@@ -165,7 +227,13 @@ export function renderAssistance(container,ctx){
 
  const profile=ctx.getProfile?.()||null;
  const form=node('form',null,'ef-assist-card ef-assist-form');
- addText(form,'h2','Describe your issue');
+ const issueHead=node('div',null,'ef-assist-issue-head');
+ addText(issueHead,'h2','Describe your issue');
+ const mic=button('',()=>{speaker?.stop();dictation.toggle();},'ef-assist-btn ef-assist-mic');
+ const micIcon=document.createElementNS('http://www.w3.org/2000/svg','svg');micIcon.setAttribute('viewBox','0 0 24 24');micIcon.setAttribute('aria-hidden','true');
+ const micPath=document.createElementNS('http://www.w3.org/2000/svg','path');micPath.setAttribute('d','M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Zm-7 9v1a7 7 0 0 0 14 0v-1m-7 8v3m-4 0h8');micIcon.append(micPath);mic.append(micIcon);
+ mic.setAttribute('aria-label','Speak your issue (on-device)');mic.setAttribute('aria-pressed','false');mic.title='Speak your issue (on-device)';
+ issueHead.append(mic);form.append(issueHead);
  addText(form,'p',profile?profile.brand+' · Selected vehicle category':'Choose your vehicle profile for matching service options.','ef-assist-muted');
  const vehicleFields=node('div',null,'ef-assist-row');
  const model=node('input');model.type='text';model.maxLength=70;model.autocomplete='off';model.placeholder='Exact model, e.g. Nexon EV';model.value=String(profile?.model||'').slice(0,70);
@@ -178,6 +246,15 @@ export function renderAssistance(container,ctx){
  form.append(field('Warning colour',color));
  const details=node('textarea');details.rows=5;details.maxLength=500;details.placeholder='Enter the exact message or describe what happened…';
  form.append(field('Dashboard warning or symptoms',details));
+ const voiceStatus=node('p','','ef-assist-muted ef-assist-mic-status');voiceStatus.setAttribute('role','status');
+ const packButton=button('Download on-device English voice pack',()=>dictation.installPack(),'ef-assist-btn ef-assist-secondary ef-assist-pack');packButton.hidden=true;form.append(voiceStatus,packButton);
+ const dictation=createLocalDictation({Speech:globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition,
+  onPack:pack=>{packButton.hidden=!pack;packButton.disabled=!!pack?.installing;packButton.textContent=pack?.installing?'Downloading on-device English voice pack…':'Download on-device English voice pack';},
+  onText:transcript=>{if(!closed)details.value=(details.value+' '+transcript).trim().slice(0,500);},
+  onState:(active,message)=>{
+   const label=active?'Finish voice input':'Speak your issue (on-device)';
+   mic.setAttribute('aria-pressed',String(active));mic.setAttribute('aria-label',label);mic.title=label;voiceStatus.textContent=message;
+  }});
  const chips=node('div',null,'ef-assist-chips');
  for(const label of ['Battery warning','Charging fault','Brake warning','Tyre pressure','Ran out of charge','Vehicle overheating']){
   chips.append(button(label,()=>{details.value=label;details.focus();},'ef-assist-chip'));
@@ -215,23 +292,6 @@ export function renderAssistance(container,ctx){
   scanStatus.textContent='Photo ready. Check the text yourself, or try local text recognition if supported.';
  };
  actions.append(scan,button('Remove photo',clearPhoto,'ef-assist-btn ef-assist-secondary'));photo.append(input,preview,actions,scanStatus);form.append(photo);
- // Use voice only when the browser supports and confirms local recognition. Never auto-send speech.
- const Speech=globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition;
- if(Speech?.available&&Speech.prototype&&'processLocally' in Speech.prototype){
-  const voiceStatus=node('p','','ef-assist-muted');voiceStatus.setAttribute('role','status');
-  const voice=button('Speak (on-device)',async()=>{
-   try{
-    const lang='en-IN';const available=await Speech.available({langs:[lang],processLocally:true});
-    if(closed)return;
-    if(available!=='available'){voiceStatus.textContent='Local speech recognition is unavailable. Use your keyboard’s preferred dictation or type the message.';return;}
-    recognition?.abort?.();recognition=new Speech();recognition.processLocally=true;recognition.lang=lang;recognition.interimResults=false;
-    recognition.onresult=e=>{if(closed)return;const transcript=e.results[0][0].transcript;details.value=(details.value+' '+transcript).trim().slice(0,500);voiceStatus.textContent='Review the transcribed words before continuing.';};
-    recognition.onerror=()=>{if(!closed)voiceStatus.textContent='Voice input unavailable. Type your warning instead.';};
-    recognition.onend=()=>{if(!closed&&!voiceStatus.textContent)voiceStatus.textContent='Voice input ended.';};
-    voiceStatus.textContent='Listening on this device…';recognition.start();
-   }catch{voiceStatus.textContent='Local speech recognition not available. Type the warning.';}
-  },'ef-assist-btn ef-assist-secondary');form.append(voice,voiceStatus);
- }else addText(form,'p','Prefer speaking? Use your phone keyboard’s dictation if available.','ef-assist-muted');
  const submit=node('button','Understand this warning','ef-assist-btn ef-assist-primary');submit.type='submit';form.append(submit);wrapper.append(form);
  const response=node('section',null,'ef-assist-response');response.setAttribute('aria-live','polite');wrapper.append(response);
 
@@ -292,9 +352,9 @@ export function renderAssistance(container,ctx){
   }
   response.append(near);
  }
- form.onsubmit=ev=>{ev.preventDefault();if(!details.value.trim()&&color.value==='unknown'){details.focus();ctx.toast?.('Enter warning text or choose the warning colour.');return;}
+ form.onsubmit=ev=>{ev.preventDefault();if(dictation.active){voiceStatus.textContent='Finish voice input with the microphone before continuing.';return;}if(!details.value.trim()&&color.value==='unknown'){details.focus();ctx.toast?.('Enter warning text or choose the warning colour.');return;}
   renderResult(triageIssue({description:details.value,color:color.value,profile,model:model.value,year:year.value}));
   response.scrollIntoView({behavior:'smooth',block:'start'});
  };
- return ()=>{closed=true;generation++;speaker?.stop();speaker=null;recognition?.abort?.();if(imageURL)URL.revokeObjectURL(imageURL);imageURL=null;file=null;};
+ return ()=>{closed=true;generation++;speaker?.stop();speaker=null;dictation.cancel();if(imageURL)URL.revokeObjectURL(imageURL);imageURL=null;file=null;};
 }
