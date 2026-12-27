@@ -159,3 +159,24 @@ html[data-theme="light"] .care-detail-note{background:#f5faf7}
 @media(max-width:360px){.care-tools button{padding-inline:4px}.care-vehicle{max-width:95px}}
 .care-link{display:block;text-align:center;color:var(--text);text-decoration:none}
 .care-focus{border:0;background:transparent;text-decoration:underline;color:var(--text);font-size:inherit;font-weight:750;padding:2px 0 2px 7px}
+
+/* EV Care business hours and appointment scheduling. */
+.care-hours{padding:12px;border:1px solid var(--edge);border-radius:14px;margin:13px 0;background:rgba(15,44,35,.27);color:var(--text)}
+.hours-head{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;font-size:13px}
+.hours-state{border:1px solid var(--edge);font-size:10px;font-weight:750;line-height:1.2;border-radius:7px;padding:5px 7px;color:var(--muted)}
+.hours-state.open{color:#a9ffcb;background:rgba(21,107,71,.45);border-color:#58bb8580}.hours-state.closed{color:#ffd496;background:#6c451b55;border-color:#c58a5070}
+.hours-today{display:grid;gap:5px;margin:10px 0 7px;font-size:11px}.hours-today strong{font-size:15px;line-height:1.4;color:var(--text)}
+.hours-week{font-size:11px;margin:7px 0 10px}.hours-week summary{cursor:pointer;color:var(--text);font-weight:700;padding:6px 0}.hours-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-top:1px solid var(--edge);padding:5px 0;font-size:11px}.hours-row span:last-child{text-align:right}
+.care-hours small{display:block;font-size:10px;line-height:1.4}
+.appointment-section{border-top:1px solid var(--edge);margin-top:21px;padding-top:4px}
+.appointment-form{display:grid;gap:7px}.appointment-form label{font-size:12px;font-weight:750;color:var(--text);margin-top:5px}
+.appointment-form select,.appointment-form input{display:block;width:100%;min-height:43px;border:1px solid var(--edge);border-radius:11px;padding:10px;color:var(--text);background:var(--night);font-size:14px}
+.appointment-message{font-size:11px;margin:3px 0 0}.appointment-card{display:grid;gap:5px;padding:10px;border-radius:11px;border:1px solid var(--edge);background:rgba(24,67,49,.28);margin:8px 0;color:var(--text)}
+.appointment-card strong{font-size:13px;line-height:1.4}.appointment-card .muted{font-size:11px}.appt-demo{font-size:10px;color:var(--muted)}
+.appointment-card .btn{justify-self:start;min-height:31px;padding:5px 8px;font-size:11px}
+.appointments-dialog{width:min(430px,calc(100% - 28px))}.appointments-dialog #appointments-list{max-height:58dvh;overflow:auto}
+html[data-theme="light"] .care-hours,html[data-theme="light"] .appointment-card{background:#f3faf5}
+html[data-theme="light"] .hours-state.open{color:#075d38;background:#daf5e4;border-color:#76b996}
+html[data-theme="light"] .hours-state.closed{color:#895007;background:#fff1da;border-color:#cba463}
+html[data-theme="light"] .appointment-form input,html[data-theme="light"] .appointment-form select{background:#fff;color:var(--text)}
+@media(max-width:360px){.care-tools{gap:1px}.care-tools button{font-size:10px;padding-inline:3px}.care-vehicle{max-width:76px}}

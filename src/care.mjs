@@ -16,7 +16,7 @@ export function normalizeRepair(el){
  return {id:"osm-care-"+el.type+"-"+el.id,name:t.name||t.operator||"Mapped "+(t.shop==="tyres"?"tyre service":"repair shop"),
   lat,lon,address:[t["addr:housenumber"],t["addr:street"],t["addr:city"]].filter(Boolean).join(", "),
   kind:"repair",vehicleTypes:[...types],brand:"",source:"OpenStreetMap community listing",
-  sourceUrl:"https://www.openstreetmap.org/"+el.type+"/"+el.id,phone:typeof phone==="string"?phone.slice(0,60):"",jobs};
+  sourceUrl:"https://www.openstreetmap.org/"+el.type+"/"+el.id,hoursNote:typeof t.opening_hours==="string"?t.opening_hours.slice(0,160):null,phone:typeof phone==="string"?phone.slice(0,60):"",jobs};
 }
 export async function getCommunityCare(lat,lon){
  if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error("Invalid location.");

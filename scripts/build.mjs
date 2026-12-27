@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const files=['app.js','ev.mjs','booking.mjs','care.mjs','install.js','analytics.js'];
+const files=['app.js','ev.mjs','booking.mjs','care.mjs','appointments.mjs','install.js','analytics.js'];
 export function build(source=join(root,'public'),output=join(root,'dist')){
  const read=(path)=>readFileSync(join(source,path),'utf8');
  const startup=read('startup.js'),theme=read('theme.js'),leafletCSS=read('vendor/leaflet-1.9.4/leaflet.css'),style=read('style.css');

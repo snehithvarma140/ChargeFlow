@@ -1,5 +1,6 @@
 import { CITIES, distanceKm, nextAlternative, priorityTileLayer } from "./ev.mjs";
 import { VEHICLES, validProfile, nearbyCare, mergeCare, WRENCH_SVG } from "./care.mjs";
+import { DAY_NAMES, istDateKey, addDays, dailyHours, timeLabel, openingState, appointmentSlots, saveAppointment } from "./appointments.mjs";
 import { nextSlots, reserveSlot, SLOT_MS } from "./booking.mjs";
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;return x;};
@@ -22,6 +23,8 @@ const brandLocators={
  "Bajaj Chetak":"https://www.chetak.com/dealer-locator?type=servicecentres"
 };
 let watchId=null,watchGeneration=0,trackingWanted=false,lastSearchOrigin=null,lastSearchAt=0,following=true;
+let appointments=read("cf-care-appointments-v1",[]);
+if(!Array.isArray(appointments))appointments=[];
 let bookings=read("cf-demo-bookings-v1",[]), demoStart=read("cf-demo-start-v1",null);
 if(!Number.isFinite(demoStart)||Date.now()-demoStart>24*60*60*1000){demoStart=Date.now();save("cf-demo-start-v1",demoStart);}
 const hash=s=>Array.from(String(s)).reduce((v,c)=>((v*31+c.charCodeAt(0))>>>0),0);
@@ -166,18 +169,109 @@ function openCare(p){
  if(map){map.setView([p.lat,p.lon],Math.max(13,map.getZoom()));if(innerWidth>700)map.panBy([135,0],{animate:false});}
  renderCareDetails();renderResults();
 }
+function showMyAppointments(){
+ const dlg=$("appointments-dialog");renderAppointmentsList();if(!dlg.open)dlg.showModal();
+}
+$("appointments-open").onclick=showMyAppointments;
+$("appointments-close").onclick=()=>$("appointments-dialog").close();
+function cancelAppointment(id){
+ const old=read("cf-care-appointments-v1",[]);const next=(Array.isArray(old)?old:[]).filter(a=>a.id!==id);
+ if(!save("cf-care-appointments-v1",next)){toast("Could not save cancellation.");return false;}
+ appointments=next;toast("Demo appointment cancelled.");
+ return true;
+}
+function appointmentCard(a,onCancel){
+ const row=e("div",null,"appointment-card");
+ row.append(e("strong",a.placeName),e("span",day(a.from)+" · "+fmt(a.from)+" IST · "+a.brand,"muted"),e("span",a.job,"muted"),e("span","Demo only · "+(a.hoursConfirmed?"within listed hours":"time preference, hours unconfirmed"),"appt-demo"));
+ if(a.to>Date.now()){const c=e("button","Cancel appointment","btn clear");c.type="button";c.onclick=()=>{if(cancelAppointment(a.id))onCancel();};row.append(c);}
+ return row;
+}
+function renderAppointmentsList(){
+ const box=$("appointments-list");box.replaceChildren();
+ appointments=read("cf-care-appointments-v1",[]);if(!Array.isArray(appointments))appointments=[];
+ const list=appointments.filter(a=>Number.isFinite(a.from)&&Number.isFinite(a.to)).sort((a,b)=>a.from-b.from);
+ if(!list.length)box.append(e("p","No appointments saved yet. Choose a service centre or repair shop on the map to make one.","muted"));
+ for(const a of list)box.append(appointmentCard(a,()=>{renderAppointmentsList();if(selectedCare)renderCareDetails();}));
+}
+function renderHours(place){
+ const card=e("section",null,"care-hours");card.setAttribute("aria-label","Opening and closing hours");
+ const current=openingState(place);
+ const top=e("div",null,"hours-head");top.append(e("strong","Opening hours"),e("span",current.label,"hours-state "+current.state));card.append(top);
+ if(current.periods===null){
+  card.append(e("p",place.hoursNote?"Listed: "+place.hoursNote:"Opening and closing times are not published in our directory. Contact the workshop.","muted"));
+ }else if(current.periods.length){
+  const line=e("div",null,"hours-today");line.append(e("span","Today · "+DAY_NAMES[new Date(istDateKey()+"T00:00:00Z").getUTCDay()]),e("strong",current.periods.map(([a,b])=>timeLabel(a)+" – "+timeLabel(b)).join(", ")));card.append(line);
+ }else card.append(e("p","No listed opening hours today.","muted"));
+ if(place.hours){
+  const week=e("details",null,"hours-week");week.append(e("summary","View weekly timings (IST)"));
+  for(const n of [1,2,3,4,5,6,0]){
+   const row=e("div",null,"hours-row");const periods=Object.hasOwn(place.hours,String(n))?place.hours[n]:null;
+   row.append(e("span",DAY_NAMES[n]),e("span",periods===null?"Not listed":periods.length?periods.map(([a,b])=>timeLabel(a)+" – "+timeLabel(b)).join(", "):"Closed"));week.append(row);
+  }
+  card.append(week);
+ }
+ card.append(e("small","Published schedule, not real-time status. Holidays and service hours may differ.","muted"));
+ return card;
+}
+function renderAppointmentForm(place){
+ const box=e("section",null,"appointment-section");box.id="appointment-section";
+ box.append(heading("Service appointment"),e("p","Choose a service and preferred visit time. Demo only; no workshop receives a booking.","muted"));
+ const form=e("form",null,"appointment-form");form.setAttribute("aria-label","Schedule demo service appointment");
+ const jobs=place.kind==="service"?["Routine servicing","Battery / charging diagnosis","Warning or fault inspection","Other service"]:["Tyre / puncture repair","Wheel / basic mechanical check","Other basic repair"];
+ const jobLabel=e("label","Service needed");jobLabel.htmlFor="appointment-job";
+ const job=e("select");job.id="appointment-job";job.required=true;
+ let opt=e("option","Select service");opt.value="";job.append(opt);for(const value of jobs){opt=e("option",value);opt.value=value;job.append(opt);}
+ const dateLabel=e("label","Preferred date");dateLabel.htmlFor="appointment-date";
+ const date=e("input");date.id="appointment-date";date.type="date";date.required=true;date.min=istDateKey();date.max=addDays(date.min,14);date.value=date.min;
+ // Begin with the next listed day that contains a future 30-minute window.
+ if(place.hours)for(let i=0;i<=14;i++){const key=addDays(date.min,i),slots=appointmentSlots(place,key,appointments);if(slots?.some(s=>s.free)){date.value=key;break;}}
+ const slotLabel=e("label","Preferred time (IST)");slotLabel.htmlFor="appointment-time";
+ const timeArea=e("div",null,"appointment-times"),message=e("p","","muted appointment-message");
+ const submit=e("button","Save demo appointment","btn primary wide");submit.type="submit";
+ let timeControl=null;
+ function renderTimes(){
+  const slots=appointmentSlots(place,date.value,appointments);timeArea.replaceChildren();submit.disabled=false;
+  if(slots===null){
+   const t=e("input");t.type="time";t.step="1800";t.required=true;t.id="appointment-time";timeArea.append(t);timeControl=t;
+   message.textContent="Hours for this date are unconfirmed. Enter your preferred time, not an available slot.";
+  }else{
+   const select=e("select");select.required=true;select.id="appointment-time";const empty=e("option",slots.length?"Select appointment time":"No times listed");empty.value="";select.append(empty);
+   for(const slot of slots){const t=new Date(slot.from+330*60000).toISOString().slice(11,16),o=e("option",fmt(slot.from)+" – "+fmt(slot.to)+(slot.free?"":" · already saved"));o.value=t;o.disabled=!slot.free;select.append(o);}
+   timeArea.append(select);timeControl=select;submit.disabled=!slots.some(s=>s.free);
+   message.textContent=submit.disabled?"No future 30-minute windows on this date. Choose a different date.":"30-minute demo windows inside published opening hours; no real availability is checked.";
+  }
+ }
+ date.addEventListener("change",renderTimes);
+ form.append(jobLabel,job,dateLabel,date,slotLabel,timeArea,message,submit);
+ form.onsubmit=ev=>{
+  ev.preventDefault();try{
+   const fresh=read("cf-care-appointments-v1",[]);appointments=Array.isArray(fresh)?fresh:[];
+   const saved=saveAppointment(appointments,place,profile,{date:date.value,time:timeControl?.value,job:job.value});
+   const next=[...appointments,saved];if(!save("cf-care-appointments-v1",next))throw Error("Browser storage is unavailable. Appointment not saved.");
+   appointments=next;renderCareDetails();$("saved-appointments")?.scrollIntoView({block:"nearest"});toast("Demo appointment saved. Contact the workshop to confirm a real visit.");
+  }catch(err){toast(err.message);renderTimes();}
+ };
+ renderTimes();box.append(form);
+ const saved=e("div",null,"saved-appointments");saved.id="saved-appointments";
+ const atPlace=appointments.filter(a=>a.placeId===place.id&&a.to>Date.now()).sort((a,b)=>a.from-b.from);
+ if(atPlace.length){saved.append(heading("Your appointments here"));for(const a of atPlace)saved.append(appointmentCard(a,renderCareDetails));}
+ const all=e("button","My appointments ("+appointments.filter(a=>a.to>Date.now()).length+")","btn clear wide");all.type="button";all.onclick=showMyAppointments;saved.append(all);box.append(saved);
+ return box;
+}
 function renderCareDetails(){
  const p=selectedCare;if(!p)return;const box=$("detail-content");box.replaceChildren();
  $("detail-label").textContent=p.kind==="service"?"EV CARE · BRAND SERVICE CENTRE":"EV CARE · GENERAL REPAIR";
  box.append(e("h1",p.name,"detail-title"),e("p",p.address||"Address not listed","detail-desc"),e("p",careDistance(p),"detail-distance"),
  e("span",p.kind==="service"?p.brand+" · Manufacturer listing":"Multi-brand / basic jobs only","care-detail-badge"));
+ box.append(renderHours(p));
  box.append(heading("Services to ask about"));
  const ul=e("ul",null,"care-jobs");for(const job of p.jobs||[])ul.append(e("li",job));box.append(ul);
  box.append(e("p",p.kind==="service"?"This is a published service location. Confirm your exact EV model, warranty, appointment and high-voltage repair capability before visiting.":"For basic tyre, wheel or other suitable mechanical work only. Call first to confirm your EV and the job. Do not use an unqualified shop for battery, motor, inverter or high-voltage repairs.","care-detail-note"));
  if(p.phone&&/^\+?[0-9 ()-]{7,24}$/.test(p.phone)){const a=e("a","Call "+p.phone,"btn clear wide care-link");a.href="tel:"+p.phone.replace(/[^+0-9]/g,"");box.append(a);}
  const route=e("button","Route to "+(p.kind==="service"?"service centre":"repair shop")+" ↗","btn primary wide");route.onclick=()=>drawRoute(p,route);box.append(route);
  if(/^https:\/\//.test(p.sourceUrl||"")){const a=e("a","View original listing ↗","btn clear wide care-link");a.href=p.sourceUrl;a.target="_blank";a.rel="noopener noreferrer";box.append(a);}
- box.append(e("p","Source: "+p.source+". Availability, opening hours, EV job acceptance and prices are not live or guaranteed.","muted"));
+ box.append(renderAppointmentForm(p));
+ box.append(e("p","Source: "+p.source+". Published hours are not live. Availability, EV job acceptance and prices are not guaranteed.","muted"));
 }
 async function fetchStations({recenter=true,preserve=false}={}){ const lookup={lat:origin.lat,lon:origin.lon};lastSearchOrigin=lookup;lastSearchAt=Date.now();
  refreshCare();const run=++seq;$("map-status").textContent="Finding mapped chargers…";$("location-status").textContent=origin.actual?"Using your current location":origin.name+" · city reference point";
@@ -200,11 +294,11 @@ function updateLocation(p,{force=false}={}){
  if(!force&&origin.actual&&origin.accuracy<=200&&next.accuracy>Math.max(1000,origin.accuracy*5)&&Date.now()-(origin.fixedAt||0)<90000){
   $("location-status").textContent="Waiting for a more accurate location fix";return;
  }
- origin=next;$("city").selectedIndex=-1;$("locate").disabled=false;
+ origin=next;$("city").selectedIndex=-1;
  if(!initialMapStarted){startInitialMap();return;}
  renderOrigin();
  $("location-status").textContent=(origin.accuracy<=100?"Location":"Approximate location")+" · accuracy ±"+Math.round(origin.accuracy)+" m";
- if(first&&origin.accuracy>1000)toast("Your browser returned an approximate location. Try phone GPS or tap Near me.");
+ if(first&&origin.accuracy>1000)toast("Your browser returned an approximate location. Try phone GPS or tap recenter on the map.");
  if(following&&map)map.setView([origin.lat,origin.lon],Math.max(map.getZoom(),first?14:13),{animate:false});
  const moved=lastSearchOrigin?distanceKm(lastSearchOrigin,origin):Infinity;
  if(first||force||!lastSearchOrigin||moved>=1&&Date.now()-lastSearchAt>=30000){fetchStations({recenter:following,preserve:!first&&!force});}
@@ -217,27 +311,27 @@ function updateLocation(p,{force=false}={}){
 function requestLocation({reuseRecentFix=false}={}){
  if(!navigator.geolocation){toast("Location unsupported. Select a city.");return;}
  stopWatch();trackingWanted=true;following=true;
- if(!reuseRecentFix){$("locate").disabled=true;$("location-status").textContent="Waiting for location permission…";}
+ if(!reuseRecentFix){$("location-status").textContent="Waiting for location permission…";}
  const generation=watchGeneration;let fresh=true;
  watchId=navigator.geolocation.watchPosition(p=>{
   if(generation!==watchGeneration)return;
   const movedFromFirst=distanceKm(origin,{lat:p.coords.latitude,lon:p.coords.longitude});
   const force=fresh&&(!reuseRecentFix||movedFromFirst>=1);fresh=false;updateLocation(p,{force});
  },err=>{
-  if(generation!==watchGeneration)return;$("locate").disabled=false;
+  if(generation!==watchGeneration)return;
   if(err.code===1){trackingWanted=false;stopWatch();}
   $("location-status").textContent=origin.actual?"Location temporarily unavailable; last fix shown":"Location not shared · showing city reference";
   if(origin.actual){origin={...origin,stale:true};renderOrigin();}
-  else toast("Current location unavailable. Map is showing a city reference. Allow location access and try Near me.");
+  else toast("Current location unavailable. Map is showing a city reference. Allow location access and tap recenter on the map.");
  },{timeout:15000,maximumAge:0,enableHighAccuracy:true});
 }
-$("city").addEventListener("change",()=>{if(CITIES[$("city").value]){trackingWanted=false;stopWatch();$("locate").disabled=false;origin={...CITIES[$("city").value],actual:false};fetchStations();}});
-$("locate").addEventListener("click",requestLocation);$("station-search").addEventListener("input",()=>{renderResults();if($("station-search").value.trim())window.chargeflowTrack?.("station_search");});
-$("zoom-in").onclick=()=>map?.zoomIn();$("zoom-out").onclick=()=>map?.zoomOut();$("recenter").onclick=()=>{following=true;if(origin.actual)map?.setView([origin.lat,origin.lon],Math.max(14,map.getZoom()));else requestLocation();};
+$("city").addEventListener("change",()=>{if(CITIES[$("city").value]){trackingWanted=false;stopWatch();origin={...CITIES[$("city").value],actual:false};fetchStations();}});
+$("station-search").addEventListener("input",()=>{renderResults();if($("station-search").value.trim())window.chargeflowTrack?.("station_search");});
+$("zoom-in").onclick=()=>map?.zoomIn();$("zoom-out").onclick=()=>map?.zoomOut();$("recenter").onclick=()=>{following=true;if(origin.actual&&!origin.stale){map?.setView([origin.lat,origin.lon],Math.max(14,map.getZoom()));if(!trackingWanted||watchId===null)requestLocation({reuseRecentFix:true});}else requestLocation();};
 document.addEventListener("visibilitychange",()=>{if(document.hidden){stopWatch();}else if(trackingWanted){requestLocation();}});
 window.addEventListener("pagehide",stopWatch);
 function closePanel(){$("alternative-island").hidden=true;document.querySelector(".map-app").classList.remove("has-alternative");selected=null;selectedCare=null;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=true;routeLayer?.clearLayers();}
-$("close-panel").onclick=()=>{closePanel();renderResults();};document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("vehicle-dialog").open&&!$("detail-panel").hidden){closePanel();renderResults();}});
+$("close-panel").onclick=()=>{closePanel();renderResults();};document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("vehicle-dialog").open&&!$("appointments-dialog").open&&!$("detail-panel").hidden){closePanel();renderResults();}});
 function heading(text){return e("h3",text,"section-label");}
 
 function renderAlternative(){
@@ -292,7 +386,7 @@ async function drawRoute(s,button){
  }catch(err){button.textContent="Route unavailable · retry";toast("Route service unavailable; use another navigation app.");}finally{button.disabled=false;}
 }
 $("demo-button").onclick=()=>{if(positions[0]){openStation(positions[0]);toast("Demonstration uses an actual listed station, not real availability.");}else toast("Load a real listed station first.");};
-document.addEventListener("storage",ev=>{if(ev.key==="cf-demo-bookings-v1"){bookings=read("cf-demo-bookings-v1",[]);renderResults();if(selected)renderDetails();}});
+document.addEventListener("storage",ev=>{if(ev.key==="cf-care-appointments-v1"){appointments=read("cf-care-appointments-v1",[]);if(!Array.isArray(appointments))appointments=[];if(selectedCare)renderCareDetails();if($("appointments-dialog").open)renderAppointmentsList();}if(ev.key==="cf-demo-bookings-v1"){bookings=read("cf-demo-bookings-v1",[]);renderResults();if(selected)renderDetails();}});
 function startInitialMap(){
  if(initialMapStarted)return;
  initialMapStarted=true;clearTimeout(initialMapTimer);
@@ -325,4 +419,6 @@ function startInitialLocation(){
 }
 startInitialLocation();
 if(!profile)openVehicleDialog();
-setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot)renderDetails();}},60000);
+setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot)renderDetails();}
+ if(selectedCare){const previous=document.querySelector(".care-hours");if(previous){const next=renderHours(selectedCare);const week=next.querySelector("details");if(week)week.open=!!previous.querySelector("details")?.open;previous.replaceWith(next);}}
+},60000);

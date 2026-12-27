@@ -24,7 +24,7 @@
 <header class="topbar glass">
 <a href="/" class="brand" aria-label="ChargeFlow home"><span class="brand-icon">ϟ</span><div>Charge<span>Flow</span><small>EV CHARGING NETWORK</small></div></a>
 <div class="header-controls"><label class="search"><span>⌕</span><input id="station-search" placeholder="Search nearby places" aria-label="Search charging stations and EV care"></label>
-<select id="city" aria-label="Search by city"></select><button id="locate" class="btn primary" aria-label="Use my current location">◎ <span>Near me</span></button></div>
+<select id="city" aria-label="Search by city"></select></div>
 <div class="top-right"><button id="theme-toggle" type="button" class="btn clear theme-toggle" aria-label="Switch to light mode" title="Switch to light mode"><svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"/></svg><svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1 9 9 0 1 0 20.9 13.35Z"/></svg></button><button id="install-app" class="btn clear" hidden aria-label="Install ChargeFlow">↓ Install</button><span class="pill"><i></i> STATION MAP</span><span class="demo-labelled" title="Real station locations; availability, pricing and reservations are simulated">DEMO STATUS</span><button id="demo-button" class="btn clear" title="Try a simulated reservation">Test booking</button></div>
 </header>
 <div class="sr-only" role="status" aria-live="polite"><span id="map-status">Finding chargers…</span><span id="location-status">Allow location access or select a city.</span></div>
@@ -34,6 +34,7 @@
  <button type="button" class="care-chip" id="show-charging" aria-pressed="true"><i class="care-legend-dot charge"></i>Charge</button>
  <button type="button" class="care-chip" id="show-service" aria-pressed="true"><i class="care-legend-dot service"></i>Service</button>
  <button type="button" class="care-chip" id="show-repair" aria-pressed="true"><span id="repair-legend-icon" aria-hidden="true"></span>Repair</button>
+ <button type="button" id="appointments-open" class="care-chip" aria-label="My appointments"><span aria-hidden="true">▤</span>Visits</button>
 </div>
 <div class="care-status glass" id="care-status" role="status" aria-live="polite" hidden></div>
 <div class="map-controls glass"><button id="zoom-in" aria-label="Zoom map in">+</button><button id="zoom-out" aria-label="Zoom map out">−</button><button id="recenter" aria-label="Center map on your location" title="Center on your location">◎</button></div>
@@ -55,6 +56,12 @@
   <button class="btn primary wide" type="submit">Show my map</button>
   <p class="vehicle-privacy">Saved on this device only. Change your vehicle anytime.</p>
  </form>
+</dialog>
+<dialog id="appointments-dialog" class="vehicle-dialog appointments-dialog glass" aria-labelledby="appointments-title">
+ <div class="vehicle-head"><span class="eyebrow">CHARGEFLOW · EV CARE</span><button type="button" id="appointments-close" class="close" aria-label="Close appointments">×</button></div>
+ <h2 id="appointments-title">My appointments</h2>
+ <p class="muted">Local demo appointments only. Nothing has been sent to a workshop.</p>
+ <div id="appointments-list"></div>
 </dialog>
 <button id="privacy-settings" class="privacy-settings glass" type="button" hidden>Privacy</button>
 <section id="analytics-consent" class="analytics-consent glass" aria-label="Anonymous analytics preference" hidden><strong>Help improve ChargeFlow</strong><p>Optional anonymous usage counts help improve the app. No GPS history, email, search text or booking details are collected. A random browser ID resets each day. You can change this anytime in Privacy.</p><div><button id="analytics-allow" type="button" class="btn primary">Allow analytics</button><button id="analytics-decline" type="button" class="btn clear">No thanks</button></div></section>
