@@ -50,18 +50,17 @@ export function renderVehicleVisual(container,profile,{mode="profile"}={}){
  const heading=el("div");
  const showModel=!profile?.type||profile.type==="car";
  heading.append(el("span","evf-kicker","VEHICLE OVERVIEW"),el("h2",null,showModel?"Electric vehicle · 3D showcase":profile?.brand?profile.brand+" · "+spec.label:spec.label),el("p","evf-scene-desc",showModel?"Rotate through a detailed vehicle. Scroll to lift the body and reveal the major EV systems.":"Explore the illustrative component systems inside your vehicle."));
- caption.append(heading,el("span","evf-demo-tag","Demo data"));
+ caption.append(heading,el("span","evf-demo-tag",showModel?"Demo data":"Schematic · Demo data"));
  const frame=el("div","evf-vehicle-frame");
  frame.style.setProperty("--body-shift",spec.bodyShift+"px");
  frame.style.setProperty("--wheel-shift",spec.wheelShift+"px");
  if(!showModel)frame.innerHTML=sceneMarkup(spec,id);else {frame.classList.add("evf-model-frame");frame.append(el("p","evf-vehicle-load","Loading detailed 3D showcase…"));}
  const progress=el("div","evf-scene-progress");
  progress.append(el("span",null,"SCROLL TO EXPLORE"),el("div","evf-scene-line"));
- const foot=el("p","evf-scene-note",showModel?"Model 3 exterior and illustrative EV chassis; not official Tesla or MG engineering geometry. Health readings are simulated, not live vehicle diagnostics.":"Illustrative geometry, not a model-specific diagram. Health is simulated until an authorized vehicle connection exists.");
  const components=el("div","evf-scene-components");
  for(const part of HEALTH.slice(0,4)){const chip=el("span","evf-component-chip");chip.append(el("span",null,part.name),el("b",null,part.value+"%"));components.append(chip);}
- scene.append(caption,frame,progress,components,foot);
- if(showModel){const credits=el("p","evf-scene-note");credits.append(document.createTextNode("3D assets: "));for(const [name,url] of [["Ameer Studio · Model 3","https://sketchfab.com/3d-models/tesla-2018-model-3-5ef9b845aaf44203b6d04e2c677e444f"],["vinish.dev · EV chassis","https://vinish.dev/free-3d-models/electric-cars-and-chargers"]]){const a=el("a",null,name);a.href=url;a.target="_blank";a.rel="noopener noreferrer";credits.append(a,document.createTextNode(" · "));}const lic=el("a",null,"CC BY 4.0");lic.href="https://creativecommons.org/licenses/by/4.0/";lic.target="_blank";lic.rel="noopener noreferrer";credits.append(lic,document.createTextNode(" · optimized and adapted for EVFlow. Not affiliated with either manufacturer."));scene.append(credits);}
+ scene.append(caption,frame,progress,components);
+ if(showModel){const details=el("details","evf-model-credits");details.append(el("summary",null,"3D model credits"));const note=el("p","evf-scene-note","Model 3 exterior and illustrative EV chassis; not official Tesla or MG engineering geometry. Health readings are simulated, not live vehicle diagnostics.");const credits=el("p","evf-scene-note");credits.append(document.createTextNode("3D assets: "));for(const [name,url] of [["Ameer Studio · Model 3","https://sketchfab.com/3d-models/tesla-2018-model-3-5ef9b845aaf44203b6d04e2c677e444f"],["vinish.dev · EV chassis","https://vinish.dev/free-3d-models/electric-cars-and-chargers"]]){const a=el("a",null,name);a.href=url;a.target="_blank";a.rel="noopener noreferrer";credits.append(a,document.createTextNode(" · "));}const lic=el("a",null,"CC BY 4.0");lic.href="https://creativecommons.org/licenses/by/4.0/";lic.target="_blank";lic.rel="noopener noreferrer";credits.append(lic,document.createTextNode(" · optimized and adapted for EVFlow. Not affiliated with either manufacturer."));details.append(note,credits);scene.append(details);}
  container.append(scene);
  const motion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
  let raf=0,progressValue=0,model=null,disposed=false,observer=null;
