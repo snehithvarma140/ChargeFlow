@@ -385,7 +385,6 @@ async function drawRoute(s,button){
  button.textContent=d.distanceKm.toFixed(1)+" km driving · "+Math.round(d.durationMinutes)+" min (estimate)";toast("Route displayed · no real-time traffic data.");
  }catch(err){button.textContent="Route unavailable · retry";toast("Route service unavailable; use another navigation app.");}finally{button.disabled=false;}
 }
-$("demo-button").onclick=()=>{if(positions[0]){openStation(positions[0]);toast("Demonstration uses an actual listed station, not real availability.");}else toast("Load a real listed station first.");};
 document.addEventListener("storage",ev=>{if(ev.key==="cf-care-appointments-v1"){appointments=read("cf-care-appointments-v1",[]);if(!Array.isArray(appointments))appointments=[];if(selectedCare)renderCareDetails();if($("appointments-dialog").open)renderAppointmentsList();}if(ev.key==="cf-demo-bookings-v1"){bookings=read("cf-demo-bookings-v1",[]);renderResults();if(selected)renderDetails();}});
 function startInitialMap(){
  if(initialMapStarted)return;

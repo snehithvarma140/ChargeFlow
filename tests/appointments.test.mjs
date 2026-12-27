@@ -50,3 +50,12 @@ test("top-bar Near me removed; geolocation and recenter retained",()=>{
  assert.match(html,/id="recenter"/);assert.match(js,/watchPosition/);assert.match(js,/requestLocation\(\)/);
  assert.match(html,/id="appointments-dialog"/);
 });
+
+test("minimal top bar no longer advertises demo controls but preserves honest booking labels",()=>{
+ const html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8"),js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+ assert.doesNotMatch(html,/id="demo-button"|DEMO STATUS|STATION MAP/);
+ assert.doesNotMatch(js,/\$\("demo-button"\)/);
+ assert.match(html,/id="theme-toggle"/);assert.match(html,/id="install-app"/);
+ assert.match(html,/id="appointments-open"/);assert.match(js,/Confirm demo reservation/);
+ assert.match(js,/Save demo appointment/);assert.match(js,/No real-time charger connection/);
+});
