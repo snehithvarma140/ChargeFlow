@@ -1,7 +1,7 @@
-const CACHE="chargeflow-offline-v3";
+const CACHE="chargeflow-offline-v4";
 const OFFLINE="/offline.html";
-const OFFLINE_ICONS=["/icon-192.png","/icons/v1/icon-80.webp","/icons/v1/icon-160.webp","/icons/v1/icon-240.webp"];
-const ICONS=new Set([...OFFLINE_ICONS,"/icon-512.png","/icons/v1/icon-192.webp","/icons/v1/icon-512.webp"]);
+const OFFLINE_ICONS=["/icons/v2/icon-192.png","/icons/v2/icon-80.webp","/icons/v2/icon-160.webp","/icons/v2/icon-240.webp"];
+const ICONS=new Set([...OFFLINE_ICONS,"/icons/v2/icon-512.png","/icons/v2/icon-192.webp","/icons/v2/icon-512.webp"]);
 self.addEventListener("install",event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll([OFFLINE,"/manifest.webmanifest",...OFFLINE_ICONS]);await self.skipWaiting();})()));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{for(const key of await caches.keys()){if(key.startsWith("chargeflow-offline-")&&key!==CACHE)await caches.delete(key);}await self.clients.claim();})()));
 self.addEventListener("fetch",event=>{
