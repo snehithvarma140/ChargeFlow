@@ -112,3 +112,50 @@ html[data-theme="light"] #map .leaflet-overlay-pane path[stroke="#a6f7dc"]{strok
 .analytics-consent>div{display:flex;gap:8px}
 .analytics-consent .btn{font-size:11px;min-height:35px;padding:6px 10px}
 .analytics-consent[hidden],.privacy-settings[hidden]{display:none!important}
+
+/* EV Care – compact controls, original map remains the main surface. */
+.care-tools{position:absolute;top:102px;left:18px;z-index:460;border-radius:13px;padding:5px;display:flex;align-items:center;gap:3px;max-width:calc(100vw - 36px);color:var(--text)}
+.care-tools button{min-height:35px;background:transparent;border:1px solid transparent;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;font-size:11px;font-weight:700;white-space:nowrap}
+.care-tools button:hover{border-color:var(--edge)}
+.care-chip[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+.care-vehicle{border-right:1px solid var(--edge)!important;max-width:145px;overflow:hidden}
+#vehicle-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.care-legend-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.care-legend-dot.charge{background:#45f390;box-shadow:0 0 6px #45f39093;border:1px solid #c4ffdc}
+.care-legend-dot.service{background:#39b5ff;box-shadow:0 0 6px #39b5ff93;border:1px solid #c7e9ff}
+#repair-legend-icon{width:14px;height:14px;color:#ffcb7d;display:flex}
+#repair-legend-icon svg{width:100%;height:100%}
+html[data-theme="light"] #repair-legend-icon{color:#94570b}
+.care-status{position:absolute;top:151px;left:18px;z-index:450;max-width:min(360px,calc(100vw - 36px));padding:8px 10px;border-radius:10px;font-size:11px;color:var(--text);line-height:1.4}
+.care-status[hidden]{display:none}
+.care-status a{display:inline-block;margin-left:6px;text-decoration:underline}
+.map-controls{top:203px}.alternative-island{top:205px}.has-alternative .map-controls{top:308px}
+.care-map-dot{position:absolute;top:8px;left:8px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#e7f8ff,#65c8ff 40%,#0874d4);border:1.5px solid #d1f3ff;box-shadow:0 0 7px #75cdff,0 0 15px 4px #2b9dff70}
+.care-map-dot.selected{box-shadow:0 0 0 4px #7acbff73,0 0 18px 5px #35adff}
+.care-wrench{position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;border:1.5px solid #ffd79b;background:#513811;color:#ffdb94;box-shadow:0 0 10px #ffad486a}
+.care-wrench svg{width:19px;height:19px}.care-wrench.selected{box-shadow:0 0 0 4px #ffcf7b70,0 0 14px #ffb856}
+html[data-theme="light"] .care-map-dot{border-color:#145e9b;background:radial-gradient(circle at 40% 35%,#c5edff,#32adf7 45%,#0765bf);box-shadow:0 0 0 2px #fff9,0 0 9px 3px #168edd65}
+html[data-theme="light"] .care-wrench{background:#fff1d7;color:#8d5006;border-color:#b77728;box-shadow:0 0 0 2px #fff9,0 0 8px #a9663540}
+.vehicle-dialog{width:min(380px,calc(100% - 28px));max-height:calc(100dvh - 28px);overflow:auto;border-radius:23px;color:var(--text);padding:22px;background:linear-gradient(145deg,#193d30,#0b211c);border-color:#a2dfc27c}
+.vehicle-dialog::backdrop{background:#06110eb8;backdrop-filter:blur(4px)}
+.vehicle-head{display:flex;align-items:center;justify-content:space-between}.vehicle-dialog h2{font-size:24px;letter-spacing:-.8px;margin:12px 0 8px}
+.vehicle-dialog label{display:block;font-size:12px;font-weight:750;margin:16px 0 7px}
+.vehicle-dialog select,.vehicle-dialog input{width:100%;display:block;min-height:44px;border-radius:11px;padding:10px 12px;border:1px solid var(--edge);background:var(--night);color:var(--text);font-size:14px}
+.vehicle-dialog .wide{margin-top:19px;min-height:45px}.vehicle-privacy{font-size:11px;text-align:center;color:var(--muted);margin:13px 0 0}
+.vehicle-dialog [hidden]{display:none!important}
+html[data-theme="light"] .vehicle-dialog{background:linear-gradient(145deg,#fff,#e9f6ee)}
+.care-detail-badge{display:inline-block;border-radius:8px;border:1px solid var(--edge);padding:7px 10px;font-size:11px;font-weight:700;color:var(--text)}
+.care-detail-note{border:1px solid var(--edge);border-radius:12px;padding:12px;font-size:12px;line-height:1.5;color:var(--text);margin:12px 0;background:#14291f55}
+html[data-theme="light"] .care-detail-note{background:#f5faf7}
+.care-jobs{padding-left:19px;line-height:1.6;font-size:13px;color:var(--text)}.care-jobs li{margin-bottom:6px}
+@media(max-width:700px){
+ .care-tools{top:132px;left:8px;max-width:calc(100% - 16px);padding:4px;gap:2px}
+ .care-tools button{padding:5px 6px;font-size:10px;min-height:36px}
+ .care-vehicle{max-width:115px}
+ .care-status{top:180px;left:8px;max-width:calc(100% - 16px);font-size:10px;padding:7px 9px}
+ .map-controls{top:231px}.alternative-island{top:231px;z-index:710}.has-alternative .map-controls{top:315px}
+ .has-alternative .detail-panel{max-height:53dvh}
+}
+@media(max-width:360px){.care-tools button{padding-inline:4px}.care-vehicle{max-width:95px}}
+.care-link{display:block;text-align:center;color:var(--text);text-decoration:none}
+.care-focus{border:0;background:transparent;text-decoration:underline;color:var(--text);font-size:inherit;font-weight:750;padding:2px 0 2px 7px}

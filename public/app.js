@@ -1,4 +1,5 @@
 import { CITIES, distanceKm, nextAlternative, priorityTileLayer } from "./ev.mjs";
+import { VEHICLES, validProfile, nearbyCare, mergeCare, WRENCH_SVG } from "./care.mjs";
 import { nextSlots, reserveSlot, SLOT_MS } from "./booking.mjs";
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;return x;};
@@ -8,6 +9,18 @@ const fmt=t=>new Date(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-di
 const day=t=>new Date(t).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",timeZone:"Asia/Kolkata"});
 let origin={...CITIES.rajahmundry,actual:false},positions=[],selected=null,selectedPort=null,selectedSlot=null,seq=0,map,markerLayer,routeLayer,originLayer,toastTimer;
 let initialMapStarted=false,initialMapTimer=null;
+let careLayer,selectedCare=null,profile=read("cf-vehicle-v1",null),careSnapshot=[],communityCare=[],careNearby=[];
+let careSnapshotPromise=null,careLoadSeq=0,communityKey="",communityAt=0,communityAvailable=null,careSnapshotFailed=false,communityPending=false;
+if(!validProfile(profile))profile=null;
+const layerVisibility={charge:true,service:true,repair:true};
+const brandLocators={
+ "Ather":"https://www.atherenergy.com/locate-ather-dealer-showroom",
+ "Ola Electric":"https://www.olaelectric.com/find-us",
+ "MG":"https://www.mgmotor.co.in/dealer-service-locator",
+ "Tata":"https://dealer-locator.cars.tatamotors.com/",
+ "Mahindra":"https://mahindralastmilemobility.com/Serviceslocator",
+ "Bajaj Chetak":"https://www.chetak.com/dealer-locator?type=servicecentres"
+};
 let watchId=null,watchGeneration=0,trackingWanted=false,lastSearchOrigin=null,lastSearchAt=0,following=true;
 let bookings=read("cf-demo-bookings-v1",[]), demoStart=read("cf-demo-start-v1",null);
 if(!Number.isFinite(demoStart)||Date.now()-demoStart>24*60*60*1000){demoStart=Date.now();save("cf-demo-start-v1",demoStart);}
@@ -28,7 +41,7 @@ function initMap(){
  map=L.map("map",{zoomControl:false,minZoom:3,fadeAnimation:false}).setView([origin.lat,origin.lon],origin.actual?14:13);
  priorityTileLayer(L,"https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
  L.control.scale({imperial:false,position:"bottomright"}).addTo(map);
- markerLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);originLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{following=false;});
+ markerLayer=L.layerGroup().addTo(map);careLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);originLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{following=false;});
 }
 function renderOrigin(){
  if(!map)return;originLayer.clearLayers();
@@ -44,15 +57,130 @@ function renderOrigin(){
 }
 function renderMap(list){
  if(!map)return;markerLayer.clearLayers();renderOrigin();
- for(const s of list){const m=L.marker([s.lat,s.lon],{icon:markerIcon(s,selected?.id===s.id),title:s.name}).addTo(markerLayer);m.getElement()?.setAttribute("aria-label",s.name);const t=e("span",s.name);m.bindTooltip(t,{direction:"top",offset:[0,-20]});m.on("click",()=>openStation(s));}
+ for(const s of (layerVisibility.charge?list:[])){const m=L.marker([s.lat,s.lon],{icon:markerIcon(s,selected?.id===s.id),title:s.name}).addTo(markerLayer);m.getElement()?.setAttribute("aria-label",s.name);const t=e("span",s.name);m.bindTooltip(t,{direction:"top",offset:[0,-20]});m.on("click",()=>openStation(s));}
 }
 function renderResults(){
  const q=$("station-search").value.trim().toLowerCase();
  const visible=positions.filter(s=>!q||[s.name,s.address,s.operator,...(s.connectors??[]).map(c=>c.type)].some(x=>String(x??"").toLowerCase().includes(q)));
- renderMap(visible);
+ renderMap(visible);renderCareMarkers(q);
+}
+function populateTypes(){
+ for(const [key,v] of Object.entries(VEHICLES)){let opt=e("option",v.label);opt.value=key;$("vehicle-type").append(opt);}
+}
+function populateBrands(type,chosen=""){
+ const b=$("vehicle-brand");b.replaceChildren();let opt=e("option",type?"Select brand":"Choose a vehicle type first");opt.value="";b.append(opt);b.disabled=!VEHICLES[type];
+ if(VEHICLES[type]){
+  for(const name of VEHICLES[type].brands){opt=e("option",name);opt.value=name;b.append(opt);}
+  opt=e("option","Other brand");opt.value="__other";b.append(opt);
+  if(chosen)b.value=VEHICLES[type].brands.includes(chosen)?chosen:"__other";
+ }
+ setOtherBrand(chosen);
+}
+function setOtherBrand(value=""){
+ const isOther=$("vehicle-brand").value==="__other";$("other-brand-wrap").hidden=!isOther;$("other-brand").required=isOther;
+ $("other-brand").value=isOther?value:"";
+}
+function openVehicleDialog(){
+ const dlg=$("vehicle-dialog");$("vehicle-title").textContent=profile?"Update your EV":"Tell us about your EV";
+ $("vehicle-cancel").hidden=!profile;$("vehicle-type").value=profile?.type||"";populateBrands($("vehicle-type").value,profile?.brand||"");
+ if(!dlg.open)dlg.showModal();
+}
+function updateVehicleLabel(){
+ $("vehicle-label").textContent=profile?profile.brand:"My EV";
+ $("vehicle-edit").title=profile?VEHICLES[profile.type].label+" · "+profile.brand+" (change vehicle)":"Set vehicle profile";
+}
+populateTypes();populateBrands("");updateVehicleLabel();$("repair-legend-icon").innerHTML=WRENCH_SVG;
+$("vehicle-edit").onclick=openVehicleDialog;
+$("vehicle-type").onchange=()=>populateBrands($("vehicle-type").value);
+$("vehicle-brand").onchange=()=>setOtherBrand();
+$("vehicle-cancel").onclick=()=>$("vehicle-dialog").close();
+$("vehicle-dialog").addEventListener("cancel",ev=>{if(!profile)ev.preventDefault();});
+$("vehicle-form").onsubmit=ev=>{
+ ev.preventDefault();const candidate={type:$("vehicle-type").value,brand:($("vehicle-brand").value==="__other"?$("other-brand").value:$("vehicle-brand").value).trim()};
+ if(!validProfile(candidate))return;
+ profile=candidate;save("cf-vehicle-v1",profile);updateVehicleLabel();$("vehicle-dialog").close();
+ if(selectedCare)closePanel();
+ recomputeCare();if(initialMapStarted)refreshCare();
+};
+for(const [kind,id] of [["charge","show-charging"],["service","show-service"],["repair","show-repair"]]){
+ $(id).onclick=()=>{layerVisibility[kind]=!layerVisibility[kind];$(id).setAttribute("aria-pressed",String(layerVisibility[kind]));
+  if((kind==="charge"&&selected)||(selectedCare?.kind===kind&&!layerVisibility[kind])){if(!layerVisibility[kind])closePanel();}
+  renderResults();
+ };
+}
+function updateCareStatus(){
+ const status=$("care-status");status.hidden=!profile;if(!profile)return;
+ const services=careNearby.filter(p=>p.kind==="service").length,repairs=careNearby.filter(p=>p.kind==="repair").length;
+ status.replaceChildren();
+ if(!careSnapshotPromise&&!careSnapshotFailed){status.textContent="Finding EV care near you…";return;}
+ if(!services)status.append(e("span",careSnapshotFailed?"Service directory unavailable.":"No "+profile.brand+" centres listed within 25 km."));
+ else status.append(e("span",services+" "+profile.brand+" service "+(services===1?"centre":"centres")+" · "));
+ status.append(e("span",(!services?" · ":"")+repairs+" basic repair "+(repairs===1?"point":"points")));
+ if(communityPending)status.append(e("span"," · Checking more shops…"));
+ else if(communityAvailable===false)status.append(e("span"," · Limited directory"));
+ else status.append(e("span"," · Listed, not live"));
+ if(careNearby.length){const show=e("button","Show nearby","care-focus");show.type="button";show.onclick=()=>{
+  if(!map)return;closePanel();following=false;const points=[origin];for(const kind of ["service","repair"]){if(layerVisibility[kind]){const nearest=careNearby.find(p=>p.kind===kind);if(nearest)points.push(nearest);}}if(points.length>1)map.fitBounds(L.latLngBounds(points.map(p=>[p.lat,p.lon])),{maxZoom:14,paddingTopLeft:[45,innerWidth<=700?235:150],paddingBottomRight:[45,65]});renderResults();
+ };status.append(show);}
+ if(!services&&brandLocators[profile.brand]){const a=e("a","Brand locator ↗");a.href=(profile.brand==="Mahindra"&&profile.type==="car")?"https://www.pioneermahindra.net/outlet/workshop.html":brandLocators[profile.brand];a.target="_blank";a.rel="noopener noreferrer";status.append(a);}
+}
+function recomputeCare(){
+ careNearby=profile?nearbyCare(mergeCare(careSnapshot,communityCare),origin,profile):[];
+ if(selectedCare){const fresh=careNearby.find(p=>p.id===selectedCare.id);if(fresh){selectedCare=fresh;const d=document.querySelector(".detail-distance");if(d)d.textContent=careDistance(fresh);}else closePanel();}
+ updateCareStatus();renderResults();
+}
+function renderCareMarkers(q=""){
+ if(!careLayer)return;careLayer.clearLayers();
+ for(const p of careNearby){
+  if(!layerVisibility[p.kind]||(q&&![p.name,p.address,p.brand,...p.jobs].some(x=>String(x||"").toLowerCase().includes(q))))continue;
+  const active=selectedCare?.id===p.id;
+  const cls=p.kind==="service"?"care-map-dot":"care-wrench";
+  const html='<div class="'+cls+(active?" selected":"")+'">'+(p.kind==="repair"?WRENCH_SVG:"")+'</div>';
+  const label=(p.kind==="service"?"Service centre: ":"Basic repair: ")+p.name;
+  const marker=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"care-pin",html,iconSize:[34,34],iconAnchor:[17,17]}),title:label,zIndexOffset:active?600:50}).addTo(careLayer);
+  marker.getElement()?.setAttribute("aria-label",label);
+  marker.bindTooltip(e("span",label),{direction:"top",offset:[0,-18]});marker.on("click",()=>openCare(p));
+ }
+}
+async function refreshCare(){
+ if(!profile)return;
+ const lookup={lat:origin.lat,lon:origin.lon};const key=lookup.lat.toFixed(2)+","+lookup.lon.toFixed(2);
+ if(key!==communityKey){communityCare=[];communityAvailable=null;communityPending=false;communityKey=key;communityAt=0;careLoadSeq++;recomputeCare();}
+ const run=careLoadSeq;
+ // Directory downloads once only after the owner chooses a vehicle.
+ if(!careSnapshotPromise)careSnapshotPromise=fetch("/care-data.json").then(r=>{if(!r.ok)throw Error("Directory unavailable");return r.json();}).then(d=>{careSnapshot=d.places;careSnapshotFailed=false;}).catch(()=>{careSnapshotFailed=true;careSnapshotPromise=null;});
+ updateCareStatus();
+ await careSnapshotPromise;if(run!==careLoadSeq)return;recomputeCare();
+ // A second non-blocking public map source; no exact GPS or vehicle brand is sent.
+ if(communityPending||Date.now()-communityAt<15*60*1000)return;
+ communityAt=Date.now();communityPending=true;updateCareStatus();
+ try{
+  const r=await fetch("/api/care?"+new URLSearchParams({lat:lookup.lat.toFixed(2),lon:lookup.lon.toFixed(2)}),{signal:AbortSignal.timeout(16000)});
+  const d=await r.json();if(run!==careLoadSeq)return;if(!r.ok)throw Error("Source unavailable");communityCare=Array.isArray(d.places)?d.places:[];communityAvailable=!!d.available;
+ }catch{if(run!==careLoadSeq)return;communityAvailable=false;}
+ if(run===careLoadSeq){communityPending=false;recomputeCare();}
+}
+function careDistance(p){return p.distanceKm.toFixed(1)+" km from your location (straight-line)";}
+function openCare(p){
+ closePanel();following=false;selectedCare=p;$("detail-panel").hidden=false;$("detail-panel").scrollTop=0;
+ if(map){map.setView([p.lat,p.lon],Math.max(13,map.getZoom()));if(innerWidth>700)map.panBy([135,0],{animate:false});}
+ renderCareDetails();renderResults();
+}
+function renderCareDetails(){
+ const p=selectedCare;if(!p)return;const box=$("detail-content");box.replaceChildren();
+ $("detail-label").textContent=p.kind==="service"?"EV CARE · BRAND SERVICE CENTRE":"EV CARE · GENERAL REPAIR";
+ box.append(e("h1",p.name,"detail-title"),e("p",p.address||"Address not listed","detail-desc"),e("p",careDistance(p),"detail-distance"),
+ e("span",p.kind==="service"?p.brand+" · Manufacturer listing":"Multi-brand / basic jobs only","care-detail-badge"));
+ box.append(heading("Services to ask about"));
+ const ul=e("ul",null,"care-jobs");for(const job of p.jobs||[])ul.append(e("li",job));box.append(ul);
+ box.append(e("p",p.kind==="service"?"This is a published service location. Confirm your exact EV model, warranty, appointment and high-voltage repair capability before visiting.":"For basic tyre, wheel or other suitable mechanical work only. Call first to confirm your EV and the job. Do not use an unqualified shop for battery, motor, inverter or high-voltage repairs.","care-detail-note"));
+ if(p.phone&&/^\+?[0-9 ()-]{7,24}$/.test(p.phone)){const a=e("a","Call "+p.phone,"btn clear wide care-link");a.href="tel:"+p.phone.replace(/[^+0-9]/g,"");box.append(a);}
+ const route=e("button","Route to "+(p.kind==="service"?"service centre":"repair shop")+" ↗","btn primary wide");route.onclick=()=>drawRoute(p,route);box.append(route);
+ if(/^https:\/\//.test(p.sourceUrl||"")){const a=e("a","View original listing ↗","btn clear wide care-link");a.href=p.sourceUrl;a.target="_blank";a.rel="noopener noreferrer";box.append(a);}
+ box.append(e("p","Source: "+p.source+". Availability, opening hours, EV job acceptance and prices are not live or guaranteed.","muted"));
 }
 async function fetchStations({recenter=true,preserve=false}={}){ const lookup={lat:origin.lat,lon:origin.lon};lastSearchOrigin=lookup;lastSearchAt=Date.now();
- const run=++seq;$("map-status").textContent="Finding mapped chargers…";$("location-status").textContent=origin.actual?"Using your current location":origin.name+" · city reference point";
+ refreshCare();const run=++seq;$("map-status").textContent="Finding mapped chargers…";$("location-status").textContent=origin.actual?"Using your current location":origin.name+" · city reference point";
  if(!preserve){closePanel();positions=[];markerLayer?.clearLayers();routeLayer?.clearLayers();}if(recenter)map?.setView([origin.lat,origin.lon],Math.max(13,map.getZoom()));renderOrigin();
  try{
  const r=await fetch(`/api/stations?lat=${lookup.lat}&lon=${lookup.lon}&radius=25000`);const d=await r.json();if(!r.ok)throw Error(d.error||"Stations unavailable");if(run!==seq)return;
@@ -83,7 +211,7 @@ function updateLocation(p,{force=false}={}){
  else{
   positions=positions.map(s=>({...s,distanceKm:distanceKm(origin,s)})).sort((a,b)=>a.distanceKm-b.distanceKm);
   if(selected){const fresh=positions.find(s=>s.id===selected.id);if(fresh){selected=fresh;renderAlternative();const d=document.querySelector(".detail-distance");if(d)d.textContent=selected.distanceKm.toFixed(1)+" km from your location (straight-line)";}}
-  renderResults();
+  recomputeCare();renderResults();
  }
 }
 function requestLocation({reuseRecentFix=false}={}){
@@ -108,8 +236,8 @@ $("locate").addEventListener("click",requestLocation);$("station-search").addEve
 $("zoom-in").onclick=()=>map?.zoomIn();$("zoom-out").onclick=()=>map?.zoomOut();$("recenter").onclick=()=>{following=true;if(origin.actual)map?.setView([origin.lat,origin.lon],Math.max(14,map.getZoom()));else requestLocation();};
 document.addEventListener("visibilitychange",()=>{if(document.hidden){stopWatch();}else if(trackingWanted){requestLocation();}});
 window.addEventListener("pagehide",stopWatch);
-function closePanel(){$("alternative-island").hidden=true;document.querySelector(".map-app").classList.remove("has-alternative");selected=null;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=true;routeLayer?.clearLayers();}
-$("close-panel").onclick=()=>{closePanel();renderResults();};document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("detail-panel").hidden){closePanel();renderResults();}});
+function closePanel(){$("alternative-island").hidden=true;document.querySelector(".map-app").classList.remove("has-alternative");selected=null;selectedCare=null;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=true;routeLayer?.clearLayers();}
+$("close-panel").onclick=()=>{closePanel();renderResults();};document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("vehicle-dialog").open&&!$("detail-panel").hidden){closePanel();renderResults();}});
 function heading(text){return e("h3",text,"section-label");}
 
 function renderAlternative(){
@@ -121,7 +249,7 @@ function renderAlternative(){
  $("alternative-distance").textContent=alt.distanceKm.toFixed(1)+" km from you · "+(extra>=0?"+"+extra.toFixed(1)+" km farther":Math.abs(extra).toFixed(1)+" km closer")+" (straight-line)";
  island.onclick=()=>openStation(alt);
 }
-function openStation(station){following=false;selected=station;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=false;$("detail-panel").scrollTop=0;routeLayer?.clearLayers();if(map){const width=innerWidth>700?400:0;map.setView([station.lat,station.lon],Math.max(13,map.getZoom()));if(width)map.panBy([width/3,0],{animate:false});}renderDetails();renderResults();renderAlternative();}
+function openStation(station){selectedCare=null;following=false;selected=station;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=false;$("detail-panel").scrollTop=0;routeLayer?.clearLayers();if(map){const width=innerWidth>700?400:0;map.setView([station.lat,station.lon],Math.max(13,map.getZoom()));if(width)map.panBy([width/3,0],{animate:false});}renderDetails();renderResults();renderAlternative();}
 function renderDetails(){
  const s=selected;if(!s)return;
  const box=$("detail-content");box.replaceChildren();
@@ -159,7 +287,7 @@ function renderDetails(){
 }
 async function drawRoute(s,button){
  window.chargeflowTrack?.("route");button.disabled=true;button.textContent="Calculating route…";const q=new URLSearchParams({aLat:origin.lat,aLon:origin.lon,bLat:s.lat,bLon:s.lon});try{
- const r=await fetch("/api/route?"+q);const d=await r.json();if(!r.ok)throw Error(d.error);routeLayer?.clearLayers();if(map){const layer=L.geoJSON(d.geometry,{style:{color:"#69cfff",weight:5,opacity:.95}}).addTo(routeLayer);map.fitBounds(layer.getBounds(),{paddingTopLeft:[55,100],paddingBottomRight:innerWidth>700?[410,50]:[30,50]});}
+ const r=await fetch("/api/route?"+q);const d=await r.json();if(!r.ok)throw Error(d.error);if((selectedCare||selected)?.id!==s.id)return;routeLayer?.clearLayers();if(map){const layer=L.geoJSON(d.geometry,{style:{color:"#69cfff",weight:5,opacity:.95}}).addTo(routeLayer);map.fitBounds(layer.getBounds(),{paddingTopLeft:[55,100],paddingBottomRight:innerWidth>700?[410,50]:[30,50]});}
  button.textContent=d.distanceKm.toFixed(1)+" km driving · "+Math.round(d.durationMinutes)+" min (estimate)";toast("Route displayed · no real-time traffic data.");
  }catch(err){button.textContent="Route unavailable · retry";toast("Route service unavailable; use another navigation app.");}finally{button.disabled=false;}
 }
@@ -196,4 +324,5 @@ function startInitialLocation(){
  }).catch(()=>{if(!settled){settled=true;clearTimeout(fallback);start();}});
 }
 startInitialLocation();
+if(!profile)openVehicleDialog();
 setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot)renderDetails();}},60000);

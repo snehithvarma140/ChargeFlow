@@ -7,6 +7,9 @@
     "api/stations.js": {
       "maxDuration": 60,
       "includeFiles": "data/bee-stations.json.gz"
+    },
+    "api/care.js": {
+      "maxDuration": 20
     }
   },
   "headers": [
