@@ -25,3 +25,9 @@ test('map resume does not force recenter or discard current view',()=>{
  assert.match(js,/visibilitychange[\s\S]*requestLocation\(\{reuseRecentFix:true,preserveFollow:true\}\)/);
  assert.match(js,/if\(!preserveFollow\)following=true/);
 });
+test('vehicle animation contains no credits UI; required attribution is accessible through Privacy',()=>{
+ const js=r('public/vehicle-visual.mjs').toString(),html=r('public/index.html').toString(),credits=r('public/credits.html').toString();
+ assert.doesNotMatch(js,/evf-model-credits|3D model credits|sketchfab\.com|vinish\.dev/);
+ assert.match(html,/id="analytics-consent"[\s\S]*href="\/credits\.html"/);
+ assert.match(credits,/Ameer Studio/); assert.match(credits,/Vinish/); assert.match(credits,/creativecommons\.org\/licenses\/by\/4\.0/);
+});

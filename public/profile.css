@@ -106,9 +106,3 @@ html[data-theme="light"] .evf-visit-tag{color:#76501d}html[data-theme="light"] .
 .evf-imported-annotations span{width:max-content;max-width:100%;padding:6px 9px;border:1px solid #62c58c88;border-radius:8px;background:#12372eec;color:#dcffec;font-size:clamp(9px,1.1vw,12px);font-weight:750;box-shadow:0 4px 18px #071f1530}
 .evf-imported-annotations span:nth-child(even){justify-self:end}
 .evf-vehicle-scene .evf-scene-note a{text-decoration:underline;color:var(--evf-accent)}
-
-/* Keep required model attribution available without crowding the animation. */
-.evf-model-credits{width:fit-content;max-width:100%;margin:12px auto 0;text-align:center;color:var(--evf-note);font-size:11px;line-height:1.5}
-.evf-model-credits summary{cursor:pointer;min-height:30px;padding:6px 8px;text-decoration:underline;text-underline-offset:3px;list-style-position:inside}
-.evf-model-credits summary:focus-visible{outline:2px solid var(--evf-accent);outline-offset:2px;border-radius:6px}
-.evf-model-credits[open] .evf-scene-note{margin:5px 0 0}
