@@ -1,3 +1,4 @@
+import {renderMGStory} from "./mg-story.mjs";
 import {mountVehicleModel} from "./vehicle-model.mjs";
 // Original schematic EV illustrations; values here are intentionally simulated,
 // never read from a vehicle or interpreted as diagnostics for a specific model.
@@ -47,22 +48,23 @@ export function renderVehicleVisual(container,profile,{mode="profile"}={}){
  scene.dataset.mode=mode;
  const caption=el("div","evf-scene-head");
  const heading=el("div");
- const showModel=!profile?.type||(profile.type==="car"&&/^mg(?: motor)?$/i.test(profile.brand||""));
- heading.append(el("span","evf-kicker","VEHICLE OVERVIEW"),el("h2",null,showModel?"MG ZS EV · Concept":profile?.brand?profile.brand+" · "+spec.label:spec.label),el("p","evf-scene-desc",showModel?"An original rotating electric crossover illustration. Scroll to reveal the component systems.":"Explore the illustrative component systems inside your vehicle."));
+ const showModel=!profile?.type||profile.type==="car";
+ heading.append(el("span","evf-kicker","VEHICLE OVERVIEW"),el("h2",null,showModel?"Electric vehicle · 3D showcase":profile?.brand?profile.brand+" · "+spec.label:spec.label),el("p","evf-scene-desc",showModel?"Rotate through a detailed vehicle. Scroll to lift the body and reveal the major EV systems.":"Explore the illustrative component systems inside your vehicle."));
  caption.append(heading,el("span","evf-demo-tag","Demo data"));
  const frame=el("div","evf-vehicle-frame");
  frame.style.setProperty("--body-shift",spec.bodyShift+"px");
  frame.style.setProperty("--wheel-shift",spec.wheelShift+"px");
- if(!showModel)frame.innerHTML=sceneMarkup(spec,id);else frame.classList.add("evf-model-frame");
+ if(!showModel)frame.innerHTML=sceneMarkup(spec,id);else {frame.classList.add("evf-model-frame");frame.append(el("p","evf-vehicle-load","Loading detailed 3D showcase…"));}
  const progress=el("div","evf-scene-progress");
  progress.append(el("span",null,"SCROLL TO EXPLORE"),el("div","evf-scene-line"));
- const foot=el("p","evf-scene-note",showModel?"MG ZS EV-inspired original illustrative 3D model, not official MG CAD or your exact vehicle configuration. Component placement and health values are simulated.":"Illustrative geometry, not a model-specific diagram. Health is simulated until an authorized vehicle connection exists.");
+ const foot=el("p","evf-scene-note",showModel?"Model 3 exterior and illustrative EV chassis; not official Tesla or MG engineering geometry. Health readings are simulated, not live vehicle diagnostics.":"Illustrative geometry, not a model-specific diagram. Health is simulated until an authorized vehicle connection exists.");
  const components=el("div","evf-scene-components");
  for(const part of HEALTH.slice(0,4)){const chip=el("span","evf-component-chip");chip.append(el("span",null,part.name),el("b",null,part.value+"%"));components.append(chip);}
  scene.append(caption,frame,progress,components,foot);
+ if(showModel){const credits=el("p","evf-scene-note");credits.append(document.createTextNode("3D assets: "));for(const [name,url] of [["Ameer Studio · Model 3","https://sketchfab.com/3d-models/tesla-2018-model-3-5ef9b845aaf44203b6d04e2c677e444f"],["vinish.dev · EV chassis","https://vinish.dev/free-3d-models/electric-cars-and-chargers"]]){const a=el("a",null,name);a.href=url;a.target="_blank";a.rel="noopener noreferrer";credits.append(a,document.createTextNode(" · "));}const lic=el("a",null,"CC BY 4.0");lic.href="https://creativecommons.org/licenses/by/4.0/";lic.target="_blank";lic.rel="noopener noreferrer";credits.append(lic,document.createTextNode(" · optimized and adapted for EVFlow. Not affiliated with either manufacturer."));scene.append(credits);}
  container.append(scene);
  const motion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
- let raf=0,progressValue=0,model=null;
+ let raf=0,progressValue=0,model=null,disposed=false,observer=null;
  const scrollRoot=()=>{
   let p=scene.parentElement;while(p && p!==document.body){
    const css=getComputedStyle(p);if(/auto|scroll/.test(css.overflowY)&&p.scrollHeight>p.clientHeight+3)return p;p=p.parentElement;
@@ -79,26 +81,16 @@ export function renderVehicleVisual(container,profile,{mode="profile"}={}){
   progress.style.setProperty("--scene-progress",(p*100).toFixed(1)+"%");
  };
  const queue=()=>{if(!raf)raf=requestAnimationFrame(update);};
- if(showModel){model=mountVehicleModel(frame,{getProgress:()=>progressValue,reduced:motion?.matches===true});if(!model){frame.classList.remove("evf-model-frame");frame.innerHTML=sceneMarkup(spec,id);}}
+ if(showModel){
+  // Keep multi-MB model downloads off the map startup path. Begin only when its section approaches the viewport.
+  const load=async()=>{observer?.disconnect();try{const mod=await import("/vendor/evflow-3d/v1/viewer.mjs");if(disposed)return;model=await mod.mountImportedVehicle(frame,{getProgress:()=>progressValue,reduced:motion?.matches===true,startsDisposed:()=>disposed});if(disposed){model?.dispose();return;}if(!model)throw Error("No 3D model");}catch{if(disposed)return;frame.replaceChildren(el("p","evf-scene-note","Detailed 3D unavailable on this device; illustrative fallback."));model=mountVehicleModel(frame,{getProgress:()=>progressValue,reduced:motion?.matches===true});if(!model){frame.innerHTML=sceneMarkup(spec,id);} }};
+  observer=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting))void load();},{rootMargin:"200px"}):null;
+  if(observer)observer.observe(frame);else void load();
+ }
  document.addEventListener("scroll",queue,{capture:true,passive:true});window.addEventListener("resize",queue,{passive:true});motion?.addEventListener?.("change",queue);queue();
- return ()=>{model?.dispose();document.removeEventListener("scroll",queue,true);window.removeEventListener("resize",queue);motion?.removeEventListener?.("change",queue);if(raf)cancelAnimationFrame(raf);};
+ return ()=>{disposed=true;observer?.disconnect();model?.dispose();document.removeEventListener("scroll",queue,true);window.removeEventListener("resize",queue);motion?.removeEventListener?.("change",queue);if(raf)cancelAnimationFrame(raf);};
 }
 
 // Editorial full-width stories after the rotating vehicle, based on the existing
 // app features. The images illustrate use cases; no real operators are depicted.
-export function renderFeatureStory(container,profile,{openFeature}={}){
- const story=el("section","evf-story");
- story.append(el("p","evf-kicker","EVFLOW · EVERY JOURNEY"),el("h2","evf-story-title","Beyond the charging point"),el("p","evf-story-intro","Discover, plan, charge and look after your "+(profile?.type==="bike"?"electric two-wheeler":profile?.type==="auto"?"electric auto":profile?.type==="bus"?"electric bus":profile?.type==="truck"?"commercial EV":"electric vehicle")+" with one connected experience."));
- const scenes=[
-  {src:"drive.webp",alt:"Original illustration of an electric SUV on a scenic Indian highway",num:"01 / JOURNEY",title:"Go further. Plan smarter.",body:"Plan your route around compatible charging locations and see suggested charging stops before you leave. Availability and prices still need operator confirmation.",cta:"Plan a trip",route:"trip"},
-  {src:"charge.webp",alt:"Illustrative modern EV charging pavilion",num:"02 / CHARGING",title:"Make the most of your charging time.",body:"Explore local charging stations, demo reservations, estimated charging sessions, sample receipts and published amenities nearby.",cta:"Explore bookings",route:"bookings"},
-  {src:"care.webp",alt:"Illustrative EV service workshop with diagnostic equipment",num:"03 / CARE",title:"Confidence beyond the road.",body:"Find brand service centres and basic repair shops on the map. Use warning explanations, roadside guidance and service appointments without pretending to have live diagnostics.",cta:"Explore assistance",route:"assistance"}
- ];
- for(const item of scenes){
-  const panel=el("article","evf-story-panel"),pic=el("img","evf-story-img");pic.src="/assets/evflow-story/"+item.src;pic.alt=item.alt;pic.width=520;pic.height=782;pic.loading="lazy";pic.decoding="async";
-  const copy=el("div","evf-story-copy");copy.append(el("span","evf-kicker",item.num),el("h3",null,item.title),el("p",null,item.body));
-  if(typeof openFeature==="function"){const b=el("button","evf-action evf-action-primary",item.cta+" ↗");b.type="button";b.onclick=()=>openFeature(item.route);copy.append(b);}
-  panel.append(pic,copy);story.append(panel);
- }
- story.append(el("p","evf-story-credit","Original conceptual imagery, not manufacturer photos, not actual partners or locations."));container.append(story);
-}
+export function renderFeatureStory(container,profile,options={}){return renderMGStory(container,profile,options);}

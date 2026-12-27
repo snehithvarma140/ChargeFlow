@@ -33,10 +33,30 @@ export function monthlySpend(bookings=[],now=Date.now(),months=6){
  }
  return buckets;
 }
-function renderMonthlyChart(stats,bookings){
- const data=monthlySpend(bookings),max=Math.max(1,...data.map(m=>m.amount)),chart=el("section","evf-monthly-chart");
- chart.append(el("h3",null,"Monthly charging spend"),el("p","evf-scene-note","Last six calendar months (IST). Recorded demo receipts only."));
- const graph=el("div","evf-month-bars");graph.setAttribute("role","list");graph.setAttribute("aria-label","Monthly demo charging expenditure");
+// Deterministic fictional profile examples; never written into the receipt
+// store and never included in recorded activity or dashboard analytics.
+export function exampleChargingActivity(now=Date.now(),type="car"){
+ const factor={car:1,bike:.14,auto:.48,bus:4,truck:3}[type]??1;
+ const base=[
+  {energy:84,count:4,rate:14},{energy:76,count:4,rate:14},
+  {energy:96,count:5,rate:15},{energy:104,count:5,rate:14.5},
+  {energy:89,count:5,rate:15},{energy:112,count:6,rate:14.5}
+ ];
+ const months=monthlySpend([],now).map((month,i)=>{
+  const item=base[i],energy=Math.round(item.energy*factor*10)/10;
+  return {...month,energy,count:item.count,amount:Math.round(energy*item.rate*100)/100};
+ });
+ return {sample:true,months,amount:Math.round(months.reduce((sum,m)=>sum+m.amount,0)*100)/100,count:months.reduce((sum,m)=>sum+m.count,0),energy:Math.round(months.reduce((sum,m)=>sum+m.energy,0)*10)/10};
+}
+export function chargingActivity(bookings=[],now=Date.now(),type="car"){
+ const recorded=profileSpend(bookings);
+ if(recorded.count>0)return {...recorded,sample:false,months:monthlySpend(bookings,now)};
+ return exampleChargingActivity(now,type);
+}
+function renderMonthlyChart(stats,activity){
+ const data=activity.months,max=Math.max(1,...data.map(m=>m.amount)),chart=el("section","evf-monthly-chart");
+ chart.append(el("h3",null,"Monthly charging spend"),el("p","evf-scene-note",activity.sample?"Last six calendar months (IST) · fictional example for demonstration.":"Last six calendar months (IST). Recorded demo receipts only."));
+ const graph=el("div","evf-month-bars");graph.setAttribute("role","list");graph.setAttribute("aria-label",activity.sample?"Illustrative example monthly charging expenditure":"Recorded monthly demo charging expenditure");
  for(const month of data){
   const bar=el("div","evf-month");bar.setAttribute("role","listitem");
   const column=el("div","evf-month-column"),fill=el("div","evf-month-fill");fill.style.height=(month.amount/max*100).toFixed(1)+"%";column.append(fill);
@@ -105,15 +125,16 @@ export function renderProfile(container,ctx){
  form.onsubmit=ev=>{ev.preventDefault();const data={name:name.value.trim(),model:model.value.trim(),vehicleKey:(profile?.type||"")+":"+(profile?.brand||"")};if(ctx.save?.(OWNER_KEY,data)===false){ctx.toast?.("Profile could not be saved on this device.");return;}title.textContent=data.name||"My EV profile";avatar.textContent=(data.name.slice(0,1).toUpperCase()||"⚡");ctx.toast?.("Profile saved on this device.");};
  intro.append(form,el("p","evf-profile-privacy","Stored on this device only. No phone number, vehicle registration or telemetry is needed."));
  page.append(intro);
- const bookings=ctx.getBookings?.()??[],spent=profileSpend(bookings);
+ const bookings=ctx.getBookings?.()??[],spent=chargingActivity(bookings,Date.now(),profile?.type??"car");
  const stats=el("section","evf-stat-section");
- stats.append(el("span","evf-kicker","MY CHARGING"),el("h2",null,"Charging activity"));
+ stats.append(el("span","evf-kicker","MY CHARGING"),el("h2",null,"Charging activity"),el("span","evf-demo-tag",spent.sample?"Illustrative example · no payments recorded":"Your recorded demo activity"));
+ if(spent.sample)stats.append(el("p","evf-scene-note","The amounts, paid sessions and energy below are fictional examples. They will be replaced by your own recorded demo receipts after your first completed demo payment."));
  const grid=el("div","evf-stat-grid");
- for(const [label,value,note] of [["Charging spend",money(spent.amount),"Recorded demo payments"],["Paid sessions",String(spent.count),"Settled demo records only"],["Energy charged",spent.energy.toLocaleString("en-IN",{maximumFractionDigits:1})+" kWh","Recorded demo energy"],["Reservations",String(Array.isArray(bookings)?bookings.filter(b=>!b?.cancelled&&b?.status!=="cancelled").length:0),"Local reservations"]]){
+ for(const [label,value,note] of [["Charging spend",money(spent.amount),spent.sample?"6-month fictional example":"All recorded demo payments"],["Paid sessions",String(spent.count),spent.sample?"Fictional example sessions":"Settled demo records only"],["Energy charged",spent.energy.toLocaleString("en-IN",{maximumFractionDigits:1})+" kWh",spent.sample?"Fictional example energy":"Recorded demo energy"],["Local reservations",String(Array.isArray(bookings)?bookings.filter(b=>!b?.cancelled&&b?.status!=="cancelled").length:0),"Actual saved demo reservations"]]){
   const card=el("div","evf-stat-card");card.append(el("span",null,label),el("strong",null,value),el("small",null,note));grid.append(card);
  }
  stats.append(grid,el("p","evf-scene-note","No real charges or energy readings are shown without an authorized provider. A reservation is not a payment."));
- renderMonthlyChart(stats,bookings);
+ renderMonthlyChart(stats,spent);
  page.append(stats);
  cleanScene=renderVehicleVisual(page,profile,{mode:"profile"});
  const health=el("section","evf-health-section");

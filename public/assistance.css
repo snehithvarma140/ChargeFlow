@@ -43,3 +43,8 @@ html[data-theme="light"] .ef-assist-kicker{color:#127b50}
 html[data-theme="light"] .ef-assist-card{background:#f7fcf9}html[data-theme="light"] .ef-assist-inline:not(.ef-assist-emergency .ef-assist-inline),html[data-theme="light"] .ef-assist-result ol li::marker{color:#08774d}
 html[data-theme="light"] .ef-assist-primary{color:white!important}html[data-theme="light"] .ef-assist-emergency .ef-assist-inline{color:#ffd7de}
 @media(max-width:560px){.ef-assistance{gap:14px}.ef-assist-row{grid-template-columns:1fr}.ef-assist-btn{font-size:12px;padding:10px 12px}.ef-assist-card .ef-assist-primary{width:100%}.ef-assist-title{font-size:33px}}
+.ef-assist-audio{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.ef-assist-audio .ef-assist-muted:empty{display:none}
+.ef-assist-speaker{gap:9px;background:rgba(55,144,103,.14);min-height:44px}
+.ef-assist-speaker svg{width:19px;height:19px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ef-assist-speaker[aria-pressed="true"]{background:#0b8a55;color:#fff!important;border-color:#22ba7d}

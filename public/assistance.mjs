@@ -101,6 +101,49 @@ export function assistanceCare(places,profile,origin,category){
   .map(p=>({...p,distanceKm:distanceKm(origin,p)})).filter(p=>p.distanceKm<=25)
   .sort((a,b)=>a.distanceKm-b.distanceKm).slice(0,5);
 }
+// Read only the generated guidance, never a user's photo, description or location.
+export function guidanceNarration(result,profile=null,brand=null){
+ const parts=[result.title,result.meaning,...result.steps];
+ if(result.severity==='emergency')parts.push('Emergency assistance in India: one one two.');
+ else if(brand?.rsa)parts.push(profile.brand+' roadside assistance: '+String(brand.rsa).split('').join(' ')+'. Confirm coverage and charges. EVFlow has not dispatched help.');
+ else if(brand?.note)parts.push(brand.note);
+ parts.push('This is guidance only, not a live vehicle diagnosis.');
+ const text=parts.join(' ');
+ // The current triage output is English; if a future output is localized, pick its script.
+ const count=regex=>(text.match(regex)||[]).length;
+ const telugu=count(/[\u0C00-\u0C7F]/g),hindi=count(/[\u0900-\u097F]/g),latin=count(/[A-Za-z]/g);
+ return {text,lang:telugu>latin&&telugu>hindi?'te-IN':hindi>latin?'hi-IN':'en-IN'};
+}
+export function localSpeechVoice(voices,lang){
+ const target=String(lang).toLowerCase(),base=target.split('-')[0];
+ const local=(voices||[]).filter(v=>v?.localService===true&&typeof v.lang==='string');
+ return local.find(v=>v.lang.toLowerCase().replaceAll('_','-')===target)
+  ||local.find(v=>v.lang.toLowerCase().split(/[-_]/)[0]===base)||null;
+}
+export function createGuidanceSpeaker({synthesis,Utterance,onState=()=>{}}){
+ let current=null,token=0;
+ // Voice lists may load lazily. Query once without speaking or requesting permission.
+ try{synthesis?.getVoices?.();}catch{}
+ const stop=()=>{token++;if(current){current=null;try{synthesis.cancel();}catch{}}onState(false,'');};
+ const toggle=({text,lang})=>{
+  if(current){stop();return false;}
+  if(!synthesis||typeof Utterance!=='function'){onState(false,'Audio reading is not supported in this browser. The written guidance is available below.');return false;}
+  let voice;
+  try{voice=localSpeechVoice(synthesis.getVoices(),lang);}catch{}
+  if(!voice){onState(false,'No matching on-device voice is available. Install or enable a local text-to-speech voice in your device, or read the guidance below.');return false;}
+  try{
+   const n=++token,utterance=new Utterance(text);current=utterance;
+   utterance.voice=voice;utterance.lang=lang;utterance.rate=0.96;
+   const finish=message=>{if(token!==n)return;current=null;onState(false,message);};
+   utterance.onstart=()=>{if(token===n)onState(true,'Reading guidance…');};
+   utterance.onend=()=>finish('Reading complete.');
+   utterance.onerror=()=>finish('Could not play audio. You can read the guidance below or retry.');
+   onState(true,'Starting audio…');synthesis.speak(utterance);return true;
+  }catch{current=null;onState(false,'Could not play audio. You can read the guidance below or retry.');return false;}
+ };
+ return {toggle,stop};
+}
+
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 function button(text,fn,cls='ef-assist-btn'){const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;}
 function link(text,href,cls='ef-assist-btn'){const a=node('a',text,cls);a.href=href;if(href.startsWith('https:')){a.target='_blank';a.rel='noopener noreferrer';}return a;}
@@ -109,7 +152,7 @@ const addText=(parent,tag,text,cls)=>parent.append(node(tag,text,cls));
 
 export function renderAssistance(container,ctx){
  container.replaceChildren();
- let imageURL=null,file=null,generation=0,recognition=null,closed=false;
+ let imageURL=null,file=null,generation=0,recognition=null,closed=false,speaker=null;
  const wrapper=node('div',null,'ef-assistance');
  container.append(wrapper);
  addText(wrapper,'div','EV CARE · GUIDED TRIAGE','ef-assist-kicker');
@@ -193,14 +236,29 @@ export function renderAssistance(container,ctx){
  const response=node('section',null,'ef-assist-response');response.setAttribute('aria-live','polite');wrapper.append(response);
 
  function renderResult(result){
+  speaker?.stop();speaker=null;
   response.replaceChildren();
   const card=node('article',null,'ef-assist-card ef-assist-result '+result.severity);
   const labels={emergency:'EMERGENCY',stop:'STOP & GET HELP',recovery:'ROADSIDE RECOVERY',caution:'CHECK BEFORE DRIVING',uncertain:'MORE INFORMATION NEEDED'};
   addText(card,'strong',labels[result.severity],'ef-assist-severity');
   addText(card,'h2',result.title);
+  const brand=manufacturerSource(profile,model.value);
+  const audio=node('div',null,'ef-assist-audio');
+  const audioButton=button('Listen to guidance',()=>speaker?.toggle(guidanceNarration(result,profile,brand)),'ef-assist-btn ef-assist-speaker');
+  const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M3 9h4l5-4v14l-5-4H3zm12-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14');icon.append(path);
+  const audioText=node('span','Listen to guidance');audioButton.replaceChildren(icon,audioText);
+  audioButton.setAttribute('aria-label','Listen to guidance');audioButton.setAttribute('aria-pressed','false');
+  const audioStatus=node('p','','ef-assist-muted');audioStatus.setAttribute('role','status');
+  audio.append(audioButton,audioStatus);card.append(audio);
+  speaker=createGuidanceSpeaker({synthesis:globalThis.speechSynthesis,Utterance:globalThis.SpeechSynthesisUtterance,onState:(active,message)=>{
+   const label=active?'Stop reading':'Listen to guidance';audioText.textContent=label;
+   audioButton.setAttribute('aria-label',label);audioButton.setAttribute('aria-pressed',String(active));
+   audioStatus.textContent=message;
+  }});
   addText(card,'p',result.meaning);
   const list=node('ol');for(const s of result.steps)list.append(node('li',s));card.append(list);
-  const brand=manufacturerSource(profile,model.value);
   const sources=node('div',null,'ef-assist-sources');
   addText(sources,'h3','Official guidance');
   if(result.source)sources.append(link(result.category==='emergency'?'Emergency Response Support System ↗':'Exact manual reference (July 2025) ↗',result.source,'ef-assist-inline'));
@@ -238,5 +296,5 @@ export function renderAssistance(container,ctx){
   renderResult(triageIssue({description:details.value,color:color.value,profile,model:model.value,year:year.value}));
   response.scrollIntoView({behavior:'smooth',block:'start'});
  };
- return ()=>{closed=true;generation++;recognition?.abort?.();if(imageURL)URL.revokeObjectURL(imageURL);imageURL=null;file=null;};
+ return ()=>{closed=true;generation++;speaker?.stop();speaker=null;recognition?.abort?.();if(imageURL)URL.revokeObjectURL(imageURL);imageURL=null;file=null;};
 }

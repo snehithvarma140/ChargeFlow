@@ -1,6 +1,5 @@
 import { CITIES,distanceKm } from "./ev.mjs";
-import { CONNECTORS, demoTripAssumptions, routeCandidates, routeSchematic } from "./trip-planner.mjs";
-import { careMatches } from "./care.mjs";
+import { demoTripAssumptions, routeSchematic } from "./trip-planner.mjs";
 
 const el=(tag,text,cls)=>{
  const x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;return x;
@@ -75,30 +74,22 @@ function routeVisual(plan,origin,destination){
   g.append(inner);graphic.append(g);
  }
  marker(diagram.start,"start",0);diagram.stops.forEach((s,i)=>marker(s,"stop",i+1));marker(diagram.end,"destination",diagram.stops.length+1);
+ // A schematic preview only, following no farther than the estimated covered route.
+ if(diagram.plannedPath&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+  const moving=svg("g",{class:"trip-route-traveller","aria-hidden":"true"});
+  moving.append(svg("circle",{r:13,class:"trip-travel-halo"}),svg("rect",{x:-10,y:-6,width:20,height:12,rx:4,class:"trip-travel-car"}),svg("rect",{x:-3,y:-4,width:7,height:8,rx:2,class:"trip-travel-window"}),svg("path",{d:"M-6 -6v-2M6 -6v-2M-6 6v2M6 6v2",class:"trip-travel-wheels"}));
+  moving.append(svg("animateMotion",{path:diagram.plannedPath,dur:"5s",begin:"1.3s",repeatCount:"3",rotate:"auto",fill:"freeze"}));graphic.append(moving);
+ }
  card.append(graphic);
  const caption=el("figcaption",null,"trip-visual-caption");
  const from=el("div",null,"trip-visual-endpoint"),to=el("div",null,"trip-visual-endpoint trip-visual-finish");
  from.append(el("small","START"),el("strong",origin.name||"Your current location"));
  const centre=el("span",plan.stops.length+" charging stop"+(plan.stops.length===1?"":"s"),"trip-visual-legend");
  to.append(el("small","DESTINATION"),el("strong",destination.name));
- caption.append(from,centre,to);card.append(caption,el("p","Route-derived schematic. Numbered points correspond to the suggested charging stops; use the map for actual navigation.","trip-visual-note"));
+ caption.append(from,centre,to);card.append(caption,el("p","Animated route preview, not live tracking. Numbered points show suggested charging stops.","trip-visual-note"));
  return card;
 }
-async function appendCare(box,plan,ctx,origin,profile){
- if(!profile)return;
- try{
-  const response=await fetch("/care-data.json",{cache:"default",credentials:"same-origin"});
-  if(!response.ok)return;const data=await response.json();
-  if(!box.isConnected)return;
-  const relevant=(data.places??[]).filter(p=>careMatches(p,profile));
-  const locations=routeCandidates(plan.route,relevant,"Other / unknown",origin).filter(x=>x.kind==="service"||x.kind==="repair").sort((a,b)=>a.offRouteKm-b.offRouteKm).slice(0,4);
-  if(!locations.length)return;
-  const section=el("details",null,"trip-other trip-care");section.append(el("summary","Optional care along your route ("+locations.length+")"),notice("No service requirement inferred. These are relevant listed workshops near the route, should you need assistance. Verify vehicle model, work, opening hours and capacity before a visit."));
-  for(const p of locations){const item=el("article",null,"trip-stop"),content=el("div",null,"trip-stop-content");content.append(el("span",p.kind==="service"?"Brand service centre":"General repair · basic work","trip-badge"),el("h3",p.name),el("p",p.address||"Address not listed","muted"),el("p",km(p.alongKm)+" along route · "+km(p.offRouteKm)+" straight-line from route","trip-meta"));const actions=el("div",null,"trip-actions");if(ctx.openCare)actions.append(button("Open on map",()=>ctx.openCare(p)));if(/^https:\/\//.test(p.sourceUrl||"")){const a=el("a","Listing ↗","trip-source");a.href=p.sourceUrl;a.target="_blank";a.rel="noopener noreferrer";actions.append(a);}content.append(actions);item.append(content);section.append(item);}
-  if(box.isConnected)box.append(section);
- }catch{}
-}
-function renderResult(box,plan,ctx,origin,destination,profile,assumptions){
+function renderResult(box,plan,ctx,origin,destination){
  box.replaceChildren();
  const title=el("div",null,"trip-result-title");
  title.append(el("div",null,"trip-route-line"));
@@ -107,26 +98,17 @@ function renderResult(box,plan,ctx,origin,destination,profile,assumptions){
  const stats=el("div",null,"trip-stats");
  stats.append(stat("Driving distance",km(plan.route.distanceKm)),stat("Drivetime estimate",duration(plan.route.durationMinutes)),stat("Suggested charge stops",String(plan.stops.length)));
  box.append(routeVisual(plan,origin,destination),stats);
- box.append(notice("Planning inputs: "+km(assumptions.currentRange)+" remaining range · "+km(assumptions.chargedRange)+" range after a charge · "+assumptions.connector+". Demo or manually changed assumptions, not vehicle telemetry."));
- box.append(notice("Range planning uses 80% of the assumed driving ranges, with an extra approximate detour allowance. Real driving distance to a charger, charging time, traffic, weather and battery state can differ. Keep your own safety reserve and verify before travel."));
- if(plan.status==="gap")box.append(notice(plan.gap.message+(plan.stops.length?" Last reachable listed stop is about "+km(plan.gap.lastReachableKm)+" along the route; "+km(plan.gap.estimatedRemainingKm)+" remains.":" No listed compatible or unverified stop is within your conservative starting range.")+" Find confirmed chargers or choose another route.","warn"));
- else if(plan.status==="conditional")box.append(notice("Conditional plan only: one or more stops need connector confirmation. Check with each operator before departure.","warn"));
- else if(plan.status==="direct")box.append(notice("No charge stop needed by the planning estimate. Confirm your actual usable range and keep a backup charger.","good"));
- else box.append(notice("Estimated route with listed connector matches. Availability, road access and slot bookings are not verified.","good"));
+ const safety="Demo range with 20% reserve. Verify real range, connector, access and availability before travel.";
+ if(plan.status==="gap")box.append(notice("Route coverage incomplete. "+(plan.stops.length?"Estimated reachable stop: "+km(plan.gap.lastReachableKm)+" along the route; "+km(plan.gap.estimatedRemainingKm)+" remains. ":"No listed stop fits the starting planning range. ")+"Find confirmed chargers or another route. "+safety,"warn"));
+ else if(plan.status==="conditional")box.append(notice("One or more connectors are unverified. "+safety,"warn"));
+ else if(plan.status==="direct")box.append(notice("No charge stop needed by this estimate. "+safety,"good"));
+ else box.append(notice(safety,"good"));
  if(plan.stops.length){
   box.append(el("h2",plan.status==="gap"?"Partial charging suggestions":"Suggested charging stops","trip-section-title"));
   const list=el("div",null,"trip-stops");plan.stops.forEach((s,i)=>list.append(stationCard(s,i,ctx,true)));box.append(list);
-  box.append(notice("Arrival estimates include 30 minutes for each earlier charge stop as an illustration only. Slot availability and charge duration are not live. The station screen shows local demo reservations, not bookings accepted by an operator."));
+  box.append(el("p","Illustrative arrivals assume 30 min for earlier charging stops. Slots are demo only.","trip-footer"));
  }
- if(plan.candidates.length){
-  const details=el("details",null,"trip-other");
-  details.append(el("summary","Other listed route-side chargers ("+plan.candidates.length+")"));
-  details.append(notice("Alternatives are directory listings, not an established reachable path. Use your actual range and route navigation to confirm."));
-  plan.candidates.forEach((s,i)=>details.append(stationCard(s,i,ctx,false)));box.append(details);
- }
- else if(!plan.stops.length)box.append(notice("No matching charging point was found in this selected route corridor. This is not proof that no charger exists."));
- box.append(el("p",plan.coverage+" Route: OSRM / OpenStreetMap; no live traffic. Booking, payment and operator occupancy are not connected.","trip-footer"));
- const careSlot=el("div");box.append(careSlot);void appendCare(careSlot,plan,ctx,origin,profile);
+ box.append(el("p","OSRM / OpenStreetMap roads; BEE listed chargers. No live traffic or operator availability.","trip-footer"));
 }
 
 export function renderTrip(container,ctx) {
@@ -158,40 +140,33 @@ export function renderTrip(container,ctx) {
  const demo=el("div",null,"trip-battery");
  const demoTop=el("div",null,"trip-battery-top");const demoName=el("div");demoName.append(el("small","DEMO VEHICLE · NO LIVE TELEMETRY"),el("strong",defaults.name));demoTop.append(demoName,el("b",defaults.chargePercent+"%","trip-battery-percent"));demo.append(demoTop);
  const battery=el("div",null,"trip-battery-track");const fill=el("span");fill.style.width=defaults.chargePercent+"%";battery.append(fill);demo.append(battery);
- const demoStats=el("div",null,"trip-battery-stats");const demoRange=el("strong","");const demoAfter=el("strong","");demoStats.append(demoRange,demoAfter);demo.append(demoStats);
- demo.append(el("p","Illustrative 64% state of charge and an 80% charge target. Ranges are fictional planning inputs, not manufacturer specifications or live battery readings.","trip-small"));
+ const demoStats=el("div",null,"trip-battery-stats");
+ demoStats.append(stat("Remaining range",km(defaults.currentRange)),stat("Range after charge",km(defaults.chargedRange)),stat("Connector",defaults.connector));demo.append(demoStats);
+ demo.append(el("p","Illustrative charge level and range after an 80% charge. Not live vehicle readings or manufacturer specifications.","trip-small"));
  form.append(demo);
- const advanced=el("details",null,"trip-assumptions");advanced.append(el("summary","Adjust planning assumptions (optional)"));
- const energy=el("div",null,"trip-fields");advanced.append(energy);form.append(advanced);
- const range=inputField(energy,"Remaining driving range (km)","currentRange",{min:5,max:1000,step:1,value:values.currentRange??defaults.currentRange});
- const charged=inputField(energy,"Range after charging (km)","chargedRange",{min:5,max:1000,step:1,value:values.chargedRange??defaults.chargedRange});
- const connector=selectField(energy,"Vehicle connector","connector",CONNECTORS.map(c=>[c,c]),values.connector??defaults.connector);
- function updateDemo(){demoRange.textContent=range.value+" km estimated remaining";demoAfter.textContent=charged.value+" km after charging";}
- range.oninput=charged.oninput=updateDemo;updateDemo();
- advanced.append(el("p","Use a verified vehicle range and connector if you know them. Confirm the exact vehicle and connector before relying on any listed charger.","trip-small"));
  form.append(el("p","Route calculation sends your selected start and destination coordinates to the OSRM routing service. This plan is held in this tab, not saved to an EVFlow account.","trip-small"));
  const submit=el("button","Plan charging stops →","btn primary wide");submit.type="submit";form.append(submit);
  const result=el("div",null,"trip-results");result.setAttribute("aria-live","polite");
  wrap.append(form,result);container.replaceChildren(wrap);
- if(memory?.plan)renderResult(result,memory.plan,ctx,memory.origin,memory.destination,profile,memory.assumptions);
+ if(memory?.plan)renderResult(result,memory.plan,ctx,memory.origin,memory.destination);
  form.noValidate=true;
  form.onsubmit=async ev=>{
   ev.preventDefault();
-  if(!form.checkValidity()){if(!range.validity.valid||!charged.validity.valid||!connector.validity.valid)advanced.open=true;form.reportValidity();return;}
+  if(!form.reportValidity())return;
   const actualOrigin=ctx.getOrigin?.()??origin;
   const dest=destination.value==="custom"?{name:"Selected coordinates",lat:Number(latitude.value),lon:Number(longitude.value)}:CITIES[destination.value];
   if(!dest||!Number.isFinite(dest.lat)||!Number.isFinite(dest.lon)||distanceKm(actualOrigin,dest)<.2){result.replaceChildren(notice("Choose a destination different from the start.","warn"));return;}
   if(controller)controller.abort();controller=new AbortController();const active=controller;
   submit.disabled=true;submit.textContent="Checking route and chargers…";const loader=el("div",null,"trip-plan-loader");loader.append(el("span",null,"trip-plan-spinner"),el("p","Finding the driving route and matching listed charge stops."));result.replaceChildren(loader);
-  const assumptions={currentRange:Number(range.value),chargedRange:Number(charged.value),connector:connector.value};
-  const q=new URLSearchParams({aLat:actualOrigin.lat,aLon:actualOrigin.lon,bLat:dest.lat,bLon:dest.lon,currentRange:range.value,chargedRange:charged.value,connector:connector.value});
+  const assumptions={currentRange:defaults.currentRange,chargedRange:defaults.chargedRange,connector:defaults.connector};
+  const q=new URLSearchParams({aLat:actualOrigin.lat,aLon:actualOrigin.lon,bLat:dest.lat,bLon:dest.lon,...assumptions});
   try{
    const res=await fetch("/api/trip?"+q,{signal:active.signal,cache:"no-store",credentials:"same-origin"});
    const plan=await res.json();if(!res.ok)throw Error(plan.error||"Trip planning unavailable.");
    if(disposed||active!==controller)return;
-   if(!plan.route||!Array.isArray(plan.stops)||!Array.isArray(plan.candidates))throw Error("Trip planning returned an incomplete result.");
-   memory={plan,assumptions,origin:actualOrigin,destination:dest,vehicle:vehicleKey(profile,model),values:{destination:destination.value,lat:latitude.value,lon:longitude.value,currentRange:range.value,chargedRange:charged.value,connector:connector.value}};
-   renderResult(result,plan,ctx,actualOrigin,dest,profile,assumptions);
+   if(!plan.route||!Array.isArray(plan.stops))throw Error("Trip planning returned an incomplete result.");
+   memory={plan,assumptions,origin:actualOrigin,destination:dest,vehicle:vehicleKey(profile,model),values:{destination:destination.value,lat:latitude.value,lon:longitude.value,...assumptions}};
+   renderResult(result,plan,ctx,actualOrigin,dest);
    result.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
   }catch(e){if(!disposed&&active===controller&&e.name!=="AbortError")result.replaceChildren(notice(e.message||"Trip planning unavailable. Try again.","warn"));}
   finally{if(!disposed&&active===controller){submit.disabled=false;submit.textContent="Plan charging stops →";}}

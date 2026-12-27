@@ -26,8 +26,9 @@
   };
   const geo=navigator.geolocation,permissions=navigator.permissions;
   if(!geo){finish(null);return;}
-  const getFix=()=>{if(settled)return;try{geo.getCurrentPosition(finish,()=>finish(null),{enableHighAccuracy:true,maximumAge:0,timeout:12000});}catch{finish(null);}};
-  timer=setTimeout(()=>finish(null),15000);
+  // Request a recent browser-provided fix first; app.js then starts precise tracking.
+ const getFix=()=>{if(settled)return;try{geo.getCurrentPosition(finish,()=>finish(null),{enableHighAccuracy:false,maximumAge:10000,timeout:8000});}catch{finish(null);}};
+  timer=setTimeout(()=>finish(null),10000);
   if(permissions?.query){
    permissions.query({name:"geolocation"}).then(permission=>{
     if(settled)return;

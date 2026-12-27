@@ -126,10 +126,7 @@ html[data-theme="light"] #map .leaflet-overlay-pane path[stroke="#a6f7dc"]{strok
 #repair-legend-icon{width:14px;height:14px;color:#ffcb7d;display:flex}
 #repair-legend-icon svg{width:100%;height:100%}
 html[data-theme="light"] #repair-legend-icon{color:#94570b}
-.care-status{position:absolute;top:151px;left:18px;z-index:450;max-width:min(360px,calc(100vw - 36px));padding:8px 10px;border-radius:10px;font-size:11px;color:var(--text);line-height:1.4}
-.care-status[hidden]{display:none}
-.care-status a{display:inline-block;margin-left:6px;text-decoration:underline}
-.map-controls{top:203px}.alternative-island{top:205px}.has-alternative .map-controls{top:308px}
+.map-controls{top:152px}.alternative-island{top:152px}.has-alternative .map-controls{top:255px}
 .care-map-dot{position:absolute;top:8px;left:8px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#e7f8ff,#65c8ff 40%,#0874d4);border:1.5px solid #d1f3ff;box-shadow:0 0 7px #75cdff,0 0 15px 4px #2b9dff70}
 .care-map-dot.selected{box-shadow:0 0 0 4px #7acbff73,0 0 18px 5px #35adff}
 .care-wrench{position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;border:1.5px solid #ffd79b;background:#513811;color:#ffdb94;box-shadow:0 0 10px #ffad486a}
@@ -152,8 +149,7 @@ html[data-theme="light"] .care-detail-note{background:#f5faf7}
  .care-tools{top:132px;left:8px;max-width:calc(100% - 16px);padding:4px;gap:2px}
  .care-tools button{padding:5px 6px;font-size:10px;min-height:36px}
  .care-vehicle{max-width:115px}
- .care-status{top:180px;left:8px;max-width:calc(100% - 16px);font-size:10px;padding:7px 9px}
- .map-controls{top:231px}.alternative-island{top:231px;z-index:710}.has-alternative .map-controls{top:315px}
+ .map-controls{top:181px}.alternative-island{top:181px;z-index:710}.has-alternative .map-controls{top:265px}
  .has-alternative .detail-panel{max-height:53dvh}
 }
 @media(max-width:360px){.care-tools button{padding-inline:4px}.care-vehicle{max-width:95px}}

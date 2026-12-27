@@ -57,7 +57,7 @@ test("minimal top bar no longer advertises demo controls but preserves honest bo
  assert.doesNotMatch(html,/id="demo-button"|DEMO STATUS|STATION MAP/);
  assert.doesNotMatch(js,/\$\("demo-button"\)/);
  assert.match(html,/id="theme-toggle"/);assert.match(html,/id="install-app"/);
- assert.match(html,/id="appointments-open"/);assert.match(js,/Confirm demo reservation/);
+ assert.doesNotMatch(html,/id="appointments-open"|id="care-status"/);assert.doesNotMatch(js,/\$\("appointments-open"\)|\$\("care-status"\)/);assert.match(js,/openAppointments:showMyAppointments/);assert.match(js,/Confirm demo reservation/);
  assert.match(js,/Save demo appointment/);assert.match(js,/No real-time charger connection/);
 });
 
@@ -70,4 +70,10 @@ test("only a past demo service appointment can be explicitly completed", async()
  assert.equal(result[0].completedAt,300);
  assert.equal(v.completedAt,undefined);
  assert.deepEqual(completeDemoAppointment(result,"visit",500),result);
+});
+
+
+test("saved demo slot opens the bookings view",()=>{
+ const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
+ assert.match(js,/Demo reservation saved\. No real charger has been booked\."\);showFeature\("bookings",\{reservationId:b.id\}\)/);
 });

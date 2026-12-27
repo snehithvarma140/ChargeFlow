@@ -71,3 +71,11 @@ html[data-theme="light"] .trip-page{--trip-text:#122c20;--trip-muted:#496a56;--t
  .trip-route-point.start .trip-marker-core,.trip-route-point.destination .trip-marker-core{r:13px}
  .trip-marker-number{font-size:17px}
 }
+/* Read-only vehicle assumptions and a short animated route preview. */
+.trip-battery .trip-battery-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.trip-battery-stats .trip-stat{background:transparent;padding:10px;gap:5px}
+.trip-battery-stats .trip-stat strong{font-size:14px;overflow-wrap:anywhere}
+.trip-route-traveller{pointer-events:none;opacity:0;animation:trip-travel-visible 15s 1.3s linear both}
+@keyframes trip-travel-visible{0%,100%{opacity:0}3%,96%{opacity:1}}
+.trip-travel-halo{fill:var(--trip-accent);opacity:.3}.trip-travel-car{fill:var(--trip-on-accent);stroke:var(--trip-accent);stroke-width:2}.trip-travel-window,.trip-travel-wheels{fill:var(--trip-accent);stroke:var(--trip-accent);stroke-width:1.5;stroke-linecap:round}
+@media(prefers-reduced-motion:reduce){.trip-route-traveller{display:none;animation:none}}

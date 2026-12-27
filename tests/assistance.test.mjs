@@ -46,3 +46,35 @@ test('care listing filters by selected brand and restricts basic repair to tyres
  assert.deepEqual(assistanceCare(places,profile,origin,'tyre').map(p=>p.id),['a','c']);
  assert.deepEqual(assistanceCare(places,profile,origin,'emergency'),[]);
 });
+
+import {guidanceNarration,localSpeechVoice,createGuidanceSpeaker} from '../public/assistance.mjs';
+
+test('narration includes displayed guidance and critical advice, not raw warning text',()=>{
+ const r=triageIssue({description:'Smoke coming from my vehicle registration AB1234',color:'red'});
+ const {text,lang}=guidanceNarration(r);
+ assert.equal(lang,'en-IN');assert.match(text,/112|one one two/);assert.match(text,/not a live vehicle diagnosis/);
+ assert.doesNotMatch(text,/AB1234/);
+});
+test('selects local matching language only, never a remote voice or wrong language',()=>{
+ const remote={lang:'en-IN',localService:false},local={lang:'en-US',localService:true},other={lang:'te-IN',localService:true};
+ assert.equal(localSpeechVoice([remote,local,other],'en-IN'),local);
+ assert.equal(localSpeechVoice([remote,other],'en-IN'),null);
+ assert.equal(localSpeechVoice([local,other],'te-IN'),other);
+});
+test('speaker is user-initiated, stoppable, completes cleanly and falls back without local voice',()=>{
+ let queued=[],cancelCount=0,states=[];
+ const synth={getVoices:()=>[{lang:'en-IN',localService:true}],speak:u=>queued.push(u),cancel:()=>cancelCount++};
+ class Utterance{constructor(text){this.text=text;}}
+ const controller=createGuidanceSpeaker({synthesis:synth,Utterance,onState:(a,t)=>states.push([a,t])});
+ assert.equal(queued.length,0);
+ assert.equal(controller.toggle({text:'Safety advice',lang:'en-IN'}),true);
+ assert.equal(queued[0].text,'Safety advice');assert.equal(queued[0].voice.localService,true);
+ assert.equal(states.at(-1)[0],true);controller.toggle({text:'Safety advice',lang:'en-IN'});
+ assert.equal(cancelCount,1);assert.equal(states.at(-1)[0],false);
+ queued[0].onend();assert.equal(states.at(-1)[1],'');
+ controller.toggle({text:'Next',lang:'en-IN'});queued[1].onend();
+ assert.equal(states.at(-1)[1],'Reading complete.');
+ synth.getVoices=()=>[{lang:'en-IN',localService:false}];controller.toggle({text:'No local voice',lang:'en-IN'});
+ assert.match(states.at(-1)[1],/No matching on-device/);assert.equal(queued.length,2);
+ controller.stop();assert.equal(cancelCount,1);
+});

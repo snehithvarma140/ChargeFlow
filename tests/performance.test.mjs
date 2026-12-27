@@ -62,7 +62,21 @@ test('production build fingerprints scripts, inlines first-paint CSS and keeps a
 test('initial GPS startup waits for a fix or bounded fallback and one map initialization',()=>{
  const js=read('public/app.js');
  assert.match(js,/if\(initialMapStarted\)return/);
- assert.match(js,/if\(!initialMapStarted\)\{startInitialMap\(\);return;\}/);
- assert.match(js,/initialMapTimer=setTimeout\(startInitialMap,15000\)/);
+ assert.match(js,/if\(!initialMapStarted\)\{startInitialMap\(\);updateArea\(\);return;\}/);
+ assert.match(js,/initialMapTimer=setTimeout\(startInitialMap,10000\)/);
  assert.match(js,/permission\.state==="granted"/);
+});
+
+test('GPS-first request uses a recent quick fix and then precise tracking without extra preload tiles',()=>{
+ const startup=read('public/startup.js'),app=read('public/app.js');
+ assert.match(startup,/enableHighAccuracy:false,maximumAge:10000,timeout:8000/);
+ assert.match(startup,/setTimeout\(\(\)=>finish\(null\),10000\)/);
+ assert.match(app,/reuseRecentFix\?10000:0,enableHighAccuracy:true/);
+ assert.equal((startup.match(/link.href=centerTile/g)||[]).length,1);
+});
+test('feature reveal is slower and car menu hides extra commercial and ranking entry cards',()=>{
+ const app=read('public/app.js'),css=read('public/flow.css'),menu=app.slice(app.indexOf('async function renderMenu'),app.indexOf('async function showFeature'));
+ assert.match(css,/evflow-reveal 1\.65s/);
+ assert.match(menu,/\["auto","bus","truck","bike"\]\.includes/);
+ assert.doesNotMatch(menu,/featureBlock\("experience"/);
 });

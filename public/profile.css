@@ -96,3 +96,13 @@ html[data-theme="light"] .evf-month-fill{background:linear-gradient(to top,#087d
 html[data-theme="light"] .evf-visit-tag{color:#76501d}html[data-theme="light"] .evf-visit-completed{color:#116e48}html[data-theme="light"] .evf-visit-scheduled{color:#196582}
 .evf-visit-card button{grid-column:1/-1;justify-self:start}
 @media(max-width:420px){.evf-month-column{height:85px}.evf-month small{font-size:9px}.evf-visit-grid{gap:6px}.evf-visit-grid .evf-stat-card{padding:10px 7px}.evf-visit-card{grid-template-columns:minmax(0,1fr)}.evf-visit-tag{justify-self:start}}
+
+/* Local, lazily loaded Three.js showroom, separate from map startup. */
+.evf-vehicle-load{display:grid;place-items:center;min-height:clamp(280px,48vw,520px);color:var(--evf-note);font-size:13px;text-align:center}
+.evf-imported-stage{position:relative;width:100%;min-height:280px;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 65%,#34946e12,transparent 66%)}
+.evf-imported-canvas{display:block;width:100%;height:100%;outline:none}
+.evf-imported-annotations{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-columns:1fr 1fr;align-content:space-between;gap:8px;padding:clamp(8px,2vw,22px)}
+.evf-imported-annotations[hidden]{display:none}
+.evf-imported-annotations span{width:max-content;max-width:100%;padding:6px 9px;border:1px solid #62c58c88;border-radius:8px;background:#12372eec;color:#dcffec;font-size:clamp(9px,1.1vw,12px);font-weight:750;box-shadow:0 4px 18px #071f1530}
+.evf-imported-annotations span:nth-child(even){justify-self:end}
+.evf-vehicle-scene .evf-scene-note a{text-decoration:underline;color:var(--evf-accent)}

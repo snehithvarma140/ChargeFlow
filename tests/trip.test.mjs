@@ -65,3 +65,12 @@ test("route schematic derives stop positions and distinguishes incomplete covera
  assert.notEqual(partial.path,partial.plannedPath);assert.equal(routeSchematic(route,[],0).plannedPath,"");
  assert.ok([partial.start,partial.end,...partial.stops].every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)));
 });
+
+test("trip form uses fixed demo assumptions; condensed result does not fetch or list extra care or chargers",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const code=readFileSync(new URL("../public/trip.mjs",import.meta.url),"utf8"),css=readFileSync(new URL("../public/trip.css",import.meta.url),"utf8");
+ assert.match(code,/currentRange:defaults.currentRange,chargedRange:defaults.chargedRange,connector:defaults.connector/);
+ assert.doesNotMatch(code,/Adjust planning assumptions|Other listed route-side chargers|Optional care along your route|\/care-data\.json/);
+ assert.match(code,/animateMotion/);assert.match(code,/path:diagram.plannedPath/);
+ assert.match(css,/prefers-reduced-motion:reduce[^\n]+trip-route-traveller\{display:none/);
+});

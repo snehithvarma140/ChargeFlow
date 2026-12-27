@@ -15,6 +15,9 @@
 <link rel="modulepreload" href="/app.js">
 <link rel="modulepreload" href="/ev.mjs">
 <link rel="modulepreload" href="/booking.mjs">
+<link rel="modulepreload" href="/care.mjs">
+<link rel="modulepreload" href="/appointments.mjs">
+<link rel="modulepreload" href="/flow-tools.mjs">
 <link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/flow.css">
@@ -22,6 +25,7 @@
 <link rel="stylesheet" href="/trip.css">
 <link rel="stylesheet" href="/assistance.css">
 <link rel="stylesheet" href="/facility-showcase.css">
+<link rel="stylesheet" href="/mg-story.css">
 </head>
 <body>
 <main class="map-app">
@@ -39,9 +43,7 @@
  <button type="button" class="care-chip" id="show-charging" aria-pressed="true"><i class="care-legend-dot charge"></i>Charge</button>
  <button type="button" class="care-chip" id="show-service" aria-pressed="true"><i class="care-legend-dot service"></i>Service</button>
  <button type="button" class="care-chip" id="show-repair" aria-pressed="true"><span id="repair-legend-icon" aria-hidden="true"></span>Repair</button>
- <button type="button" id="appointments-open" class="care-chip" aria-label="My appointments"><span aria-hidden="true">▤</span>Visits</button>
 </div>
-<div class="care-status glass" id="care-status" role="status" aria-live="polite" hidden></div>
 <div class="map-controls glass"><button id="zoom-in" aria-label="Zoom map in">+</button><button id="zoom-out" aria-label="Zoom map out">−</button><button id="recenter" aria-label="Center map on your location" title="Center on your location">◎</button></div>
 
 <section id="detail-panel" class="detail-panel glass" aria-label="Station details" hidden>
