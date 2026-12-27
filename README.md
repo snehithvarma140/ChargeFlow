@@ -1,3 +1,9 @@
+# EVFlow (formerly ChargeFlow)
+
+EVFlow retains the existing project URL, PWA ID, owner-only analytics and interactive charging/EV Care map. The new device-local profile, animated schematic vehicle parts, trip routes and candidate charging stops, local sample bookings/session timers/receipts, sourced facility information and sample preferences, swapping-provider handoffs, local experience ranking, commercial waiting-time comparison, and manual-linked warning guidance are implemented in the current prototype. No real charging or payment, vehicle telemetry, ride-demand feeds, facility or service reservations, public reputation, or automated AI diagnosis is connected. Demo completion alerts do not prove battery safety. The future operator dashboard and demand heatmaps are separate planned work.
+
+Area labels use the nearest populated place from a filtered India GeoNames extract (2026-12-27), [GeoNames CC BY attribution](https://www.geonames.org/export/). Coordinates are resolved against local data; labels are approximate, not exact street addresses. Additional independent charging points are public operator/community listings in src/extra-stations.mjs, not verified partners or live status.
+
 # ChargeFlow ⚡
 
 A map-first mobile web application for exploring EV charging stations. The map opens at the browser-reported location when permission is granted, marks its accuracy radius, and refreshes while the page is visible. If permission is unavailable, it shows a clearly labelled city reference point. Accuracy depends on the device and browser. Select a glowing EV marker to reveal a navy glass information and trial-booking panel.

@@ -1,0 +1,24 @@
+/* Trip planner uses EVFlow's existing theme tokens and ordinary DOM controls. */
+.trip-page{width:min(980px,100%);margin:auto;padding:20px 4px 60px;color:var(--text)}
+.trip-heading{margin-bottom:24px}.trip-heading h1{font-size:clamp(27px,5vw,50px);line-height:1.06;margin:10px 0;letter-spacing:-.045em}.trip-heading p{max-width:58ch;font-size:14px;line-height:1.5}
+.trip-form{padding:clamp(16px,3vw,26px);display:grid;gap:16px;border:1px solid var(--edge);border-radius:22px;background:var(--glass)}
+.trip-origin{display:flex;align-items:center;gap:13px;border:1px solid var(--edge);padding:14px;border-radius:14px}
+.trip-origin-dot{color:var(--green);font-size:20px}.trip-origin>div{display:grid;gap:4px}.trip-origin strong{font-size:15px}.trip-origin small{font-size:10px;letter-spacing:.12em;font-weight:750;color:var(--muted)}.trip-origin .muted{font-size:11px}
+.trip-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:13px}.trip-fields[hidden]{display:none}
+.trip-field{display:grid;gap:8px;font-size:12px;font-weight:700;min-width:0}
+.trip-field input,.trip-field select{width:100%;min-height:46px;background:var(--night);border:1px solid var(--edge);border-radius:11px;color:var(--text);padding:10px 12px}
+.trip-field input::placeholder{color:var(--muted);opacity:.95}.trip-small,.trip-meta,.trip-footer{font-size:11px;line-height:1.5;color:var(--muted)}
+.trip-notice{margin:0;padding:12px 14px;border:1px solid var(--edge);border-radius:12px;background:rgba(65,108,89,.12);line-height:1.5;color:var(--text);font-size:12px}
+.trip-notice.warn{background:#b6751724;border-color:#b9894770}.trip-notice.good{background:#22a7621a;border-color:#46bb7470}
+.trip-results{display:grid;gap:13px;margin-top:24px;scroll-margin-top:14px}
+.trip-result-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.trip-route-line{font-size:18px;letter-spacing:-.02em}
+.trip-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.trip-stat{border:1px solid var(--edge);background:var(--glass);border-radius:14px;display:grid;gap:7px;padding:12px}.trip-stat small{font-size:11px;color:var(--muted)}.trip-stat strong{font-size:clamp(15px,2.8vw,23px)}
+.trip-section-title{font-size:18px;margin:8px 0 0}.trip-stops{display:grid;gap:12px}
+.trip-stop{display:flex;align-items:flex-start;gap:12px;min-width:0;border:1px solid var(--edge);background:var(--glass);border-radius:16px;padding:14px}
+.trip-stop-dot{width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--edge);background:#26cc7f29;border-radius:100%;font-weight:800;font-size:13px;flex-shrink:0}
+.trip-stop-content{flex:1;min-width:0}.trip-stop-content h3{margin:8px 0 6px;font-size:16px;line-height:1.3;overflow-wrap:anywhere}.trip-stop-content p{margin:6px 0;overflow-wrap:anywhere}.trip-stop-content>.muted{font-size:12px}
+.trip-stop-head{display:flex;align-items:center;flex-wrap:wrap;gap:7px}.trip-badge{font-size:10px;font-weight:800;border:1px solid var(--edge);padding:5px 7px;border-radius:6px}.trip-badge.match{border-color:#4abb8270;background:#26cc7f20}.trip-badge.unknown{border-color:#b9894770;background:#b6751724}
+.trip-connector{font-size:12px;font-weight:700;line-height:1.5}.trip-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}.trip-actions .btn{font-size:12px;min-height:37px;white-space:normal}.trip-source{font-size:11px;text-decoration:underline;color:var(--muted)}.trip-footer{margin:8px 0}
+.trip-other{border:1px solid var(--edge);border-radius:14px;background:var(--glass);padding:14px}.trip-other summary{cursor:pointer;font-weight:700;font-size:13px}.trip-other .trip-stop{margin-top:10px}.trip-other .trip-notice{margin-top:10px}
+html[data-theme="light"] .trip-origin-dot{color:#087d4d}
+@media(max-width:540px){.trip-page{padding-top:6px}.trip-fields{grid-template-columns:1fr}.trip-stat{padding:9px}.trip-stat small{font-size:10px}.trip-stop{padding:11px;gap:8px}.trip-stop-dot{width:26px;height:26px}.trip-stop-content h3{font-size:14px}}

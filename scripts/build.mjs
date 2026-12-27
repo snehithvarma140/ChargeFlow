@@ -3,10 +3,10 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const files=['app.js','ev.mjs','booking.mjs','care.mjs','appointments.mjs','install.js','analytics.js'];
+const files=['app.js','ev.mjs','booking.mjs','care.mjs','appointments.mjs','install.js','analytics.js','flow-tools.mjs','journey.mjs','profile.mjs','vehicle-visual.mjs','trip.mjs','trip-planner.mjs','assistance.mjs'];
 export function build(source=join(root,'public'),output=join(root,'dist')){
  const read=(path)=>readFileSync(join(source,path),'utf8');
- const startup=read('startup.js'),theme=read('theme.js'),leafletCSS=read('vendor/leaflet-1.9.4/leaflet.css'),style=read('style.css');
+ const startup=read('startup.js'),theme=read('theme.js'),leafletCSS=read('vendor/leaflet-1.9.4/leaflet.css'),style=['style.css','flow.css','profile.css','trip.css','assistance.css'].map(read).join('\n');
  // Keep Leaflet's CSS images on their original versioned URLs. No map-tile proxy or prefetch.
  const css=leafletCSS.replace(/url\((['"]?)images\//g,'url($1/vendor/leaflet-1.9.4/images/')+'\n'+style;
  const assets=Object.fromEntries(files.map(name=>[name,read(name)]));assets['map.css']=css;
@@ -20,6 +20,7 @@ export function build(source=join(root,'public'),output=join(root,'dist')){
   .replace('<script src="/theme.js"></script>','<script>'+theme.replace(/<\/script/gi,'<\\/script')+'</script>')
   .replace(/<link rel="stylesheet" href="\/vendor\/leaflet-1\.9\.4\/leaflet\.css"[^>]*>\s*/,'')
   .replace('<link rel="stylesheet" href="/style.css">',()=>'<style id="cf-first-paint-css">'+css.replace(/<\/style/gi,'<\\/style')+'</style>');
+ html=html.replace(/<link rel="stylesheet" href="\/(flow|profile|trip|assistance)\.css">\s*/g,'');
  for(const name of files)html=html.replaceAll('"/'+name+'"','"/'+directory+'/'+name+'"');
  writeFileSync(join(output,'index.html'),html);
  return {directory,files:Object.keys(assets)};

@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "ChargeFlow — EV Charging Map",
-  "short_name": "ChargeFlow",
-  "description": "Discover real mapped EV charging locations and plan your route. Availability and reservations are demonstrations.",
+  "name": "EVFlow \u2014 EV Network",
+  "short_name": "EVFlow",
+  "description": "Discover charging and care, plan trips, and try local demo bookings.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

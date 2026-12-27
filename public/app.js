@@ -2,6 +2,7 @@ import { CITIES, distanceKm, nextAlternative, priorityTileLayer } from "./ev.mjs
 import { VEHICLES, validProfile, nearbyCare, mergeCare, WRENCH_SVG } from "./care.mjs";
 import { DAY_NAMES, istDateKey, addDays, dailyHours, timeLabel, openingState, appointmentSlots, saveAppointment } from "./appointments.mjs";
 import { nextSlots, reserveSlot, SLOT_MS } from "./booking.mjs";
+import {priceForPort,bookingState} from "./flow-tools.mjs";
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;return x;};
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
@@ -9,10 +10,11 @@ const save=(key,data)=>{try{localStorage.setItem(key,JSON.stringify(data));retur
 const fmt=t=>new Date(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"});
 const day=t=>new Date(t).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",timeZone:"Asia/Kolkata"});
 let origin={...CITIES.rajahmundry,actual:false},positions=[],selected=null,selectedPort=null,selectedSlot=null,seq=0,map,markerLayer,routeLayer,originLayer,toastTimer;
-let initialMapStarted=false,initialMapTimer=null;
+let initialMapStarted=false,initialMapTimer=null,areaKey="",areaGeneration=0;
 let careLayer,selectedCare=null,profile=read("cf-vehicle-v1",null),careSnapshot=[],communityCare=[],careNearby=[];
 let careSnapshotPromise=null,careLoadSeq=0,communityKey="",communityAt=0,communityAvailable=null,careSnapshotFailed=false,communityPending=false;
 if(!validProfile(profile))profile=null;
+let reviews=read("cf-reviews-v1",{});if(!reviews||typeof reviews!=="object"||Array.isArray(reviews))reviews={};
 const layerVisibility={charge:true,service:true,repair:true};
 const brandLocators={
  "Ather":"https://www.atherenergy.com/locate-ather-dealer-showroom",
@@ -27,24 +29,32 @@ let appointments=read("cf-care-appointments-v1",[]);
 if(!Array.isArray(appointments))appointments=[];
 let bookings=read("cf-demo-bookings-v1",[]), demoStart=read("cf-demo-start-v1",null);
 if(!Number.isFinite(demoStart)||Date.now()-demoStart>24*60*60*1000){demoStart=Date.now();save("cf-demo-start-v1",demoStart);}
+if(!Array.isArray(bookings))bookings=[];
 const hash=s=>Array.from(String(s)).reduce((v,c)=>((v*31+c.charCodeAt(0))>>>0),0);
 function demoPorts(station){
  const n=hash(station.id),types=station.connectors?.map(c=>c.type)??[];
- const count=3+n%3;return Array.from({length:count},(_,i)=>({id:station.id+"-demo-"+(i+1),name:"Port "+(i+1),type:types[i%types.length]||["CCS2","Type 2"][i%2],busyUntil:(n+i)%3===0?demoStart:demoStart+(10+((n+i*13)%4)*10)*60000,price:14+((n+i*7)%12),power:[30,60,7.4,22,50][(n+i)%5]}));
+ const count=3+n%3;return Array.from({length:count},(_,i)=>({id:station.id+"-demo-"+(i+1),name:"Port "+(i+1),type:types[i%types.length]||["CCS2","Type 2"][i%2],busyUntil:(n+i)%3===0?demoStart-((n+i)%2?75:135)*60000:demoStart+(10+((n+i*13)%4)*10)*60000,basePrice:14+((n+i*7)%12),power:[30,60,7.4,22,50][(n+i)%5]})).map(p=>({...p,...priceForPort(p.basePrice,p.busyUntil,Date.now(),bookings.some(b=>b.connector===p.id&&b.from<=Date.now()&&b.to>Date.now()))}));
 }
 function demoFree(station){const now=Date.now();return demoPorts(station).filter(p=>p.busyUntil<=now&&!bookings.some(b=>b.connector===p.id&&b.from<=now&&b.to>now)).length;}
 function toast(text){$("toast").textContent=text;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,4500);}
 for(const [key,c] of Object.entries(CITIES)){const opt=e("option",c.name);opt.value=key;$("city").append(opt);}
-$("city").value="rajahmundry";
+$("city").value="__live";
+function updateArea(){
+ const live=$("city").querySelector('option[value="__live"]');if(!origin.actual)return;
+ const nearest=Object.values(CITIES).map(c=>({...c,d:distanceKm(origin,c)})).sort((a,b)=>a.d-b.d)[0];
+ if(!origin.area)live.textContent=nearest.d<25?"Near "+nearest.name:"Current location";
+ $("city").value="__live";const key=origin.lat.toFixed(2)+","+origin.lon.toFixed(2);if(key===areaKey)return;areaKey=key;const run=++areaGeneration;
+ fetch("/api/area?"+new URLSearchParams({lat:origin.lat.toFixed(3),lon:origin.lon.toFixed(3)}),{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(d=>{if(run!==areaGeneration||!origin.actual||!d.area)return;origin.area=d.area.name;origin.name="Near "+d.area.name;live.textContent=origin.name;live.title="Approximate nearest named place from GeoNames, not an exact street address";$("area-credit").hidden=false;}).catch(()=>{});
+}
 function markerIcon(station,active=false){
  return L.divIcon({className:"",html:`<div class="station-marker${active?" selected":""}${demoFree(station)>0?" free-marker":""}"><span>ϟ</span></div>`,iconSize:[38,38],iconAnchor:[19,31]});
 }
 function initMap(){
- if(!window.L){$("map").hidden=true;$("map-fallback").hidden=false;return;}
+ if(!window.L){$("map-wait").hidden=true;$("map").hidden=true;$("map-fallback").hidden=false;return;}
  map=L.map("map",{zoomControl:false,minZoom:3,fadeAnimation:false}).setView([origin.lat,origin.lon],origin.actual?14:13);
  priorityTileLayer(L,"https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
  L.control.scale({imperial:false,position:"bottomright"}).addTo(map);
- markerLayer=L.layerGroup().addTo(map);careLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);originLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{following=false;});
+ markerLayer=L.layerGroup().addTo(map);careLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);originLayer=L.layerGroup().addTo(map);map.on("dragstart",()=>{following=false;});$("map-wait").hidden=true;
 }
 function renderOrigin(){
  if(!map)return;originLayer.clearLayers();
@@ -60,7 +70,7 @@ function renderOrigin(){
 }
 function renderMap(list){
  if(!map)return;markerLayer.clearLayers();renderOrigin();
- for(const s of (layerVisibility.charge?list:[])){const m=L.marker([s.lat,s.lon],{icon:markerIcon(s,selected?.id===s.id),title:s.name}).addTo(markerLayer);m.getElement()?.setAttribute("aria-label",s.name);const t=e("span",s.name);m.bindTooltip(t,{direction:"top",offset:[0,-20]});m.on("click",()=>openStation(s));}
+ for(const s of (layerVisibility.charge?(selected&&!list.some(x=>x.id===selected.id)&&!$("station-search").value.trim()?[...list,selected]:list):[])){const m=L.marker([s.lat,s.lon],{icon:markerIcon(s,selected?.id===s.id),title:s.name}).addTo(markerLayer);m.getElement()?.setAttribute("aria-label",s.name);const t=e("span",s.name);m.bindTooltip(t,{direction:"top",offset:[0,-20]});m.on("click",()=>openStation(s));}
 }
 function renderResults(){
  const q=$("station-search").value.trim().toLowerCase();
@@ -270,7 +280,7 @@ function renderCareDetails(){
  if(p.phone&&/^\+?[0-9 ()-]{7,24}$/.test(p.phone)){const a=e("a","Call "+p.phone,"btn clear wide care-link");a.href="tel:"+p.phone.replace(/[^+0-9]/g,"");box.append(a);}
  const route=e("button","Route to "+(p.kind==="service"?"service centre":"repair shop")+" ↗","btn primary wide");route.onclick=()=>drawRoute(p,route);box.append(route);
  if(/^https:\/\//.test(p.sourceUrl||"")){const a=e("a","View original listing ↗","btn clear wide care-link");a.href=p.sourceUrl;a.target="_blank";a.rel="noopener noreferrer";box.append(a);}
- box.append(renderAppointmentForm(p));
+ box.append(renderAppointmentForm(p),reviewWidget(p));
  box.append(e("p","Source: "+p.source+". Published hours are not live. Availability, EV job acceptance and prices are not guaranteed.","muted"));
 }
 async function fetchStations({recenter=true,preserve=false}={}){ const lookup={lat:origin.lat,lon:origin.lon};lastSearchOrigin=lookup;lastSearchAt=Date.now();
@@ -290,11 +300,12 @@ function updateLocation(p,{force=false}={}){
  const next={name:"Your location",lat:p.coords.latitude,lon:p.coords.longitude,accuracy:p.coords.accuracy,actual:true,fixedAt:p.timestamp};
  if(![next.lat,next.lon,next.accuracy].every(Number.isFinite))return;
  const first=!origin.actual;
+ if(origin.actual&&distanceKm(origin,next)<.5&&origin.area){next.area=origin.area;next.name="Near "+origin.area;}
  // Reject a suddenly much less precise reading if a better fix was acquired very recently.
  if(!force&&origin.actual&&origin.accuracy<=200&&next.accuracy>Math.max(1000,origin.accuracy*5)&&Date.now()-(origin.fixedAt||0)<90000){
   $("location-status").textContent="Waiting for a more accurate location fix";return;
  }
- origin=next;$("city").selectedIndex=-1;
+ origin=next;updateArea();
  if(!initialMapStarted){startInitialMap();return;}
  renderOrigin();
  $("location-status").textContent=(origin.accuracy<=100?"Location":"Approximate location")+" · accuracy ±"+Math.round(origin.accuracy)+" m";
@@ -322,16 +333,16 @@ function requestLocation({reuseRecentFix=false}={}){
   if(err.code===1){trackingWanted=false;stopWatch();}
   $("location-status").textContent=origin.actual?"Location temporarily unavailable; last fix shown":"Location not shared · showing city reference";
   if(origin.actual){origin={...origin,stale:true};renderOrigin();}
-  else toast("Current location unavailable. Map is showing a city reference. Allow location access and tap recenter on the map.");
+  else{if(!initialMapStarted)startInitialMap();toast("Current location unavailable. Select a city or allow GPS and tap recenter.");}
  },{timeout:15000,maximumAge:0,enableHighAccuracy:true});
 }
-$("city").addEventListener("change",()=>{if(CITIES[$("city").value]){trackingWanted=false;stopWatch();origin={...CITIES[$("city").value],actual:false};fetchStations();}});
+$("city").addEventListener("change",()=>{if($("city").value==="__live"){requestLocation();return;}if(CITIES[$("city").value]){trackingWanted=false;stopWatch();areaGeneration++;areaKey="";$("area-credit").hidden=true;origin={...CITIES[$("city").value],actual:false};if(!initialMapStarted)startInitialMap();else fetchStations();}});
 $("station-search").addEventListener("input",()=>{renderResults();if($("station-search").value.trim())window.chargeflowTrack?.("station_search");});
 $("zoom-in").onclick=()=>map?.zoomIn();$("zoom-out").onclick=()=>map?.zoomOut();$("recenter").onclick=()=>{following=true;if(origin.actual&&!origin.stale){map?.setView([origin.lat,origin.lon],Math.max(14,map.getZoom()));if(!trackingWanted||watchId===null)requestLocation({reuseRecentFix:true});}else requestLocation();};
 document.addEventListener("visibilitychange",()=>{if(document.hidden){stopWatch();}else if(trackingWanted){requestLocation();}});
 window.addEventListener("pagehide",stopWatch);
 function closePanel(){$("alternative-island").hidden=true;document.querySelector(".map-app").classList.remove("has-alternative");selected=null;selectedCare=null;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=true;routeLayer?.clearLayers();}
-$("close-panel").onclick=()=>{closePanel();renderResults();};document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("vehicle-dialog").open&&!$("appointments-dialog").open&&!$("detail-panel").hidden){closePanel();renderResults();}});
+$("close-panel").onclick=()=>{closePanel();renderResults();};document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&$("evflow-view").hidden&&!$("vehicle-dialog").open&&!$("appointments-dialog").open&&!$("detail-panel").hidden){closePanel();renderResults();}});
 function heading(text){return e("h3",text,"section-label");}
 
 function renderAlternative(){
@@ -351,6 +362,8 @@ function renderDetails(){
  box.append(e("h1",s.name,"detail-title"),e("p",s.address||"Address not listed","detail-desc"));
  const source=e("a","View original station listing ↗","muted");source.target="_blank";source.rel="noopener noreferrer";source.href=s.sourceUrl||"https://www.openstreetmap.org/"+s.id;box.append(source);
  const ports=demoPorts(s),free=demoFree(s);
+ if(s.independent)box.append(e("span","Independent operator listing · confirm access and status","care-detail-badge"));
+ if(s.phone&&/^\+?[0-9]{7,15}$/.test(s.phone)){const call=e("a","Call station","btn clear wide care-link");call.href="tel:"+s.phone;box.append(call);}
  const location=e("p",s.distanceKm.toFixed(1)+" km from your location (straight-line)","detail-distance");box.append(location);
  const top=e("div",null,"bay-title");top.append(heading("Charging points"),e("span",free+" of "+ports.length+" demo bays free","bay-count"));box.append(top);
  box.append(e("p","Sample availability, prices and reservations. Station location is real.","tiny-demo"));
@@ -369,15 +382,15 @@ function renderDetails(){
  if(!selectedPort){
   const p=ports.find(p=>p.busyUntil<=Date.now())||ports[0];if(p){const c=e("button","View "+p.name+" slots","btn clear wide");c.onclick=()=>{selectedPort=p;selectedSlot=null;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest"});};box.append(c);}
  }
- if(selectedPort){const p=selectedPort;const h=heading("Book a demo slot · "+p.name);h.id="slot-heading";box.append(h,e("p",p.type+" · "+p.power+" kW sample · ₹"+p.price+"/kWh sample","slot-tariff"),e("p","30-minute reservations · IST · no actual charging or payment.","muted"));
+ if(selectedPort){const p=selectedPort;const h=heading("Book a demo slot · "+p.name);h.id="slot-heading";box.append(h,e("p",p.type+" · "+p.power+" kW sample · ₹"+p.price+"/kWh sample"+(p.discount?" · "+Math.round(p.discount*100)+"% demo idle discount":""),"slot-tariff"),e("p","30-minute reservations · IST · no actual charging or payment.","muted"));
  const grid=e("div",null,"slot-grid");const slots=nextSlots(Date.now(),bookings,p.id,p.busyUntil,10);for(const slot of slots){const b=e("button",day(slot.from)+" · "+fmt(slot.from),"slot"+(selectedSlot?.from===slot.from?" selected":""));b.disabled=!slot.free;b.onclick=()=>{selectedSlot=slot;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest"});};grid.append(b);}box.append(grid);
  if(selectedSlot){box.append(e("p",fmt(selectedSlot.from)+" – "+fmt(selectedSlot.to)+" · Sample tariff ₹"+p.price+"/kWh · No payment","muted"));const confirm=e("button","Confirm demo reservation","btn primary wide");confirm.onclick=()=>{
- try{bookings=read("cf-demo-bookings-v1",[]);const b=reserveSlot(bookings,selectedSlot,Date.now(),p.busyUntil);b.stationId=s.id;b.stationName=s.name;b.portName=p.name;bookings.push(b);if(!save("cf-demo-bookings-v1",bookings)){bookings.pop();throw Error("Browser storage is unavailable; reservation not saved.");}selectedSlot=null;renderDetails();renderResults();window.chargeflowTrack?.("demo_booking");toast("Demo reservation saved. No real charger has been booked.");}
+ try{bookings=read("cf-demo-bookings-v1",[]);const b=reserveSlot(bookings,selectedSlot,Date.now(),p.busyUntil);b.stationId=s.id;b.stationName=s.name;b.portName=p.name;b.tariff=p.price;b.baseTariff=p.basePrice;b.vehicleType=profile?.type??null;b.vehicleBrand=profile?.brand??null;bookings.push(b);if(!save("cf-demo-bookings-v1",bookings)){bookings.pop();throw Error("Browser storage is unavailable; reservation not saved.");}selectedSlot=null;renderDetails();renderResults();window.chargeflowTrack?.("demo_booking");toast("Demo reservation saved. No real charger has been booked.");}
  catch(err){toast(err.message);renderDetails();}
  };box.append(confirm);}}
- const reservations=bookings.filter(b=>b.stationId===s.id&&b.to>Date.now());
+ const reservations=bookings.filter(b=>b.stationId===s.id&&bookingState(b)==="reserved");
  if(reservations.length){box.append(heading("Your demo reservations"));for(const b of reservations){const row=e("div",null,"booking-row");row.append(e("span",b.portName+" · "+day(b.from)+" "+fmt(b.from)));const c=e("button","Cancel","btn clear");c.onclick=()=>{bookings=read("cf-demo-bookings-v1",[]).filter(x=>x.id!==b.id);if(!save("cf-demo-bookings-v1",bookings)){toast("Could not save cancellation.");return;}renderDetails();renderResults();toast("Demo reservation cancelled.");};row.append(c);box.append(row);}}
- box.append(e("p","No real-time charger connection, payment or operator reservation is active. Demo bookings are saved in this browser only.","muted"));
+ const ledger=e("button","Open bookings and payment demo","btn clear wide");ledger.onclick=()=>showFeature("bookings");const facilities=e("button","Station facilities","btn clear wide");facilities.onclick=()=>showFeature("facilities",s);box.append(ledger,facilities,reviewWidget(s),e("p","No real-time charger connection, payment or operator reservation is active. Demo bookings are saved in this browser only.","muted"));
 }
 async function drawRoute(s,button){
  window.chargeflowTrack?.("route");button.disabled=true;button.textContent="Calculating route…";const q=new URLSearchParams({aLat:origin.lat,aLon:origin.lon,bLat:s.lat,bLon:s.lon});try{
@@ -389,6 +402,7 @@ document.addEventListener("storage",ev=>{if(ev.key==="cf-care-appointments-v1"){
 function startInitialMap(){
  if(initialMapStarted)return;
  initialMapStarted=true;clearTimeout(initialMapTimer);
+ if(!origin.actual)$("city").value=Object.entries(CITIES).find(([,v])=>v.name===origin.name)?.[0]||"rajahmundry";
  initMap();fetchStations();
 }
 // For an already-authorized GPS fix, give the actual location a brief chance
@@ -412,8 +426,8 @@ function startInitialLocation(){
  const fallback=setTimeout(()=>{if(!settled){settled=true;start();}},100);
  navigator.permissions.query({name:"geolocation"}).then(permission=>{
   if(settled)return;settled=true;clearTimeout(fallback);
-  if(permission.state==="granted"){initialMapTimer=setTimeout(startInitialMap,250);requestLocation();}
-  else start();
+  if(permission.state==="granted"){initialMapTimer=setTimeout(startInitialMap,15000);requestLocation();}
+  else if(permission.state==="prompt"){initialMapTimer=setTimeout(startInitialMap,15000);requestLocation();}else start();
  }).catch(()=>{if(!settled){settled=true;clearTimeout(fallback);start();}});
 }
 startInitialLocation();
@@ -421,3 +435,73 @@ if(!profile)openVehicleDialog();
 setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot)renderDetails();}
  if(selectedCare){const previous=document.querySelector(".care-hours");if(previous){const next=renderHours(selectedCare);const week=next.querySelector("details");if(week)week.open=!!previous.querySelector("details")?.open;previous.replaceWith(next);}}
 },60000);
+
+// EVFlow fullscreen navigation, lazy feature modules and device-local records.
+let activeView=null,viewSequence=0,viewCleanup=null,viewReturn=null,featureMeta=null,lastTrigger=null;
+const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",commercial:"Commercial EV",experience:"Experience rankings"};
+const view=$("evflow-view"),viewContent=$("evflow-content"),mapApp=document.querySelector(".map-app");
+function clearView(){try{viewCleanup?.();}catch{}viewCleanup=null;viewContent.replaceChildren();}
+function closeView(){++viewSequence;clearView();activeView=null;view.hidden=true;mapApp.inert=false;lastTrigger?.focus();map?.invalidateSize({pan:false});}
+function showRoute(route){closeView();closePanel();following=false;if(!map||!route?.geometry)return;L.geoJSON(route.geometry,{style:{color:"#69cfff",weight:5,opacity:.95}}).addTo(routeLayer);if(routeLayer.getLayers().length)map.fitBounds(routeLayer.getLayers()[0].getBounds(),{paddingTopLeft:[55,180],paddingBottomRight:[40,60]});}
+function openStationFromView(station){closeView();if(!station||!Number.isFinite(station.lat)||!Number.isFinite(station.lon))return;openStation({...station,distanceKm:distanceKm(origin,station)});}
+function changeBooking(old,next){
+ const records=read("cf-demo-bookings-v1",[]);if(!Array.isArray(records)||!records.some(b=>b.id===old.id)){toast("This reservation is no longer saved.");return false;}
+ const revised=next?records.map(b=>b.id===old.id?next:b):records.filter(b=>b.id!==old.id);
+ if(!save("cf-demo-bookings-v1",revised)){toast("Could not save booking change.");return false;}
+ bookings=revised;if(selected)renderDetails();renderResults();return true;
+}
+function reviewWidget(p){
+ const card=e("section",null,"care-detail-note");card.append(heading("Rate your experience"),e("p","Save your own rating on this device. No public score or rating is invented.","muted"));
+ const row=e("div",null,"evflow-rating");
+ for(let n=1;n<=5;n++){const b=e("button","★");b.type="button";b.setAttribute("aria-label",n+" star"+(n===1?"":"s"));b.setAttribute("aria-pressed",String((reviews[p.id]?.sum||0)>=n));b.onclick=()=>{
+  const next={...reviews,[p.id]:{sum:n,count:1}};if(!save("cf-reviews-v1",next)){toast("Could not save rating.");return;}reviews=next;for(const [i,button] of Array.from(row.children).entries())button.setAttribute("aria-pressed",String(i<n));toast("Your local experience rating is saved.");};row.append(b);}
+ card.append(row);return card;
+}
+function checkSessions(){
+ const old=read("cf-demo-bookings-v1",[]);if(!Array.isArray(old))return;let changed=false;
+ for(const b of old){if(b.session?.demo&&b.session.endAt<=Date.now()&&!b.session.notified){b.session.notified=true;changed=true;toast("Demo charge completed at "+(b.stationName||"your station")+". Open Bookings to record a demo payment.");
+  try{if("Notification" in window&&Notification.permission==="granted"&&document.hidden)navigator.serviceWorker?.ready.then(reg=>reg.showNotification("EVFlow · Demo charging complete",{body:"Your simulated session has finished. Open EVFlow to view the sample receipt.",tag:"evflow-demo-completion"})).catch(()=>{});}catch{}
+ }}
+ if(changed&&save("cf-demo-bookings-v1",old))bookings=old;
+}
+setInterval(checkSessions,1000);document.addEventListener("visibilitychange",checkSessions);
+const ctx={getProfile:()=>profile,getOrigin:()=>({...origin}),getStations:()=>positions.slice(),getCare:()=>careNearby.slice(),getBookings:()=>bookings.slice(),getReviews:()=>({...reviews}),read,save,toast,closeView,showFeature,openStation:openStationFromView,openCare:p=>{closeView();openCare(p);},showRoute,changeBooking,openAppointments:showMyAppointments,
+ editVehicle:()=>{closeView();openVehicleDialog();},signOut:()=>{
+  if(!window.confirm("Sign out on this device? Your local profile, demo charging bookings, service visits and experience ratings will be cleared. No online account is connected."))return;
+  for(const key of ["cf-owner-v1","cf-vehicle-v1","cf-demo-bookings-v1","cf-care-appointments-v1","cf-reviews-v1","cf-facility-visits-v1"]){try{localStorage.removeItem(key);}catch{toast("Storage unavailable; clear browser data manually.");return;}}
+  profile=null;bookings=[];appointments=[];reviews={};import("./trip.mjs").then(m=>m.clearTrip()).catch(()=>{});updateVehicleLabel();closeView();closePanel();recomputeCare();openVehicleDialog();
+ }};
+function featureBlock(name,title,desc,icon){const b=e("button",null,"evflow-feature");b.type="button";const i=e("i",icon);i.setAttribute("aria-hidden","true");b.append(i,e("strong",title),e("small",desc),e("b","↗"));b.onclick=()=>showFeature(name);return b;}
+async function renderMenu(token){
+ viewContent.append(e("p","EV NETWORK","evflow-kicker"),e("h1","Your EV, beyond the map.","evflow-title"),e("p","One place to plan, charge, maintain and get help for your electric vehicle.","evflow-intro"));
+ const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charge timers and sample receipts.","▤"),featureBlock("facilities","Facilities","Find published amenities while charging.","▧"),featureBlock("assistance","Assistance","Understand warnings and find qualified help.","✚"));viewContent.append(grid);
+ const visual=e("section");viewContent.append(visual);
+ const module=await import("./vehicle-visual.mjs");if(token!==viewSequence)return;
+ viewCleanup=module.renderVehicleVisual(visual,profile,{mode:"features"});
+ viewContent.append(e("h2","For your "+(profile?VEHICLES[profile.type].label.toLowerCase():"electric vehicle"),"evflow-section-title"));
+ const further=e("div",null,"evflow-feature-grid");
+ if(profile&&["auto","bus","truck","bike","car"].includes(profile.type))further.append(featureBlock("commercial",profile.type==="bus"?"Terminal layover charging":profile.type==="auto"?"Charge while waiting":"Smart charging breaks","Estimate charging during your available waiting time.","◷"));
+ further.append(featureBlock("experience","Experience rankings","Compare your saved ratings for charging and care.","★"));
+ viewContent.append(further,e("p","Networkwide live availability, real reservations, vehicle connections and payments require operator and OEM integrations.","evflow-secondary-note"));
+}
+async function showFeature(name,meta={}){
+ if(!featureNames[name])return;
+ const first=view.hidden;const trigger=document.activeElement;
+ if(first){lastTrigger=trigger;const r=trigger?.getBoundingClientRect();view.style.setProperty("--reveal-x",((r?.left??20)+(r?.width??40)/2)+"px");view.style.setProperty("--reveal-y",((r?.top??20)+(r?.height??40)/2)+"px");}
+ clearView();const token=++viewSequence;activeView=name;featureMeta=meta;
+ viewReturn=name==="features"||name==="profile"?null:"features";
+ $("evflow-back").textContent=viewReturn?"← Features":"← Map";view.setAttribute("aria-label",featureNames[name]);mapApp.inert=true;view.hidden=false;view.scrollTop=0;view.classList.remove("opening");if(first){void view.offsetWidth;view.classList.add("opening");}viewContent.focus({preventScroll:true});
+ try{
+  if(name==="features"){await renderMenu(token);return;}
+  viewContent.append(e("p","Loading "+featureNames[name]+"…","evflow-loading"));
+  let module,renderer;
+  if(name==="profile"){module=await import("./profile.mjs");renderer=module.renderProfile;}
+  else if(name==="trip"){module=await import("./trip.mjs");renderer=module.renderTrip;}
+  else if(name==="assistance"){module=await import("./assistance.mjs");renderer=module.renderAssistance;}
+  else{module=await import("./journey.mjs");renderer={bookings:module.renderBookings,facilities:module.renderFacilities,commercial:module.renderCommercial,experience:module.renderExperience}[name];}
+  if(token!==viewSequence)return;viewContent.replaceChildren();viewCleanup=renderer?.(viewContent,ctx,meta);
+ }catch(err){if(token===viewSequence){viewContent.replaceChildren(e("p","This feature could not load. Return to the map and try again.","evflow-empty"));console.warn("Feature unavailable",err.message);}}
+}
+$("profile-open").onclick=()=>showFeature("profile");$("features-open").onclick=()=>showFeature("features");
+$("evflow-close").onclick=closeView;$("evflow-back").onclick=()=>viewReturn?showFeature(viewReturn):closeView();
+view.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();viewReturn?showFeature(viewReturn):closeView();}if(ev.key==="Tab"){const all=[...view.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex='0']")].filter(x=>x.offsetWidth||x.offsetHeight);if(!all.length)return;if(ev.shiftKey&&document.activeElement===all[0]){ev.preventDefault();all.at(-1).focus();}else if(!ev.shiftKey&&document.activeElement===all.at(-1)){ev.preventDefault();all[0].focus();}}});

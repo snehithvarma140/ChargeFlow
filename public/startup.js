@@ -1,5 +1,5 @@
 /* Start the single center tile of the initial, actually displayed viewport.
-   Permission prompts are left to the existing map UI. Nothing is stored. */
+   Wait for a first GPS fix or explicit denial before displaying a city reference. Nothing is stored. */
 (()=>{
  const fallback={lat:Number(document.currentScript?.dataset.lat),lon:Number(document.currentScript?.dataset.lon)};
  const valid=(lat,lon)=>Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
@@ -25,15 +25,14 @@
    resolve(fix);
   };
   const geo=navigator.geolocation,permissions=navigator.permissions;
-  if(!geo||!permissions?.query){finish(null);return;}
-  timer=setTimeout(()=>finish(null),100);
-  try{
+  if(!geo){finish(null);return;}
+  const getFix=()=>{if(settled)return;try{geo.getCurrentPosition(finish,()=>finish(null),{enableHighAccuracy:true,maximumAge:0,timeout:12000});}catch{finish(null);}};
+  timer=setTimeout(()=>finish(null),15000);
+  if(permissions?.query){
    permissions.query({name:"geolocation"}).then(permission=>{
-    if(settled)return;clearTimeout(timer);
-    if(permission.state!=="granted"){finish(null);return;}
-    timer=setTimeout(()=>finish(null),250);
-    try{geo.getCurrentPosition(finish,()=>finish(null),{enableHighAccuracy:true,maximumAge:0,timeout:250});}catch{finish(null);}
-   }).catch(()=>finish(null));
-  }catch{finish(null);}
+    if(settled)return;
+    if(permission.state==="denied")finish(null);else getFix();
+   }).catch(getFix);
+  }else getFix();
  });
 })();

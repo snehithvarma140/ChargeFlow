@@ -3,11 +3,13 @@ import {readFile} from "node:fs/promises";
 import {resolve,extname} from "node:path";
 import {getStations} from "./src/stations.mjs";
 import {routeBetween} from "./api/route.js";
+import area from "./api/area.js";
+import trip from "./api/trip.js";
 import care from "./api/care.js";
 import telemetry from "./api/telemetry.js";
 import adminAuth from "./api/admin-auth.js";
 import adminStats from "./api/admin-stats.js";
-const analyticRoutes={"/api/care":care,"/api/telemetry":telemetry,"/api/admin-auth":adminAuth,"/api/admin-stats":adminStats};
+const analyticRoutes={"/api/area":area,"/api/trip":trip,"/api/care":care,"/api/telemetry":telemetry,"/api/admin-auth":adminAuth,"/api/admin-stats":adminStats};
 const root=resolve("public");
 const contentTypes={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".json":"application/json",".webmanifest":"application/manifest+json",".png":"image/png",".webp":"image/webp"};
 function json(res,code,data){res.writeHead(code,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(data));}
@@ -32,4 +34,4 @@ const server=http.createServer(async(req,res)=>{
  if(!path.startsWith(root+"/"))return json(res,403,{error:"Forbidden"});
  const data=await readFile(path);res.writeHead(200,{"Content-Type":contentTypes[extname(path)]||"application/octet-stream"});res.end(data);
  }catch(e){json(res,e.code==="ENOENT"?404:503,{error:e.code==="ENOENT"?"Not found":e.message});}
-});server.listen(Number(process.env.PORT)||3000,"0.0.0.0",()=>console.log("ChargeFlow ready"));
+});server.listen(Number(process.env.PORT)||3000,"0.0.0.0",()=>console.log("EVFlow ready"));

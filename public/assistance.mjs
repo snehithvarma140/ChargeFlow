@@ -1,0 +1,242 @@
+import {careMatches} from './care.mjs';
+import {distanceKm} from './ev.mjs';
+
+const EMERGENCY_SOURCE='https://www.mha.gov.in/scheme/dial-112-emergency-response-support-system-erss';
+const TATA_NEXON='https://ev.tatamotors.com/content/dam/tml/ev/pdf/owners-manual/nexon-ev-owner-manual.pdf';
+const BRAND_SOURCES={
+ 'Tata':{types:['car'],manual:'https://prod-ev.tatamotors.com/content/tml/ev/in/en/support/owner-manual.html',rsa:'18002098282',support:'https://prod-ev.tatamotors.com/contact-us.html'},
+ 'Ather':{types:['bike'],manual:'https://www.atherenergy.com/user-manuals',rsa:'7676811777',support:'https://www.atherenergy.com/faq/owning-ather/ather_roadside_assistance'},
+ 'Ola Electric':{types:['bike'],support:'https://www.olaelectric.com/support',note:'Request assistance in your Ola Electric app; coverage and charges may apply.'},
+ 'Hyundai':{types:['car'],manual:'https://www.hyundai.com/in/en/connect-to-service/hyundai-service/owners-manual'},
+ 'Kia':{types:['car'],manual:'https://www.kia.com/in/service/service-and-maintenance/owners-manual.html',rsa:'18001085005',support:'https://www.kia.com/in/service/ev-owners/ev-support.html'},
+ 'TVS':{types:['bike'],manual:'https://www.tvsmotor.com/our-service/user-manual',support:'https://www.tvsmotor.com/electric-scooters/tvs-iqube/faq'},
+ 'MG':{types:['car'],support:'https://www.mgmotor.co.in/dealer-service-locator',models:{'windsor ev':'https://www.mgmotor.co.in/vehicles/windsor-ev-electric-car-in-india/emanual','comet ev':'https://www.mgmotor.co.in/vehicles/comet-ev-electric-car-in-india/service-newdesign','zs ev':'https://www.mgmotor.co.in/vehicles/mgzsev-electric-car-in-india/mg-e-shield-services'}},
+ 'Mahindra':{types:['car'],models:{'be 6':'https://mvault-cloudfront.mahindra.com/Owner%27s-Manual/BE%206_HTML_16Oct2026/default1.html','xev 9e':'https://mvault-cloudfront.mahindra.com/Owner%27s-Manual/XEV%209e_HTML_20Oct2026/default1.html'}},
+ 'Tesla':{types:['car'],models:{'model 3':'https://www.tesla.com/ownersmanual/model3/en_eu/GUID-9A3F0F72-71F4-433D-B68B-0A472A9359DF.html'}}
+};
+const normalized=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9\s]+/g,' ').trim().replace(/\s+/g,' ');
+export function manufacturerSource(profile,model){
+ const candidate=Object.hasOwn(BRAND_SOURCES,profile?.brand)?BRAND_SOURCES[profile.brand]:null;
+ const record=candidate?.types.includes(profile?.type)?candidate:null;
+ if(!record)return null;
+ const name=normalized(model);
+ const modelLink=record.models&&Object.hasOwn(record.models,name)?record.models[name]:null;
+ return {...record,manual:modelLink||record.manual||null,modelSpecific:!!modelLink};
+}
+
+/** This is conservative, local, rule-based triage, not a vehicle diagnosis. */
+export function triageIssue({description='',color='unknown',profile=null,model='',year=''}={}){
+ const t=normalized(description);
+ const out=(severity,title,meaning,steps,category='other',source=null)=>({severity,title,meaning,steps,category,source});
+ // High-consequence signals always override routine/charging recommendations.
+ if (/\b(smoke|smoking|fire|flames?|sparks?|sparking|burning smell|burnt smell|hissing|explosion|exploded|electric shock|electrocuted|battery leaking|battery leak)\b/.test(t)) return out('emergency','Potential immediate danger','Smoke, fire, electric shock, unusual battery noise or burning odour can indicate a serious hazard. The app cannot assess the actual condition.',[
+ 'If moving, stop as safely as conditions permit. If plugged in, do not approach or handle the charging equipment.',
+ 'Move everyone away from the vehicle if it is safe to do so. Stay clear of traffic and do not touch damaged components.',
+ 'Call 112 in India and tell the responders that the vehicle is electric. Do not drive or attempt a repair.'
+ ],'emergency',EMERGENCY_SOURCE);
+ const critical = color==='red' || /\b(red warning|red light|red battery|red brake|critical|stop safely|stop vehicle|stop driving|evacuate|high voltage|hv alert|hv fault|brake failure|no brakes|brakes failed|cannot brake|brakes not working|steering failure|loss of steering|overheat\w*|too hot|thermal runaway|power loss|lost power|sudden loss|collision|crash|accident|flood\w*|submerg\w*)\b/.test(t);
+ const battery=/\b(battery|soc|charge level|range|bms|voltage|hv)\b/.test(t);
+ const thermal=/\b(thermal|temperature|coolant|cooling|heat|hot|overheat\w*)\b/.test(t);
+ const charging=/\b(charg\w*|plug|connector|charger|charging port|evse)\b/.test(t);
+ const brake=/\b(brake\w*|abs|regen\w*)\b/.test(t);
+ const tyre=/\b(tyres?|tires?|tpms|punctur\w*|flat tire|flat tyre|low pressure)\b/.test(t);
+ const runout=/\b(out of charge|ran out of charge|run out of charge|battery empty|battery dead|zero charge|0 charge|0 percent|stranded|no range|range zero|0 km|unable to move|won t move|will not move|immobilized|immobilised|breakdown|broken down)\b/.test(t);
+ const nexon=profile?.brand==='Tata'&&profile?.type==='car'&&normalized(model)==='nexon ev'&&String(year)==='2025';
+ if(nexon&&/\bcritical battery malfunction\b/.test(t))return out('stop','Critical battery warning','The July 2025 Nexon.ev manual directs drivers to stop and immediately leave the vehicle when this exact alert occurs.',[
+ 'Follow the exact warning shown by the vehicle. Stop safely and move occupants away if it is safe.',
+ 'Call emergency services if anyone is in danger, if there is smoke, heat or fire, or after a serious accident. Tell responders the vehicle is electric.',
+ 'Do not drive, recharge or attempt repairs. Arrange manufacturer-authorized assistance.'
+ ],'battery',TATA_NEXON+'#page=141');
+ if(nexon&&/\b(hv critical alert|hv alert|high voltage alert)\b/.test(t))return out('stop','High-voltage warning','The July 2025 Nexon.ev manual treats the red high-voltage alert as a reason to stop and contact an authorized EV service centre.',[
+ 'Pull over and stop safely. Follow the vehicle display and exact manual for your variant.',
+ 'Do not continue driving or charging until an authorized EV technician advises otherwise.',
+ 'Call roadside assistance for recovery. Never touch high-voltage cables, the battery enclosure or connectors.'
+ ],'battery',TATA_NEXON+'#page=137');
+ if(critical)return out('stop','Stop safely and request help','A red, critical or potentially safety-related warning requires attention. Warning colours and meanings differ by vehicle; do not assume the vehicle is safe to continue.',[
+ 'Stop safely as soon as conditions allow and follow the manufacturer’s displayed directions.',
+ 'Contact a qualified EV technician or your manufacturer’s roadside assistance before continuing. Arrange EV-appropriate recovery if needed.',
+ 'Do not open the battery, inverter, motor or high-voltage cables. If there is fire or smoke, move away and call 112 in India.'
+ ],brake?'brake':thermal?'thermal':battery?'battery':charging?'charging':'other');
+ if(runout)return out('recovery','Roadside recovery needed','A depleted battery, immobile vehicle or breakdown needs a recovery assessment; an app cannot determine whether charging or towing is appropriate.',[
+ 'If possible, bring the vehicle to a safe position away from traffic. Do not use your phone while driving.',
+ 'Call your manufacturer or an EV-qualified roadside provider. Ask about safe towing or compatible charging assistance.',
+ 'Do not improvise jump-starting, towing or portable charging. Your vehicle’s manual specifies what is allowed.'
+ ],'recovery');
+ if(thermal)return out('caution','Temperature or cooling warning','The issue may involve battery or electrical-system temperature control. It is not a reliable indication of which part has failed.',[
+ 'Stop in a safe place and check the exact warning in your vehicle manual.',
+ 'Do not continue charging if a temperature fault is present. Contact an authorized EV service centre for advice.',
+ 'If the warning turns red, there is severe heat, smoke or unusual odour, stop use and follow emergency guidance.'
+ ],'thermal');
+ if(brake)return out('caution','Braking-system warning','Brake, ABS and regenerative-braking warnings can have different meanings. Normal braking capability cannot be verified here.',[
+ 'If braking feels abnormal, stop safely and arrange roadside assistance; do not continue driving.',
+ 'Locate the exact warning in your vehicle’s manual and contact qualified EV service before continuing.',
+ 'Do not attempt to repair brake electronics or high-voltage regeneration components yourself.'
+ ],'brake');
+ if(tyre)return out('caution','Tyre or pressure warning','The warning may concern tyre pressure, damage or the pressure-monitoring system; no specific fault has been verified.',[
+ 'Park safely. If a tyre is visibly damaged or flat, do not drive.',
+ 'Use your vehicle manual and door/vehicle pressure label to identify the correct requirement. Contact roadside assistance for damage.',
+ 'A listed tyre workshop may help with routine tyres only. Confirm the exact job and EV type before visiting.'
+ ],'tyre');
+ if(charging&&!battery)return out('caution','Charging issue','This may concern a charger, connector, charging lock or the vehicle itself. The cause has not been identified.',[
+ 'Follow the displayed warning and manufacturer instructions. If charging has stopped or the equipment shows a fault, contact the station operator.',
+ 'Do not force, modify or bypass connectors, or touch damaged charging equipment.',
+ 'For a persistent vehicle-side warning, contact an authorized EV service centre.'
+ ],'charging');
+ if(battery)return out('caution','Battery or range warning','This may refer to charge level, battery health or the electrical system. A dashboard warning alone cannot measure or diagnose battery health.',[
+ 'Read the exact dashboard message and check the model-specific manual. If the warning is red or tells you to stop, do so safely.',
+ 'If it is simply a low-charge reminder, use a compatible charger only if safe and reachable; otherwise request roadside assistance.',
+ 'Do not open or test the battery yourself. Contact your authorized EV service centre for recurring warnings.'
+ ],'battery');
+ return out(color==='amber'?'caution':'uncertain','Warning needs more detail','There is not enough reliable information to identify this warning. It could be informational or safety-related.',[
+ 'Stop somewhere safe before using EVFlow. Enter the exact dashboard words and colour, plus your vehicle model and model year.',
+ 'Check the symbol/message in your official model-specific manual. Do not rely on icon appearances across brands.',
+ 'If the vehicle behaves abnormally, displays a red warning or tells you to stop, do not continue without professional advice.'
+ ],'unknown');
+}
+
+export function assistanceCare(places,profile,origin,category){
+ if(!profile||!Array.isArray(places)||!origin||category==='emergency')return [];
+ return places.filter(p=>careMatches(p,profile)&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&
+  (p.kind==='service'||(category==='tyre'&&p.kind==='repair'&&(p.jobs||[]).some(j=>/tyre|tire|wheel|puncture/i.test(j)))))
+  .map(p=>({...p,distanceKm:distanceKm(origin,p)})).filter(p=>p.distanceKm<=25)
+  .sort((a,b)=>a.distanceKm-b.distanceKm).slice(0,5);
+}
+const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
+function button(text,fn,cls='ef-assist-btn'){const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;}
+function link(text,href,cls='ef-assist-btn'){const a=node('a',text,cls);a.href=href;if(href.startsWith('https:')){a.target='_blank';a.rel='noopener noreferrer';}return a;}
+function field(label,input){const l=node('label',label,'ef-assist-field');l.append(input);return l;}
+const addText=(parent,tag,text,cls)=>parent.append(node(tag,text,cls));
+
+export function renderAssistance(container,ctx){
+ container.replaceChildren();
+ let imageURL=null,file=null,generation=0,recognition=null,closed=false;
+ const wrapper=node('div',null,'ef-assistance');
+ container.append(wrapper);
+ addText(wrapper,'div','EV CARE · GUIDED TRIAGE','ef-assist-kicker');
+ addText(wrapper,'h1','What is your EV telling you?','ef-assist-title');
+ addText(wrapper,'p','Understand a warning and find the right help. This tool uses local guidance, not live vehicle diagnostics or an AI diagnosis.','ef-assist-subtitle');
+ const emergency=node('section',null,'ef-assist-emergency');
+ addText(emergency,'strong','Danger now?');
+ addText(emergency,'p','Smoke, fire, electric shock or immediate danger: move away safely and call emergency services. Do not drive or approach damaged charging equipment.');
+ emergency.append(link('Call 112 · India','tel:112','ef-assist-btn ef-assist-danger'),link('Government source ↗',EMERGENCY_SOURCE,'ef-assist-inline'));wrapper.append(emergency);
+
+ const profile=ctx.getProfile?.()||null;
+ const form=node('form',null,'ef-assist-card ef-assist-form');
+ addText(form,'h2','Describe your issue');
+ addText(form,'p',profile?profile.brand+' · Selected vehicle category':'Choose your vehicle profile for matching service options.','ef-assist-muted');
+ const vehicleFields=node('div',null,'ef-assist-row');
+ const model=node('input');model.type='text';model.maxLength=70;model.autocomplete='off';model.placeholder='Exact model, e.g. Nexon EV';model.value=String(profile?.model||'').slice(0,70);
+ const year=node('input');year.type='text';year.inputMode='numeric';year.maxLength=4;year.placeholder='Model year';year.pattern='[0-9]{4}';year.value=String(profile?.year||'').slice(0,4);
+ vehicleFields.append(field('Vehicle model',model),field('Model year (optional)',year));form.append(vehicleFields);
+ const color=node('select');
+ for(const [v,label] of [['unknown','Not sure / no light'],['red','Red / STOP'],['amber','Amber / yellow'],['other','Other / information']]){
+  const option=node('option',label);option.value=v;color.append(option);
+ }
+ form.append(field('Warning colour',color));
+ const details=node('textarea');details.rows=5;details.maxLength=500;details.placeholder='Enter the exact message or describe what happened…';
+ form.append(field('Dashboard warning or symptoms',details));
+ const chips=node('div',null,'ef-assist-chips');
+ for(const label of ['Battery warning','Charging fault','Brake warning','Tyre pressure','Ran out of charge','Vehicle overheating']){
+  chips.append(button(label,()=>{details.value=label;details.focus();},'ef-assist-chip'));
+ }
+ form.append(chips);
+ const photo=node('section',null,'ef-assist-photo');
+ addText(photo,'strong','Dashboard photo (optional)');
+ addText(photo,'p','Choose or take a photo while safely parked. It stays on this screen and is never uploaded.','ef-assist-muted');
+ const input=node('input');input.type='file';input.accept='image/*';input.setAttribute('capture','environment');input.setAttribute('aria-label','Choose dashboard photo');
+ const preview=node('img');preview.alt='Your dashboard warning photo';preview.hidden=true;
+ const scanStatus=node('p','','ef-assist-muted');scanStatus.setAttribute('role','status');
+ const actions=node('div',null,'ef-assist-actions');
+ const clearPhoto=()=>{generation++;if(imageURL)URL.revokeObjectURL(imageURL);imageURL=null;file=null;preview.removeAttribute('src');preview.hidden=true;input.value='';scanStatus.textContent='';};
+ const scan=button('Read warning text',async()=>{
+  if(!file){scanStatus.textContent='Choose a photo first.';return;}
+  if(typeof globalThis.TextDetector!=='function'){scanStatus.textContent='Text recognition is not available in this browser. Type the visible warning above.';return;}
+  let bmp;const n=++generation;scanStatus.textContent='Reading text on this device…';
+  try{
+   bmp=await createImageBitmap(file);const found=await new globalThis.TextDetector().detect(bmp);
+   if(closed||generation!==n)return;
+   const text=found.map(x=>String(x.rawValue||'')).join(' ').trim();
+   if(text){details.value=(details.value?details.value+'\n':'')+text;details.value=details.value.slice(0,500);scanStatus.textContent='Text read from image. Check and correct it before continuing.';}
+   else scanStatus.textContent='No readable text found. Type the exact warning manually.';
+  }catch{if(!closed&&generation===n)scanStatus.textContent='Text could not be read. Type the warning manually.';}
+  finally{bmp?.close?.();}
+ });
+ input.onchange=()=>{
+  generation++;
+  if(imageURL)URL.revokeObjectURL(imageURL);
+  imageURL=null;file=null;preview.removeAttribute('src');preview.hidden=true;
+  const chosen=input.files?.[0];
+  if(!chosen){scanStatus.textContent='';return;}
+  if(!chosen.type.startsWith('image/')||chosen.type==='image/svg+xml'||chosen.size>12*1024*1024){input.value='';scanStatus.textContent='Choose a normal image up to 12 MB.';return;}
+  file=chosen;imageURL=URL.createObjectURL(file);preview.src=imageURL;preview.hidden=false;
+  scanStatus.textContent='Photo ready. Check the text yourself, or try local text recognition if supported.';
+ };
+ actions.append(scan,button('Remove photo',clearPhoto,'ef-assist-btn ef-assist-secondary'));photo.append(input,preview,actions,scanStatus);form.append(photo);
+ // Use voice only when the browser supports and confirms local recognition. Never auto-send speech.
+ const Speech=globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition;
+ if(Speech?.available&&Speech.prototype&&'processLocally' in Speech.prototype){
+  const voiceStatus=node('p','','ef-assist-muted');voiceStatus.setAttribute('role','status');
+  const voice=button('Speak (on-device)',async()=>{
+   try{
+    const lang='en-IN';const available=await Speech.available({langs:[lang],processLocally:true});
+    if(closed)return;
+    if(available!=='available'){voiceStatus.textContent='Local speech recognition is unavailable. Use your keyboard’s preferred dictation or type the message.';return;}
+    recognition?.abort?.();recognition=new Speech();recognition.processLocally=true;recognition.lang=lang;recognition.interimResults=false;
+    recognition.onresult=e=>{if(closed)return;const transcript=e.results[0][0].transcript;details.value=(details.value+' '+transcript).trim().slice(0,500);voiceStatus.textContent='Review the transcribed words before continuing.';};
+    recognition.onerror=()=>{if(!closed)voiceStatus.textContent='Voice input unavailable. Type your warning instead.';};
+    recognition.onend=()=>{if(!closed&&!voiceStatus.textContent)voiceStatus.textContent='Voice input ended.';};
+    voiceStatus.textContent='Listening on this device…';recognition.start();
+   }catch{voiceStatus.textContent='Local speech recognition not available. Type the warning.';}
+  },'ef-assist-btn ef-assist-secondary');form.append(voice,voiceStatus);
+ }else addText(form,'p','Prefer speaking? Use your phone keyboard’s dictation if available.','ef-assist-muted');
+ const submit=node('button','Understand this warning','ef-assist-btn ef-assist-primary');submit.type='submit';form.append(submit);wrapper.append(form);
+ const response=node('section',null,'ef-assist-response');response.setAttribute('aria-live','polite');wrapper.append(response);
+
+ function renderResult(result){
+  response.replaceChildren();
+  const card=node('article',null,'ef-assist-card ef-assist-result '+result.severity);
+  const labels={emergency:'EMERGENCY',stop:'STOP & GET HELP',recovery:'ROADSIDE RECOVERY',caution:'CHECK BEFORE DRIVING',uncertain:'MORE INFORMATION NEEDED'};
+  addText(card,'strong',labels[result.severity],'ef-assist-severity');
+  addText(card,'h2',result.title);
+  addText(card,'p',result.meaning);
+  const list=node('ol');for(const s of result.steps)list.append(node('li',s));card.append(list);
+  const brand=manufacturerSource(profile,model.value);
+  const sources=node('div',null,'ef-assist-sources');
+  addText(sources,'h3','Official guidance');
+  if(result.source)sources.append(link(result.category==='emergency'?'Emergency Response Support System ↗':'Exact manual reference (July 2025) ↗',result.source,'ef-assist-inline'));
+  if(brand?.manual)sources.append(link(brand.modelSpecific?'Model-specific manufacturer guide ↗':'Choose your model and year in the official manual ↗',brand.manual,'ef-assist-inline'));
+  if(brand?.support)sources.append(link('Manufacturer service / roadside support ↗',brand.support,'ef-assist-inline'));
+  if(!brand?.manual&&!result.source)addText(sources,'p','No verified model-specific manual in this tool. Use the manual supplied with your vehicle or ask its manufacturer.','ef-assist-muted');
+  else addText(sources,'p','Confirm the guide matches the exact variant and year. The generic triage above is not a model-specific fault diagnosis.','ef-assist-muted');
+  card.append(sources);
+  if(result.severity==='emergency')card.append(link('Call 112 · India','tel:112','ef-assist-btn ef-assist-danger'));
+  else if(brand?.rsa){card.append(link('Call '+profile.brand+' roadside assistance · '+brand.rsa,'tel:'+brand.rsa,'ef-assist-btn ef-assist-primary'));addText(card,'p','Manufacturer contact; confirm coverage, availability and charges. EVFlow has not dispatched help.','ef-assist-muted');}
+  else addText(card,'p',brand?.note||'Call your manufacturer’s roadside number in the owner’s manual/app or a qualified EV recovery provider. No assistance has been dispatched.','ef-assist-muted');
+  response.append(card);
+
+  if(result.severity==='emergency')return;
+  const origin=ctx.getOrigin?.();
+  let listings=[];
+  try{listings=assistanceCare(ctx.getCare?.(),profile,origin,result.category);}catch{}
+  const near=node('section',null,'ef-assist-card ef-assist-list');
+  addText(near,'h2',result.severity==='stop'||result.severity==='recovery'?'Service contacts for recovery':'Nearby care contacts');
+  addText(near,'p','Mapped listings only · confirm model, required job, hours and availability by phone. Distances are straight-line.','ef-assist-muted');
+  if(!origin?.actual)addText(near,'p','Distances use the selected map reference, not a verified current GPS position.','ef-assist-muted');
+  if(!listings.length)addText(near,'p','No matching verified brand service listing in our current nearby directory. Try the official manufacturer locator.','ef-assist-muted');
+  for(const p of listings){
+   const row=node('div',null,'ef-assist-list-row');addText(row,'strong',p.name);addText(row,'span',(p.kind==='service'?'Brand service listing':'Basic tyre repair listing')+' · '+p.distanceKm.toFixed(1)+' km','ef-assist-muted');
+   const controls=node('div',null,'ef-assist-actions');
+   if(p.phone&&/^\+?[0-9 ()-]{7,24}$/.test(p.phone))controls.append(link('Call listing','tel:'+p.phone.replace(/[^+0-9]/g,''),'ef-assist-btn ef-assist-secondary'));
+   // Critical cases never offer self-drive directions.
+   if(result.severity!=='stop'&&result.severity!=='recovery')controls.append(button('View on map',()=>ctx.openCare?.(p),'ef-assist-btn'));
+   else addText(controls,'span','Use recovery provider, not self-drive.','ef-assist-muted');
+   row.append(controls);near.append(row);
+  }
+  response.append(near);
+ }
+ form.onsubmit=ev=>{ev.preventDefault();if(!details.value.trim()&&color.value==='unknown'){details.focus();ctx.toast?.('Enter warning text or choose the warning colour.');return;}
+  renderResult(triageIssue({description:details.value,color:color.value,profile,model:model.value,year:year.value}));
+  response.scrollIntoView({behavior:'smooth',block:'start'});
+ };
+ return ()=>{closed=true;generation++;recognition?.abort?.();if(imageURL)URL.revokeObjectURL(imageURL);imageURL=null;file=null;};
+}

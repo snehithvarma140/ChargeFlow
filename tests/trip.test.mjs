@@ -1,0 +1,49 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { makeTripPlan, routeCandidates, readCompatibility } from "../public/trip-planner.mjs";
+import { planTrip, validateTripQuery } from "../api/trip.js";
+const origin={lat:17,lon:80},destination={lat:17,lon:81};
+const route={distanceKm:120,durationMinutes:150,geometry:{type:"LineString",coordinates:[[80,17],[80.5,17],[81,17]]},source:"OSRM / OpenStreetMap",traffic:"No live traffic data"};
+const station=(id,lon,connector="CCS2",lat=17,access=null)=>({id,name:id,lat,lon,access,connectors:connector?[{type:connector}]:[]});
+const params={origin,currentRange:90,chargedRange:90,connector:"CCS2"};
+test("direct trip within 80% entered range does not invent charging stops",()=>{
+ const r=makeTripPlan(route,[],{...params,currentRange:160});
+ assert.equal(r.status,"direct");assert.deepEqual(r.stops,[]);assert.equal(r.endLegKm,120);
+});
+test("listed connector match gives a plausible complete two-leg plan",()=>{
+ const r=makeTripPlan(route,[station("Midpoint",80.5)],params);
+ assert.equal(r.status,"estimated");assert.equal(r.stops.length,1);assert.equal(r.stops[0].id,"Midpoint");
+ assert.equal(r.stops[0].alongKm,60);assert.equal(r.stops[0].estimatedLegKm,60);assert.equal(r.endLegKm,60);
+ assert.equal(r.currentPlanningRangeKm,72);
+ assert.equal(r.stops[0].etaMinutes,75);
+});
+test("connector mismatch, private points and far-off-route points cannot become suggestions",()=>{
+ const r=routeCandidates(route,[station("wrong",80.5,"Type 2"),station("private",80.5,"CCS2",17,"private"),station("far",80.5,"CCS2",17.3),station("ok",80.5)],"CCS2",origin);
+ assert.deepEqual(r.map(s=>s.id),["ok"]);
+ assert.equal(readCompatibility({connectors:[]},"CCS2"),"unknown");
+ assert.equal(readCompatibility({connectors:[{type:"CCS2"}]},"Other / unknown"),"unknown");
+});
+test("unknown connectors are conditional, and listed matches preferred where feasible",()=>{
+ const r=makeTripPlan(route,[station("unknown",80.48,null)],params);
+ assert.equal(r.status,"conditional");assert.equal(r.stops[0].compatibility,"unknown");
+ const r2=makeTripPlan(route,[station("unknown",80.48,null),station("matching",80.5)],params);
+ assert.equal(r2.status,"estimated");assert.equal(r2.stops[0].id,"matching");
+});
+test("route gaps explicitly prohibit complete-route claims",()=>{
+ const r=makeTripPlan(route,[station("near",80.2),station("far",80.9)],{...params,currentRange:40,chargedRange:40});
+ assert.equal(r.status,"gap");assert.equal(r.gap.lastReachableKm,24);assert.ok(r.gap.estimatedRemainingKm>90);
+ assert.equal(r.stops.length,1);assert.match(r.gap.message,/No complete route/);
+});
+test("detour budget prevents an otherwise too-distant stop",()=>{
+ const r=makeTripPlan(route,[station("off",80.5,"CCS2",17.065)],{...params,currentRange:80,chargedRange:80});
+ assert.equal(r.status,"gap");assert.equal(r.stops.length,0);
+});
+const query={aLat:"17",aLon:"80",bLat:"17",bLon:"81",currentRange:"90",chargedRange:"90",connector:"CCS2"};
+test("API validates coordinates and ranges before any outside routing call",async()=>{
+ assert.deepEqual(validateTripQuery(query),{origin,destination,currentRange:90,chargedRange:90,connector:"CCS2"});
+ assert.throws(()=>validateTripQuery({...query,bLat:""}),/locations/);
+ assert.throws(()=>validateTripQuery({...query,currentRange:"Infinity"}),/ranges/);
+ assert.throws(()=>validateTripQuery({...query,connector:"bogus"}),/connector/);
+ const p=await planTrip(query,{router:async(a,b)=>{assert.deepEqual(a,origin);assert.deepEqual(b,destination);return route;},stations:[station("real fixture",80.5)]});
+ assert.equal(p.stops[0].id,"real fixture");assert.equal(p.route,route);
+});

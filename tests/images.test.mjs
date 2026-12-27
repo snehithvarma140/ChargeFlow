@@ -24,7 +24,7 @@ test("offline image uses responsive WebP with compatible fallback and no large s
  const html=read("public/offline.html").toString();
  assert.match(html,/type="image\/webp" srcset="\/icons\/v1\/icon-80.webp 1x, \/icons\/v1\/icon-160.webp 2x, \/icons\/v1\/icon-240.webp 3x"/);
  assert.match(html,/src="\/icon-192.png" width="80" height="80"/);
- const sw=read("public/sw.js").toString();assert.match(sw,/chargeflow-offline-v2/);
+ const sw=read("public/sw.js").toString();assert.match(sw,/chargeflow-offline-v3/);
  assert.doesNotMatch(sw.match(/const OFFLINE_ICONS=[^;]+/)[0],/512|192.webp/);
  assert.match(sw,/Do not cache API responses/);
  const config=JSON.parse(read("vercel.json"));assert.equal(config.headers.find(x=>x.source==="/icons/v1/(.*)").headers[0].value,"public, max-age=31536000, immutable");

@@ -1,4 +1,4 @@
-const CACHE="chargeflow-offline-v2";
+const CACHE="chargeflow-offline-v3";
 const OFFLINE="/offline.html";
 const OFFLINE_ICONS=["/icon-192.png","/icons/v1/icon-80.webp","/icons/v1/icon-160.webp","/icons/v1/icon-240.webp"];
 const ICONS=new Set([...OFFLINE_ICONS,"/icon-512.png","/icons/v1/icon-192.webp","/icons/v1/icon-512.webp"]);

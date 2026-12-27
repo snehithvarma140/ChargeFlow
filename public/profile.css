@@ -1,0 +1,61 @@
+/* EVFlow: profile, local charging overview and schematic vehicle stage.
+   This module has no external assets and does not change map styling. */
+.evf-profile,.evf-vehicle-scene{--evf-accent:#a4f3c6;--evf-surface:rgba(13,41,32,.78);--evf-card:#17392f9c;--evf-border:#86c7aa38;--evf-note:#b9dbcd;color:var(--text,#edf9f2)}
+html[data-theme="light"] .evf-profile,html[data-theme="light"] .evf-vehicle-scene{--evf-accent:#087d4d;--evf-surface:#f3fff8d9;--evf-card:#e7f5eb;--evf-border:#72a78959;--evf-note:#45675a}
+.evf-profile{max-width:1056px;margin:0 auto;display:grid;gap:24px;padding:8px 0 36px;box-sizing:border-box}
+.evf-profile h1,.evf-profile h2,.evf-vehicle-scene h2{margin:0;letter-spacing:-.045em;line-height:1.08}
+.evf-profile h1{font-size:clamp(29px,4vw,43px)}.evf-profile h2,.evf-vehicle-scene h2{font-size:clamp(23px,3.4vw,31px);margin-top:5px}
+.evf-kicker{display:block;color:var(--evf-accent,#9be6be);font-size:10px;font-weight:850;letter-spacing:.19em;line-height:1.6}
+.evf-demo-tag{color:var(--evf-accent,#a4f3c6);font-weight:750;font-size:10px;white-space:nowrap;padding:6px 9px;border:1px solid var(--evf-border,#9ed9b645);border-radius:999px;background:var(--evf-card,#163b2fad)}
+.evf-profile-intro,.evf-stat-section,.evf-health-section,.evf-signout{border:1px solid var(--evf-border);border-radius:24px;padding:clamp(18px,3vw,28px);background:var(--evf-surface)}
+.evf-profile-intro{position:relative;overflow:hidden;background:radial-gradient(ellipse at 0 0,#61cb8b26,transparent 65%),var(--evf-surface)}
+.evf-profile-top{display:flex;gap:15px;align-items:center;margin-bottom:14px}.evf-profile-avatar{flex:none;width:66px;height:66px;display:grid;place-items:center;font-size:32px;color:#17352b;font-weight:850;background:linear-gradient(145deg,#cbffdb,#74da9f);border:1px solid #e1ffeb;border-radius:20px;box-shadow:0 7px 20px #0b251933}
+.evf-profile-intro-copy{min-width:0}.evf-profile-intro-copy h1{overflow-wrap:anywhere}
+.evf-profile-intro-copy p{margin:7px 0 0;color:var(--evf-note);font-size:14px}
+.evf-owner-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:22px}
+.evf-field{display:grid;gap:7px;color:var(--evf-note);font-size:12px;font-weight:700}
+.evf-field input{min-width:0;min-height:46px;padding:12px 14px;background:var(--night,#081a16);color:var(--text);border:1px solid var(--evf-border);border-radius:12px;width:100%;outline:none}
+html[data-theme="light"] .evf-field input{background:#fff;color:#152820}
+.evf-field input:focus{border-color:var(--evf-accent)}
+.evf-form-actions{display:flex;flex-wrap:wrap;gap:9px;grid-column:1/-1}
+.evf-action{border-radius:12px;min-height:43px;padding:10px 15px;font-weight:750;font-size:13px;border:1px solid var(--evf-border);background:var(--evf-card);color:var(--text);cursor:pointer}
+.evf-action:hover{border-color:var(--evf-accent)}.evf-action-primary{background:linear-gradient(125deg,#a3f3c8,#64d69a);color:#102c21;border-color:#b5f8cd}
+html[data-theme="light"] .evf-action-primary{background:#126746;color:#fff;border-color:#126746}
+.evf-profile-privacy,.evf-scene-note{font-size:11px;line-height:1.6;color:var(--evf-note);margin:12px 0 0}
+.evf-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-top:16px}
+.evf-stat-card{padding:14px;border:1px solid var(--evf-border);border-radius:16px;background:var(--evf-card);display:grid;gap:5px;min-width:0}
+.evf-stat-card span,.evf-stat-card small{font-size:11px;color:var(--evf-note);line-height:1.45}.evf-stat-card strong{font-size:clamp(20px,3vw,28px);font-weight:850;letter-spacing:-.04em;overflow-wrap:anywhere}
+.evf-vehicle-scene{box-sizing:border-box;overflow:hidden;border-radius:28px;border:1px solid var(--evf-border);background:radial-gradient(ellipse at 50% 50%,#40966c35,transparent 65%),var(--evf-surface);padding:clamp(16px,3vw,28px);min-width:0;position:relative}
+.evf-scene-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.evf-scene-desc{font-size:13px;line-height:1.5;color:var(--evf-note);margin:8px 0 0}
+.evf-vehicle-frame{--explode:0;--body-shift:-75px;--wheel-shift:34px;position:relative;perspective:1000px;padding:8px 0 0;max-width:750px;margin:0 auto}
+.evf-vehicle-svg{display:block;width:100%;height:auto;overflow:visible;color:var(--evf-accent);transform-origin:50% 64%;filter:drop-shadow(0 8px 16px #071f1640)}
+.evf-vehicle-scene[data-mode="features"] .evf-vehicle-frame:not(.evf-exploded) .evf-vehicle-svg{animation:evf-turntable 12s ease-in-out infinite}
+@keyframes evf-turntable{0%,100%{transform:rotateY(-17deg) rotateZ(-1deg)}50%{transform:rotateY(17deg) rotateZ(1deg)}}
+.evf-part{transition:transform .14s ease-out;transform-box:fill-box;transform-origin:center}
+.evf-shell{transform:translateY(calc(var(--explode) * var(--body-shift)));opacity:calc(1 - var(--explode)*.45)}
+.evf-wheels{transform:translate(0,calc(var(--explode)*var(--wheel-shift)))}
+.evf-chassis{transform:translateY(calc(var(--explode)*15px))}
+.evf-pack{transform:translateY(calc(var(--explode)*53px))}
+.evf-motor{transform:translate(calc(var(--explode)*43px),calc(var(--explode)*-15px))}
+.evf-controller{transform:translate(calc(var(--explode)*-32px),calc(var(--explode)*-10px))}
+.evf-thermal{transform:translate(calc(var(--explode)*15px),calc(var(--explode)*-15px))}
+.evf-part-caption{opacity:calc(var(--explode)*var(--explode));transition:opacity .16s ease-out}
+.evf-scene-progress{display:flex;align-items:center;gap:10px;--scene-progress:0%;max-width:440px;margin:-3px auto 0;color:var(--evf-accent);font-size:9px;letter-spacing:.13em;font-weight:850}
+.evf-scene-line{height:3px;flex:1;background:var(--evf-border);border-radius:6px;overflow:hidden}.evf-scene-line::after{content:"";display:block;height:100%;width:var(--scene-progress);border-radius:6px;background:var(--evf-accent);transition:width .16s ease-out}
+.evf-vehicle-scene .evf-scene-note{text-align:center}
+.evf-health-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.evf-health-summary{font-size:13px;line-height:1.5;color:var(--evf-note);margin:12px 0}
+.evf-health-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.evf-health-card{display:grid;gap:9px;background:var(--evf-card);border:1px solid var(--evf-border);border-radius:15px;padding:14px;min-width:0}
+.evf-health-card-head{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px}.evf-health-card-head b{color:var(--evf-accent)}
+.evf-health-track{height:7px;border-radius:20px;background:#83bba339;overflow:hidden}.evf-health-track span{display:block;height:100%;border-radius:20px}
+.evf-health-card small{font-size:11px;color:var(--evf-note)}
+.evf-signout p{font-size:13px;line-height:1.6;color:var(--evf-note);margin:10px 0 16px}.evf-signout-button{color:#ffb5b5;border-color:#e1818159;background:#d165651a}
+html[data-theme="light"] .evf-signout-button{color:#8b2727}
+@media(max-width:700px){.evf-profile{gap:15px}.evf-profile-intro,.evf-stat-section,.evf-health-section,.evf-signout{border-radius:18px}.evf-profile-avatar{height:54px;width:54px;border-radius:15px;font-size:26px}.evf-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.evf-stat-card{padding:13px}.evf-vehicle-scene{border-radius:20px}.evf-scene-head{gap:7px}.evf-demo-tag{font-size:9px;padding:5px 7px}}
+@media(max-width:430px){.evf-owner-form,.evf-health-grid{grid-template-columns:minmax(0,1fr)}.evf-form-actions .evf-action{flex:1}.evf-scene-head{flex-wrap:wrap}.evf-scene-head h2{font-size:23px}}
+@media(prefers-reduced-motion:reduce){.evf-vehicle-svg,.evf-part,.evf-part-caption,.evf-scene-line::after{animation:none!important;transition:none!important}}
+
+.evf-vehicle-scene[data-mode="features"] .evf-shell{opacity:calc(1 - var(--explode)*.9)}
+.evf-scene-components{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:14px auto 0}.evf-component-chip{display:flex;gap:6px;align-items:center;color:var(--evf-note);padding:6px 8px;border:1px solid var(--evf-border);background:var(--evf-card);border-radius:8px;font-size:10px}.evf-component-chip b{color:var(--evf-accent);font-size:10px}

@@ -59,10 +59,10 @@ test('production build fingerprints scripts, inlines first-paint CSS and keeps a
  }finally{rmSync(temp,{recursive:true,force:true})}
 });
 
-test('initial GPS startup has a short bounded fallback and one map initialization',()=>{
+test('initial GPS startup waits for a fix or bounded fallback and one map initialization',()=>{
  const js=read('public/app.js');
  assert.match(js,/if\(initialMapStarted\)return/);
  assert.match(js,/if\(!initialMapStarted\)\{startInitialMap\(\);return;\}/);
- assert.match(js,/initialMapTimer=setTimeout\(startInitialMap,250\)/);
+ assert.match(js,/initialMapTimer=setTimeout\(startInitialMap,15000\)/);
  assert.match(js,/permission\.state==="granted"/);
 });

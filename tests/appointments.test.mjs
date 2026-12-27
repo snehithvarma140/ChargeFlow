@@ -8,11 +8,12 @@ const now=Date.parse("2026-12-27T16:00:00+05:30");
 test("published weekly business hours preserved, including explicit closed days",()=>{
  assert.ok(data.places.filter(x=>x.hours).length>=150);
  assert.deepEqual(dailyHours(p,"2026-12-27"),[["10:00","19:00"]]);
- assert.deepEqual(dailyHours(ather,"2026-12-27"),[]);
+ assert.deepEqual(dailyHours(ather,"2026-12-27"),[["09:30","18:30"]]);
+ const kakinada=data.places.find(x=>x.id==="ather-356");assert.deepEqual(dailyHours(kakinada,"2026-12-30"),[["09:30","18:30"]]);
  assert.equal(dailyHours(ola,"2026-12-27"),null);
  assert.equal(openingState(p,now).state,"open");
  assert.equal(openingState(p,Date.parse("2026-12-27T19:05:00+05:30")).state,"closed");
- assert.equal(openingState(ather,now).state,"closed");
+ assert.equal(openingState(ather,now).state,"open");
 });
 test("IST date boundary is correct independent of browser timezone",()=>{
  assert.equal(istDateKey(Date.parse("2026-12-27T18:40:00Z")),"2026-12-28");
@@ -23,7 +24,7 @@ test("future slots stay within published times and exclude closed dates",()=>{
  assert.equal(slots.length,6);
  assert.equal(slots[0].from,now);
  assert.equal(slots.at(-1).to,Date.parse("2026-12-27T19:00:00+05:30"));
- assert.deepEqual(appointmentSlots(ather,"2026-12-27",[],now),[]);
+ assert.equal(appointmentSlots(ather,"2026-12-27",[],now).length,5);
  assert.equal(appointmentSlots(ola,"2026-12-27",[],now),null);
  assert.deepEqual(appointmentSlots(p,"2027-02-01",[],now),[]);
 });
@@ -31,7 +32,7 @@ test("appointments are local demo records; overlapping, past and closed-hour req
  const a=saveAppointment([],ather,bike,{date:"2026-12-28",time:"10:00",job:"Routine servicing"},now);
  assert.equal(a.demo,true);assert.equal(a.hoursConfirmed,true);assert.equal(a.placeId,ather.id);assert.equal(a.brand,"Ather");
  assert.throws(()=>saveAppointment([a],ather,bike,{date:"2026-12-28",time:"10:00",job:"Routine servicing"},now),/published opening hours|already/);
- assert.throws(()=>preferredAppointment(ather,"2026-12-27","17:00",[],now),/published opening hours/);
+ assert.throws(()=>preferredAppointment(ather,"2026-12-27","18:30",[],now),/published opening hours/);
  assert.throws(()=>preferredAppointment(p,"2026-12-27","15:00",[],now),/future/);
  assert.throws(()=>preferredAppointment(p,"2026-12-28","19:00",[],now),/published opening hours/);
  assert.throws(()=>preferredAppointment(p,"2026-12-28","10:10",[],now),/half-hour/);
