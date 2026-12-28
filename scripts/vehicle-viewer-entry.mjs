@@ -87,30 +87,84 @@ export async function mountImportedVehicle(host,{getProgress=()=>0,reduced=false
   if(startsDisposed()||!host.isConnected){renderer.dispose();env.dispose();return null;}
   copyExterior(car,groups);copyChassis(chassis,groups);for(const g of Object.values(groups))batchGroup(g);
   const internal=[groups.platform,groups.battery,groups.motor,groups.inverter,groups.cooling];
+  // Clone only the outer shell materials: fading the roof/body must never fade
+  // shared wheel or component materials.
+  const shellMaterials=new Map();
+  groups.body.traverse(o=>{if(o.isMesh){const orig=Array.isArray(o.material)?o.material:[o.material];const copies=orig.map(m=>{if(!shellMaterials.has(m)){const clone=m.clone();shellMaterials.set(m,{clone,opacity:m.opacity,transparent:m.transparent,depthWrite:m.depthWrite});}return shellMaterials.get(m).clone;});o.material=Array.isArray(o.material)?copies:copies[0];}});
+  const anchors={};for(const k of ['battery','motor','inverter','cooling'])anchors[k]=new THREE.Box3().setFromObject(groups[k],true).getCenter(new THREE.Vector3());
+  // The source motor material covers two separated drive units. Use a real
+  // drive-unit surface region instead of their midpoint, which is empty space.
+  const motorBoxes=[new THREE.Box3(),new THREE.Box3()];
+  const vertex=new THREE.Vector3();
+  groups.motor.traverse(o=>{if(!o.isMesh)return;const pos=o.geometry.getAttribute('position');o.updateMatrixWorld(true);for(let i=0;i<pos.count;i++){vertex.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);motorBoxes[vertex.z<anchors.motor.z?0:1].expandByPoint(vertex);}});
+  const motorAnchors=motorBoxes.filter(b=>!b.isEmpty()).map(b=>b.getCenter(new THREE.Vector3()));
+  // The cooling group also contains the routed HV cables. Point to the
+  // illustrative heat exchanger, rather than the centre of the entire group.
+  anchors.cooling.set(0,.63,-1.91);
+  const smooth=(from,to,value)=>THREE.MathUtils.smoothstep(value,from,to);
   const canvas=renderer.domElement;canvas.className='evf-imported-canvas';canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Rotating detailed Tesla Model 3 body with illustrative separated EV battery, drive motor, inverter and cooling components');
   const stage=document.createElement('div');stage.className='evf-imported-stage';stage.append(canvas);host.replaceChildren(stage);
   // Minimal readable labels, not a wiring/repair diagram.
   const annotation=document.createElement('div');annotation.className='evf-imported-annotations';annotation.hidden=true;
-  for(const [k,t] of [['battery','Battery · 94%'],['motor','Drive motor · 97%'],['inverter','Inverter · 96%'],['cooling','Cooling · 92%']]){const span=document.createElement('span');span.dataset.part=k;span.textContent=t;annotation.append(span);}stage.append(annotation);
+  const ns='http://www.w3.org/2000/svg',lines=document.createElementNS(ns,'svg');lines.setAttribute('class','evf-annotation-lines');lines.setAttribute('aria-hidden','true');annotation.append(lines);
+  const marks={};
+  for(const [k,t] of [['battery','Battery · 94%'],['motor','Drive motor · 97%'],['inverter','Inverter · 96%'],['cooling','Cooling · 92%']]){
+   const span=document.createElement('span');span.dataset.part=k;span.textContent=t;annotation.append(span);
+   const path=document.createElementNS(ns,'path'),dot=document.createElementNS(ns,'circle');dot.setAttribute('r','3.5');lines.append(path,dot);marks[k]={span,path,dot};
+  }stage.append(annotation);
+  function pointToParts(){
+   const rect=stage.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
+   lines.setAttribute('viewBox','0 0 '+w+' '+h);
+   const points=Object.keys(marks).map(k=>{
+    const project=a=>groups[k].localToWorld(a.clone()).project(camera);
+    const point=k==='motor'&&motorAnchors.length?motorAnchors.map(project).sort((a,b)=>a.z-b.z)[0]:project(anchors[k]);
+    return {k,x:(point.x+1)*w/2,y:(1-point.y)*h/2};
+   });
+   // Match callouts to the closest corners, minimizing leader-line crossings
+   // for whatever stationary angle the user reached when they began scrolling.
+   const corners=[[0,0],[w,0],[0,h],[w,h]],orders=[];
+   function permute(rest,current=[]){if(!rest.length){orders.push(current);return;}for(const i of rest)permute(rest.filter(v=>v!==i),[...current,i]);}
+   permute([0,1,2,3]);
+   let best=orders[0],cost=Infinity;
+   for(const order of orders){const sum=order.reduce((n,slot,i)=>n+Math.hypot(points[i].x-corners[slot][0],points[i].y-corners[slot][1]),0);if(sum<cost){cost=sum;best=order;}}
+   points.forEach(({k},i)=>{const slot=best[i],span=marks[k].span;span.style.gridRow=String(1+Math.floor(slot/2));span.style.gridColumn=String(1+slot%2);span.style.justifySelf=slot%2?'end':'start';});
+   for(const {k,x,y} of points){
+    const mark=marks[k],b=mark.span.getBoundingClientRect(),endX=b.left-rect.left+b.width/2,endY=b.top-rect.top+b.height/2;
+    mark.path.setAttribute('d','M '+x+' '+y+' L '+endX+' '+endY);
+    mark.dot.setAttribute('cx',x);mark.dot.setAttribute('cy',y);
+   }
+  }
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(2.8,64),new THREE.MeshBasicMaterial({color:0x247650,opacity:.09,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.66;scene.add(shadow);
   function resize(){
-   const w=stage.clientWidth||320,h=Math.max(280,Math.min(540,Math.round(w*.70)));stage.style.height=h+'px';renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(reduced)draw(performance.now(),true);
+   const w=stage.clientWidth||320,h=stage.clientHeight||Math.max(145,Math.min(540,Math.round(w*.70)));renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();draw(performance.now(),true);
   }
   function draw(t,force=false){
    if(disposed)return;
    const dt=last?Math.min(.05,(t-last)/1000):.016;last=t;
    target=THREE.MathUtils.clamp(Number(getProgress()||0),0,1);
-   phase=reduced?target:THREE.MathUtils.damp(phase,target,6,dt);const p=phase;
-   if(!reduced)angle+=dt*.25;
-   root.rotation.y=angle;groups.body.position.y=1.14*p;
-   groups.left.position.x=-.63*p;groups.right.position.x=.63*p;
-   groups.platform.position.y=-.10*p;groups.battery.position.y=-.36*p;
-   groups.motor.position.y=.16*p;groups.motor.position.z=-.15*p;
-   groups.inverter.position.y=.34*p;groups.inverter.position.x=-.23*p;
-   groups.cooling.position.y=.28*p;groups.cooling.position.z=.12*p;
-   for(const g of internal)g.visible=p>.035;
-   annotation.hidden=p<.44;const focus=.60+.36*p,dist=(camera.aspect<1.1?7.7:6.25)+p*1.20;
+   if(!force&&target>.001&&target===phase)return;
+   // Exact scroll progress keeps the pinned view synchronized even on a fast
+   // swipe. Orbit only when fully assembled, and resume on reverse scroll.
+   phase=target;const p=phase,spread=smooth(0,.62,p),shellExit=smooth(.62,.87,p);
+   if(!reduced&&p<=.001)angle+=dt*.25;
+   root.rotation.y=angle;groups.body.position.y=1.14*spread+.75*shellExit;
+   groups.body.visible=shellExit<.999;
+   for(const {clone,opacity,transparent,depthWrite} of shellMaterials.values()){
+    const fading=shellExit>0;
+    if(clone.transparent!==(transparent||fading)){clone.transparent=transparent||fading;clone.needsUpdate=true;}
+    clone.depthWrite=depthWrite&&!fading;clone.opacity=opacity*(1-shellExit);
+   }
+   groups.left.position.x=-.63*spread;groups.right.position.x=.63*spread;
+   groups.platform.position.y=-.10*spread;groups.battery.position.y=-.36*spread;
+   groups.motor.position.y=.16*spread;groups.motor.position.z=-.15*spread;
+   groups.inverter.position.y=.34*spread;groups.inverter.position.x=-.23*spread;
+   groups.cooling.position.y=.28*spread;groups.cooling.position.z=.12*spread;
+   for(const g of internal)g.visible=spread>.035;
+   annotation.hidden=p<.87;
+   const focus=.60+.36*spread-.34*shellExit,dist=(camera.aspect<1.1?7.7:6.25)+spread*1.20;
    camera.position.set(dist*.86,dist*.43+focus,-dist*.73);camera.lookAt(0,focus,0);
+   root.updateMatrixWorld(true);camera.updateMatrixWorld(true);
+   if(!annotation.hidden)pointToParts();
    renderer.render(scene,camera);
   }
   const ro=new ResizeObserver(resize);ro.observe(stage);const io=new IntersectionObserver(es=>{visible=es[0]?.isIntersecting!==false;});io.observe(stage);

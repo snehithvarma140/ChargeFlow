@@ -106,3 +106,32 @@ html[data-theme="light"] .evf-visit-tag{color:#76501d}html[data-theme="light"] .
 .evf-imported-annotations span{width:max-content;max-width:100%;padding:6px 9px;border:1px solid #62c58c88;border-radius:8px;background:#12372eec;color:#dcffec;font-size:clamp(9px,1.1vw,12px);font-weight:750;box-shadow:0 4px 18px #071f1530}
 .evf-imported-annotations span:nth-child(even){justify-self:end}
 .evf-vehicle-scene .evf-scene-note a{text-decoration:underline;color:var(--evf-accent)}
+
+/* A natural sticky scroll track for the car only. The rest of the page retains
+   its ordinary scrolling and the map never loads this WebGL showcase. */
+.evf-vehicle-scroll{position:relative;min-width:0;align-self:start}
+.evf-vehicle-scroll>.evf-vehicle-scene{position:sticky;top:var(--evf-pin-top,80px)}
+.evf-vehicle-scroll.evf-scroll-reduced>.evf-vehicle-scene{position:relative;top:auto}
+.evf-vehicle-scroll .evf-model-frame{box-sizing:border-box;height:var(--evf-stage-height,360px);min-height:0;padding:0;max-width:920px}
+.evf-vehicle-scroll .evf-imported-stage{height:100%;min-height:0}
+.evf-vehicle-scroll .evf-vehicle-load{min-height:0;height:100%;margin:0}
+.evf-vehicle-scroll .evf-model-canvas{height:100%;max-height:100%}
+.evf-vehicle-scroll .evf-vehicle-svg{max-height:100%;height:100%}
+.evf-vehicle-scroll .evf-shell{opacity:var(--shell-opacity,1)!important}
+.evf-vehicle-scroll .evf-part-caption{opacity:clamp(0,calc((var(--explode) - .86)*10),1)}
+.evf-vehicle-scroll .evf-scene-components{visibility:hidden;margin-top:9px}
+.evf-vehicle-scroll .evf-health-revealed .evf-scene-components{visibility:visible}
+.evf-vehicle-scroll .evf-imported-annotations{padding:8px;gap:6px;z-index:2}
+.evf-vehicle-scroll .evf-imported-annotations span{position:relative;z-index:1}
+.evf-vehicle-scroll .evf-annotation-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0}
+.evf-vehicle-scroll .evf-annotation-lines path{stroke:#79dbaa;stroke-width:1.4;fill:none;stroke-linecap:round}
+.evf-vehicle-scroll .evf-annotation-lines circle{fill:#8ef2c3;stroke:#163c2f;stroke-width:1.5}
+@media(max-width:700px){.evf-vehicle-scroll .evf-scene-components{gap:4px;margin-top:6px}.evf-vehicle-scroll .evf-component-chip{padding:3px 5px;font-size:9px}.evf-vehicle-scroll .evf-component-chip b{font-size:9px}.evf-vehicle-scroll .evf-scene-progress{letter-spacing:.04em}.evf-vehicle-scroll .evf-imported-annotations span{padding:4px 6px;font-size:9px}}
+.evf-vehicle-scroll .evf-imported-annotations span:nth-of-type(odd){justify-self:start}
+.evf-vehicle-scroll .evf-imported-annotations span:nth-of-type(even){justify-self:end}
+/* Fill the visible space while pinned so the next section cannot peek through
+   during the final component-health reveal, even on tall mobile displays. */
+.evf-vehicle-scroll>.evf-vehicle-scene{min-height:var(--evf-pin-height,0px);display:flex;flex-direction:column;justify-content:center}
+.evf-vehicle-scroll .evf-model-frame{width:100%;flex:none;margin:0 auto}
+.evf-vehicle-scroll .evf-scene-progress{width:100%}
+.evf-vehicle-scroll.evf-scroll-reduced>.evf-vehicle-scene{min-height:0}

@@ -136,13 +136,14 @@ export function mountVehicleModel(host,{getProgress=()=>0,reduced=false}={}){
  const canvas=document.createElement("canvas");canvas.className="evf-model-canvas";
  canvas.setAttribute("role","img");canvas.setAttribute("aria-label","Rotating three-dimensional MG ZS EV-inspired illustration, with illustrative separated battery, motor, power electronics and cooling system");
  host.append(canvas);const c=canvas.getContext("2d",{alpha:true});if(!c){canvas.remove();return null;}
- let width=640,height=450,dpr=1,frame=0,disposed=false,visible=true,last=0,start=performance.now(),displayP=0;
- function resize(){const r=host.getBoundingClientRect();width=Math.max(200,Math.round(r.width));height=Math.max(250,Math.min(540,Math.round(width*.68)));dpr=Math.min(1.5,window.devicePixelRatio||1);canvas.width=width*dpr;canvas.height=height*dpr;canvas.style.height=height+"px";c.setTransform(dpr,0,0,dpr,0,0);if(reduced)draw(performance.now());}
+ let width=640,height=450,dpr=1,frame=0,disposed=false,visible=true,last=0,start=performance.now(),displayP=0,yaw=.55,prevTime=0;
+ function resize(){const r=host.getBoundingClientRect();width=Math.max(200,Math.round(r.width));height=Math.max(145,Math.round(r.height));dpr=Math.min(1.5,window.devicePixelRatio||1);canvas.width=width*dpr;canvas.height=height*dpr;canvas.style.height=height+"px";c.setTransform(dpr,0,0,dpr,0,0);if(reduced)draw(performance.now());}
  function draw(t){
   if(disposed)return;
-  const elapsed=(t-start)/1000,targetP=clamp(Number(getProgress()||0),0,1);
-  displayP=reduced?targetP:displayP+(targetP-displayP)*.20;
-  const p=displayP,yaw=reduced?.63:(.55+elapsed*.30),co=Math.cos(yaw),si=Math.sin(yaw);
+  const targetP=clamp(Number(getProgress()||0),0,1),dt=prevTime?Math.min(.05,(t-prevTime)/1000):0;prevTime=t;
+  displayP=targetP;
+  if(!reduced&&targetP<=.001)yaw+=dt*.30;
+  const p=Math.min(1,displayP/.62),shellFade=clamp((displayP-.62)/.25,0,1),co=Math.cos(yaw),si=Math.sin(yaw);
   // Orbit around y from a slightly elevated, studio 3/4 perspective.
   const pitch=.33+p*.08,cp=Math.cos(pitch),sp=Math.sin(pitch);
   const targetY=.73+p*.22,zoom=Math.min(width/5.15,height/4.05)*(1-.31*p);
@@ -154,7 +155,8 @@ export function mountVehicleModel(host,{getProgress=()=>0,reduced=false}={}){
   c.save();c.translate(width/2,height*.79);c.scale(1,.27);c.translate(-width/2,-height*.79);c.fillStyle=shadow;c.fillRect(0,0,width,height);c.restore();
   const faces=[];
   for(const f of model){
-   let delta=scale(groups[f.group]??[0,0,0],p);
+   if(f.group==="shell"&&shellFade>=1)continue;
+   let delta=scale(groups[f.group]??[0,0,0],p);if(f.group==="shell")delta[1]+=.65*shellFade;
    // Wheels spread to their respective sides as chassis separates.
    if(f.group==="wheels")delta=[0,delta[1],Math.sign(f.v[0][2])*.48*p];
    const vs=f.v.map(v=>rotate(add(v,delta)));
@@ -167,11 +169,13 @@ export function mountVehicleModel(host,{getProgress=()=>0,reduced=false}={}){
   }
   faces.sort((a,b)=>a.z-b.z);
   for(const f of faces){
+   c.globalAlpha=f.shell?1-shellFade:1;
    const xy=f.vs.map(project);c.beginPath();c.moveTo(...xy[0]);for(let i=1;i<xy.length;i++)c.lineTo(...xy[i]);c.closePath();c.fillStyle=f.color;c.strokeStyle=f.color;c.lineWidth=.15;c.fill();c.stroke();
   }
-  if(p>.48&&width>=530){
+  c.globalAlpha=1;
+  if(displayP>=.87&&width>=530){
    const labels=[["Battery · 94%","battery",[-.12,.58,0],.08,.74],["Motor · 97%","motor",[1.23,.58,0],.76,.82],["Electronics · 96%","controller",[-.87,.80,0],.075,.35],["Cooling · 92%","thermal",[1.61,.75,0],.76,.39]];
-   c.save();c.globalAlpha=Math.min(1,(p-.48)*3);
+   c.save();c.globalAlpha=1;
    c.font="600 11px system-ui,sans-serif";c.textBaseline="middle";
    for(const [name,g,point,tx,ty] of labels){
     const anchor=project(rotate(add(point,scale(groups[g],p)))),lx=width*tx,ly=height*ty,w=c.measureText(name).width;

@@ -60,33 +60,64 @@ export function renderVehicleVisual(container,profile,{mode="profile"}={}){
  const components=el("div","evf-scene-components");
  for(const part of HEALTH.slice(0,4)){const chip=el("span","evf-component-chip");chip.append(el("span",null,part.name),el("b",null,part.value+"%"));components.append(chip);}
  scene.append(caption,frame,progress,components);
- container.append(scene);
+ // The track provides native scroll distance; the card remains pinned inside it.
+ // No wheel/touch interception, body scroll lock or changes to other sections.
+ const track=showModel?el("div","evf-vehicle-scroll"):null;
+ if(track){track.append(scene);container.append(track);}else container.append(scene);
  const motion=window.matchMedia?.("(prefers-reduced-motion: reduce)");
- let raf=0,progressValue=0,model=null,disposed=false,observer=null;
+ let raf=0,progressValue=0,model=null,disposed=false,observer=null,layoutObserver=null,travel=0,pinOffset=0;
  const scrollRoot=()=>{
+  const overlay=scene.closest("#evflow-view");if(overlay)return overlay;
   let p=scene.parentElement;while(p && p!==document.body){
    const css=getComputedStyle(p);if(/auto|scroll/.test(css.overflowY)&&p.scrollHeight>p.clientHeight+3)return p;p=p.parentElement;
   }return null;
  };
+ const layout=()=>{
+  if(!track||!scene.isConnected)return;
+  const root=scrollRoot(),height=root?.clientHeight||window.innerHeight;
+  const header=root?.querySelector(".evflow-head");
+  pinOffset=(header?.offsetHeight||0)+10;
+  // Allow the whole pinned card (including the status chips) to fit on phones.
+  const css=getComputedStyle(scene),px=x=>parseFloat(x)||0;
+  const occupied=n=>{const s=getComputedStyle(n);return n.offsetHeight+px(s.marginTop)+px(s.marginBottom);};
+  const overhead=occupied(caption)+occupied(progress)+occupied(components)+px(css.paddingTop)+px(css.paddingBottom)+px(css.borderTopWidth)+px(css.borderBottomWidth);
+  track.style.setProperty("--evf-pin-height",Math.max(0,height-pinOffset-10)+"px");
+  const stageHeight=Math.max(145,Math.min(540,Math.round(frame.clientWidth*.70),height-pinOffset-overhead-14));
+  frame.style.setProperty("--evf-stage-height",stageHeight+"px");
+  track.style.setProperty("--evf-pin-top",pinOffset+"px");
+  travel=Math.max(680,Math.round(height*1.42));
+  // Reduced motion shows the completed view without a lengthy scroll track.
+  track.style.height=motion?.matches?"auto":(scene.offsetHeight+travel)+"px";
+  track.classList.toggle("evf-scroll-reduced",motion?.matches===true);
+ };
  const update=()=>{
   raf=0;if(!scene.isConnected)return;
-  const r=frame.getBoundingClientRect(),root=scrollRoot(),v=root?root.getBoundingClientRect():{top:0,height:window.innerHeight};
-  // Explode as the frame moves from the lower into the upper viewport.
-  const p=motion?.matches?1:Math.max(0,Math.min(1,(v.top+v.height*.38-r.top)/Math.max(125,v.height*.48)));
+  const root=scrollRoot(),v=root?root.getBoundingClientRect():{top:0,height:window.innerHeight};
+  const r=frame.getBoundingClientRect();
+  const p=motion?.matches?1:track?Math.max(0,Math.min(1,(v.top+pinOffset-track.getBoundingClientRect().top)/Math.max(1,travel))):Math.max(0,Math.min(1,(v.top+v.height*.38-r.top)/Math.max(125,v.height*.48)));
   progressValue=p;frame.style.setProperty("--explode",p.toFixed(3));
+  frame.style.setProperty("--separation",Math.min(1,p/.62).toFixed(3));
+  frame.style.setProperty("--shell-opacity",Math.max(0,1-(p-.62)/.25).toFixed(3));
+  frame.classList.toggle("evf-exploded",p>.001);
+  if(track){
+   scene.classList.toggle("evf-health-revealed",p>=.87);
+   scene.dataset.phase=p<.001?"assembled":p<.62?"separating":p<.87?"shell-exit":"health";
+   progress.firstElementChild.textContent=p>=.87?"COMPONENT HEALTH · SCROLL TO CONTINUE":"SCROLL TO EXPLORE";
+  }
   if(motion?.matches)model?.draw();
-  frame.classList.toggle("evf-exploded",p>.08);
   progress.style.setProperty("--scene-progress",(p*100).toFixed(1)+"%");
  };
  const queue=()=>{if(!raf)raf=requestAnimationFrame(update);};
+ const relayout=()=>{layout();queue();};
+ if(track){layout();if(typeof ResizeObserver==="function"){layoutObserver=new ResizeObserver(relayout);layoutObserver.observe(scene);if(scrollRoot())layoutObserver.observe(scrollRoot());}}
  if(showModel){
   // Keep multi-MB model downloads off the map startup path. Begin only when its section approaches the viewport.
-  const load=async()=>{observer?.disconnect();try{const mod=await import("/vendor/evflow-3d/v1/viewer.mjs");if(disposed)return;model=await mod.mountImportedVehicle(frame,{getProgress:()=>progressValue,reduced:motion?.matches===true,startsDisposed:()=>disposed});if(disposed){model?.dispose();return;}if(!model)throw Error("No 3D model");}catch{if(disposed)return;frame.replaceChildren(el("p","evf-scene-note","Detailed 3D unavailable on this device; illustrative fallback."));model=mountVehicleModel(frame,{getProgress:()=>progressValue,reduced:motion?.matches===true});if(!model){frame.innerHTML=sceneMarkup(spec,id);} }};
+  const load=async()=>{observer?.disconnect();try{const mod=await import("/vendor/evflow-3d/v2/viewer.mjs");if(disposed)return;model=await mod.mountImportedVehicle(frame,{getProgress:()=>progressValue,reduced:motion?.matches===true,startsDisposed:()=>disposed});if(disposed){model?.dispose();return;}if(!model)throw Error("No 3D model");}catch{if(disposed)return;frame.replaceChildren(el("p","evf-scene-note","Detailed 3D unavailable on this device; illustrative fallback."));model=mountVehicleModel(frame,{getProgress:()=>progressValue,reduced:motion?.matches===true});if(!model){frame.innerHTML=sceneMarkup(spec,id);} }};
   observer=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{if(entries.some(x=>x.isIntersecting))void load();},{rootMargin:"200px"}):null;
   if(observer)observer.observe(frame);else void load();
  }
- document.addEventListener("scroll",queue,{capture:true,passive:true});window.addEventListener("resize",queue,{passive:true});motion?.addEventListener?.("change",queue);queue();
- return ()=>{disposed=true;observer?.disconnect();model?.dispose();document.removeEventListener("scroll",queue,true);window.removeEventListener("resize",queue);motion?.removeEventListener?.("change",queue);if(raf)cancelAnimationFrame(raf);};
+ document.addEventListener("scroll",queue,{capture:true,passive:true});window.addEventListener("resize",relayout,{passive:true});motion?.addEventListener?.("change",relayout);queue();
+ return ()=>{disposed=true;observer?.disconnect();layoutObserver?.disconnect();model?.dispose();document.removeEventListener("scroll",queue,true);window.removeEventListener("resize",relayout);motion?.removeEventListener?.("change",relayout);if(raf)cancelAnimationFrame(raf);};
 }
 
 // Editorial full-width stories after the rotating vehicle, based on the existing
