@@ -43,3 +43,13 @@ html[data-theme=light] .market-tab[aria-pressed=true],html[data-theme=light] .ma
 .market-module .evflow-summary-grid{margin-top:14px}
 @media(max-width:850px){.market-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.market-toolbar{grid-template-columns:1fr 1fr}.market-toolbar button{grid-column:1/-1}.market-image{height:160px}}
 @media(max-width:550px){.market-grid{grid-template-columns:1fr}.market-image{height:180px}.market-toolbar,.market-form-grid{grid-template-columns:1fr}.market-toolbar button{grid-column:auto}.market-tab{font-size:12px}.market-form{padding:14px}.market-form .evflow-field{margin:3px 0}.market-card-content{padding:15px}}
+
+/* Genuine reference photography; contain the whole vehicle/part rather than crop it. */
+.market-image{margin:0;height:205px;background:#e8efeb;padding:6px;align-items:center;justify-items:center}
+.market-image img{object-fit:contain;width:100%;height:100%;min-height:0;max-height:100%;border-radius:9px}
+.market-image-caption{font-size:10px;background:#102c22d9}
+.market-image-caption a{color:#fff;text-decoration:none}
+.market-image-caption a:hover{text-decoration:underline}
+.market-photo-unavailable{color:#28483a;font-size:13px;padding:16px;text-align:center}
+.market-legal{color:var(--view-accent);font-weight:650;font-size:12px;text-decoration:underline;width:max-content;max-width:100%}
+@media(max-width:550px){.market-image{height:230px}}

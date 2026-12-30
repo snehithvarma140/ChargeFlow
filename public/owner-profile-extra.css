@@ -45,3 +45,24 @@
 .evop-candidates h4 {margin:0}
 .evop-candidates .evop-zone{cursor:default}
 .evop-candidates .evop-zone .evflow-actions{margin:0}
+/* Commercial driver map legend and real-vs-simulated overlay. */
+.evop-driver-map {height:clamp(310px,44vh,470px);width:100%;border:1px solid var(--view-border,#c4e0d4);border-radius:17px;overflow:hidden;background:#e3ebe4;color:#18362a;isolation:isolate;z-index:0}
+.evop-map-unavailable {display:grid;place-items:center;padding:24px;text-align:center}
+.evop-map-legend {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;color:var(--view-muted);font-size:11px}
+.evop-map-legend>span {display:inline-flex;align-items:center;gap:5px}
+.evop-map-legend i {display:block;width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.evop-map-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.evop-map-toggle,.evop-map-button {font:inherit;padding:7px 10px;border-radius:8px;border:1px solid #81ac96;color:#174c32;background:#effcf3;font-weight:700;cursor:pointer}
+.evop-map-popup {display:grid;gap:6px;min-width:130px;max-width:230px;white-space:normal}
+.evop-map-popup p {margin:0;color:#285343}
+.evop-map-popup small {display:block;color:#466858}
+.evop-map-button {width:100%}
+.evop-map-popup strong {color:#142c22;overflow-wrap:anywhere}
+@media(max-width:540px){.evop-map-metrics {gap:4px}.evop-map-metrics .evop-metric{padding:9px 5px}.evop-map-metrics .evop-metric strong{font-size:1.25rem}.evop-map-metrics .evop-metric small,.evop-map-metrics .evop-metric span{font-size:10px;line-height:1.3}}
+.evf-owner-form .evop-status {grid-column:1/-1;margin:0}
+.evop-transit-anchors {display:grid;gap:8px}
+.evop-transit-anchors h4{margin:0}
+.evop-transit-row {display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--view-border);border-radius:10px;padding:9px 12px}
+.evop-transit-row>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.evop-transit-row small,.evop-transit-row a {font-size:11px;color:var(--view-muted)}
+.evop-transit-row .evop-map-button {width:auto;flex-shrink:0}

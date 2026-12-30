@@ -21,3 +21,6 @@ Official references (reviewed Dec 30, 2026):
 - https://www.mgmotor.co.in/vehicles/mgzsev-electric-car-in-india/mg-e-shield-services
 - https://www.mgmotor.co.in/blogs/how-long-does-an-ev-battery-last
 - https://www.mgmotor.co.in/contact-us
+
+## EV Chat
+The Assistance page includes a bottom-right EV Chat launcher. Its conversation is session-only and uses a curated EV education/feature guide, context for follow-up questions, and local safety triage for warnings. The chat never pretends to be unrestricted live AI: configured providers interpret symptom category only, following the same approval and safety rules above. Existing photo, microphone, and detailed warning checks remain available.

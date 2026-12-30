@@ -1,0 +1,323 @@
+// Licensed visual references. See marketplace-photo-credits.html for attribution.
+export const MARKET_PHOTOS=Object.freeze({
+  "mg-zs": {
+    "file": "mg-zs.webp",
+    "title": "MG ZS EV Facelift 1X7A5867.jpg",
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:MG_ZS_EV_Facelift_1X7A5867.jpg",
+    "description": "MG_ZS_EV_Facelift in Stuttgart",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "mg-comet": {
+    "file": "mg-comet.webp",
+    "title": "MG Comet EV side view.jpg",
+    "author": "Saiphani02",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:MG_Comet_EV_side_view.jpg",
+    "description": "MG Comet EV side view",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "tata-nexon": {
+    "file": "tata-nexon.webp",
+    "title": "2020 Tata Nexon EV (India) front view.png",
+    "author": "DriveSpark",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2020_Tata_Nexon_EV_(India)_front_view.png",
+    "description": "2020 Tata Nexon EV (India) front view",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "tata-punch": {
+    "file": "tata-punch.webp",
+    "title": "Tata punch.ev.jpg",
+    "author": "VideshiBhaktNRI",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Tata_punch.ev.jpg",
+    "description": "Tata Punch EV in public charging station",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "tata-curvv": {
+    "file": "tata-curvv.webp",
+    "title": "Tata Curvv.EV.jpg",
+    "author": "VideshiBhaktNRI",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Tata_Curvv.EV.jpg",
+    "description": "Tata Curvv.EV made in india",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "tata-tiago": {
+    "file": "tata-tiago.webp",
+    "title": "2022 Tata Tiago EV IB XZ+ Tech LR front view.png",
+    "author": "DriveSpark",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2022_Tata_Tiago_EV_IB_XZ%2B_Tech_LR_front_view.png",
+    "description": "Front View of Tata Tiago EV IB XZ+ Tech LR",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "mahindra-be6": {
+    "file": "mahindra-be6.webp",
+    "title": "Mahindra BE6 pic 1 (cropped).jpg",
+    "author": "Cppfront",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Mahindra_BE6_pic_1_(cropped).jpg",
+    "description": "Mahindra BE6 EV",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "mahindra-xuv400": {
+    "file": "mahindra-xuv400.webp",
+    "title": "2023 Mahindra XUV 400 EL EV , Ashiana Brahmananda, Jamshedpur, Jharkhand, India ( Ank Kumar, Infosys Limited ) 02.jpg",
+    "author": "Ank Kumar",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2023_Mahindra_XUV_400_EL_EV_,_Ashiana_Brahmananda,_Jamshedpur,_Jharkhand,_India_(_Ank_Kumar,_Infosys_Limited_)_02.jpg",
+    "description": "Model - 2023 Mahindra XUV 400 EL Place - Ashiana Brahmananda,Tamuliya ,East  Singhbhum district, Jamshedpur, Jharkhand, India 2023 Mahindra XUV 400 EL EV is a 5-seater all electric SUV by Indian automaker Mahindra & Mahindra.  It is the first all-electric SUV by Mahindra & Mahindra and is the main competitor in India for Tata Nexon EV.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "byd-atto3": {
+    "file": "byd-atto3.webp",
+    "title": "BYD Atto 3.jpg",
+    "author": "Ganesh Mohan T",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:BYD_Atto_3.jpg",
+    "description": "BYD Atto 3 from India",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "byd-seal": {
+    "file": "byd-seal.webp",
+    "title": "2023 BYD Seal front.jpg",
+    "author": "Rutger van der Maar",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2023_BYD_Seal_front.jpg",
+    "description": "EV Experience Zandvoort 2023",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "hyundai-ioniq5": {
+    "file": "hyundai-ioniq5.webp",
+    "title": "Hyundai Ioniq 5.jpg",
+    "author": "TTTNIS",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Hyundai_Ioniq_5.jpg",
+    "description": "Hyundai Ioniq 5",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "bajaj-chetak": {
+    "file": "bajaj-chetak.webp",
+    "title": "Bajaj Chetak electric scooters (2026) 05.jpg",
+    "author": "Gpkp",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bajaj_Chetak_electric_scooters_(2026)_05.jpg",
+    "description": "Bajaj Chetak electric scooters at Chetak store, RR Nagar, Bangalore (2026)",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "auto-rickshaw": {
+    "file": "auto-rickshaw.webp",
+    "title": "Electric auto rickshaw in Siliguri.jpg",
+    "author": "Redskyflyer",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Electric_auto_rickshaw_in_Siliguri.jpg",
+    "description": "vehicle",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "kia-ev6": {
+    "file": "kia-ev6.webp",
+    "title": "Kia EV6 Auto Zuerich 2021 IMG 0613.jpg",
+    "author": "Alexander Migl",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kia_EV6_Auto_Zuerich_2021_IMG_0613.jpg",
+    "description": "Kia_EV6 at Auto Zürich 2021",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "kia-ev9": {
+    "file": "kia-ev9.webp",
+    "title": "Kia EV9 IAA 2023 1X7A0695.jpg",
+    "author": "Alexander-93",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kia_EV9_IAA_2023_1X7A0695.jpg",
+    "description": "Kia EV9 at IAA 2023",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-mats": {
+    "file": "part-mats.webp",
+    "title": "WeatherTech Digital Fit Floor Mat.jpg",
+    "author": "Ryan Gsell",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:WeatherTech_Digital_Fit_Floor_Mat.jpg",
+    "description": "WeatherTech Digital Fit Floor Mat next to a 2009 Subaru Impreza WRX STI floormat",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-tyres": {
+    "file": "part-tyres.webp",
+    "title": "Assorted stacked automotive tires.jpg",
+    "author": "HopsonRoad (Stephen Flanders)",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Assorted_stacked_automotive_tires.jpg",
+    "description": "Assorted new automotive tires, showing a variety of tread patterns. The tires are in different sizes.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-cable": {
+    "file": "part-cable.webp",
+    "title": "EV Type2 Charging Cable.jpg",
+    "author": "Pamsimhaho",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:EV_Type2_Charging_Cable.jpg",
+    "description": "Image of Electric Vehicle Type 2 Charging cable plugged into the Vehicle Charging socket",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-brakes": {
+    "file": "part-brakes.webp",
+    "title": "Automobile brake pad.jpg",
+    "author": "Tiia Monto",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Automobile_brake_pad.jpg",
+    "description": "Brake pad of an automobile.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-wiper": {
+    "file": "part-wiper.webp",
+    "title": "Wiper.jpg",
+    "author": "Superbmust",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Wiper.jpg",
+    "description": "car wiper",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-dashcam": {
+    "file": "part-dashcam.webp",
+    "title": "Car Dashcam.jpg",
+    "author": "Danielrayyan09",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Car_Dashcam.jpg",
+    "description": "A Car dashcam in Toyota Wish 1st gen. Taken in June 2026.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-ccs": {
+    "file": "part-ccs.webp",
+    "title": "CCS (Type2 Combo) Charging Plug.jpg",
+    "author": "Danilo Bargen",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:CCS_(Type2_Combo)_Charging_Plug.jpg",
+    "description": "This is a DC charging connector that is usually used to charge an electric car at a charging station. Standardized in IEC 62196 / EN 62196.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-battery": {
+    "file": "part-battery.webp",
+    "title": "Battery pack of an EV.jpg",
+    "author": "Mugel2110",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Battery_pack_of_an_EV.jpg",
+    "description": "Battery pack of an EV",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-axle": {
+    "file": "part-axle.webp",
+    "title": "Vitesco Technologies EMR3.jpg",
+    "author": "Caprolactam123",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Vitesco_Technologies_EMR3.jpg",
+    "description": "electric axle drive for vehicles, consists of electric motor, inverter and reducer.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-jack": {
+    "file": "part-jack.webp",
+    "title": "Normal tire, spare and jack.jpg",
+    "author": "Kurt Nordstrom from Ponder, TX, USA",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Normal_tire,_spare_and_jack.jpg",
+    "description": "Normal tire, compact spare and jack und car.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "hyundai-creta": {
+    "file": "hyundai-creta.webp",
+    "title": "Hyundai Creta Electric SU2 EV PE (1).jpg",
+    "author": "Avante2025",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Hyundai_Creta_Electric_SU2_EV_PE_(1).jpg",
+    "description": "Hyundai Creta Electric SU2 EV PE (1)",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "mahindra-xev": {
+    "file": "mahindra-xev.webp",
+    "title": "Mahindra XEV 9E.jpg",
+    "author": "Cppfront",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Mahindra_XEV_9E.jpg",
+    "description": "Mahindra XEV 9E in CMR Main Rd, Bangalore",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "tata-harrier": {
+    "file": "tata-harrier.webp",
+    "title": "4th International Auto Show, Bangalore (2025) 110.jpg",
+    "author": "Gpkp",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:4th_International_Auto_Show,_Bangalore_(2025)_110.jpg",
+    "description": "Tata Harrier EV  4th edition International Auto Show, Tripura Vasini, Palace Grounds, Bangalore (2025)",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "mg-cyberster": {
+    "file": "mg-cyberster.webp",
+    "title": "2024 MG Cyberster 1.jpg",
+    "author": "Calreyn88",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2024_MG_Cyberster_1.jpg",
+    "description": "MG Cyberster",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "byd-sealion": {
+    "file": "byd-sealion.webp",
+    "title": "(SGP-Singapore) Showcar BYD Sealion 7 No-plate 2025-01-11.jpg",
+    "author": "S5A-0043",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_Showcar_BYD_Sealion_7_No-plate_2025-01-11.jpg",
+    "description": "BYD Sealion 7 @ Singapore Motorshow 2025, Suntec Convention & Exhibition Centre",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "volvo-xc40": {
+    "file": "volvo-xc40.webp",
+    "title": "2021 Volvo XC40 P8 First Edition AWD Front.jpg",
+    "author": "Vauxford",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2021_Volvo_XC40_P8_First_Edition_AWD_Front.jpg",
+    "description": "2021 Volvo XC40 P8 First Edition AWD Front Taken in Leamington Spa",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "tesla-model-y": {
+    "file": "tesla-model-y.webp",
+    "title": "2020 Tesla Model Y (United States) front view NHTSA.jpg",
+    "author": "U.S. National Highway Traffic Safety Administration",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:2020_Tesla_Model_Y_(United_States)_front_view_NHTSA.jpg",
+    "description": "2020 Tesla Model Y photographed by U.S. National Highway Traffic Safety Administration",
+    "changes": "Resized and converted to WebP; no content edits"
+  }
+});

@@ -40,7 +40,7 @@ function updateArea(){
  fetch("/api/area?"+new URLSearchParams({lat:origin.lat.toFixed(3),lon:origin.lon.toFixed(3)}),{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(d=>{if(run!==areaGeneration||!origin.actual||!d.area)return;origin.area=d.area.name;origin.name="Near "+d.area.name;live.textContent=origin.name;live.title="Approximate nearest named place from GeoNames, not an exact street address";$("area-credit").hidden=false;}).catch(()=>{});
 }
 function markerIcon(station,active=false){
- return L.divIcon({className:"",html:`<div class="station-marker${active?" selected":""}${demoFree(station)>0?" free-marker":""}"><span>ϟ</span></div>`,iconSize:[38,38],iconAnchor:[19,31]});
+ return L.divIcon({className:"",html:`<div class="station-marker${active?" selected":""}"><span>ϟ</span></div>`,iconSize:[38,38],iconAnchor:[19,31]});
 }
 function initMap(){
  if(!window.L){$("map-wait").hidden=true;$("map").hidden=true;$("map-fallback").hidden=false;return;}
@@ -341,15 +341,17 @@ function openStation(station){selectedCare=null;following=false;selected=station
 function renderDetails(){
  const s=selected;if(!s)return;
  const box=$("detail-content");box.replaceChildren();
- $("detail-label").textContent="REAL LOCATION · DEMO SERVICE";
+ $("detail-label").textContent="LISTED LOCATION · LIVE STATUS UNKNOWN";
  box.append(e("h1",s.name,"detail-title"),e("p",s.address||"Address not listed","detail-desc"));
  const source=e("a","View original station listing ↗","muted");source.target="_blank";source.rel="noopener noreferrer";source.href=s.sourceUrl||"https://www.openstreetmap.org/"+s.id;box.append(source);
  const ports=demoPorts(s),free=demoFree(s);
+ if(s.sourceDataAsOf)box.append(e("span","Government-listed location · source as of "+s.sourceDataAsOf,"care-detail-badge"));
+ else if(s.source)box.append(e("p",s.source,"muted"));
  if(s.independent)box.append(e("span","Independent operator listing · confirm access and status","care-detail-badge"));
  if(s.phone&&/^\+?[0-9]{7,15}$/.test(s.phone)){const call=e("a","Call station","btn clear wide care-link");call.href="tel:"+s.phone;box.append(call);}
  const location=e("p",s.distanceKm.toFixed(1)+" km from your location (straight-line)","detail-distance");box.append(location);
  const top=e("div",null,"bay-title");top.append(heading("Charging points"),e("span",free+" of "+ports.length+" demo bays free","bay-count"));box.append(top);
- box.append(e("p","Sample availability, prices and reservations. Station location is real.","tiny-demo"));
+ box.append(e("p","Station location is from a public listing; confirm access and status before travelling. The bays, prices and reservations below are simulated.","tiny-demo"));
  const overview=e("div",null,"bay-grid");
  for(const p of ports){
   const now=Date.now(),active=bookings.find(b=>b.connector===p.id&&b.from<=now&&b.to>now),busy=Math.max(p.busyUntil,active?.to||0),isBusy=busy>now;
@@ -357,7 +359,7 @@ function renderDetails(){
   const bay=e("button",null,"bay "+(isBusy?"occupied":"available")+(selectedPort?.id===p.id?" active":""));bay.type="button";bay.setAttribute("aria-label",p.name+", "+(isBusy?"demo occupied, about "+mins+" minutes remaining":"demo available"));
   const picture=e("div",null,"bay-art");
   picture.innerHTML='<svg viewBox="0 0 86 112" role="img" aria-label="'+(isBusy?'Car connected to charger':'Empty charging bay')+'"><path class="bay-floor" d="M4 102H82M12 86L4 102M74 86L82 102"/><rect x="17" y="8" width="28" height="54" rx="7" class="charger-body"/><rect x="22" y="15" width="18" height="16" rx="3" class="charger-screen"/><path d="M32 34l-6 8h5l-1 6 8-10h-6z" class="charger-bolt"/><rect x="22" y="55" width="18" height="5" rx="2" class="charger-foot"/>'+(isBusy?'<path d="M45 30C71 28 73 48 57 63" class="charge-cable"/><path d="M18 89L24 71Q27 65 33 65H56Q61 65 64 72L70 89V99H18z" class="car-body"/><path d="M29 73H58L62 84H25z" class="car-window"/><rect x="20" y="91" width="10" height="5" rx="2" class="car-light"/><rect x="58" y="91" width="10" height="5" rx="2" class="car-light"/><circle cx="58" cy="63" r="3" class="charge-pulse"/>':'<rect x="25" y="75" width="37" height="17" rx="3" class="empty-bay"/><path d="M43 79v9m-4-4h8" class="empty-plus"/>')+'</svg>';
-  bay.append(picture,e("b",p.name),e("span",isBusy?mins+" min left":"Free now","bay-state"));bay.onclick=()=>{selectedPort=p;selectedSlot=null;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest",behavior:"smooth"});};overview.append(bay);
+  bay.append(picture,e("b",p.name),e("span",isBusy?mins+" min (demo)":"Demo free","bay-state"));bay.onclick=()=>{selectedPort=p;selectedSlot=null;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest",behavior:"smooth"});};overview.append(bay);
  }
  box.append(overview);
  const route=e("button","Route to station ↗","btn primary wide");route.onclick=()=>drawRoute(s,route);box.append(route);
@@ -434,7 +436,7 @@ setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot
 
 // EVFlow fullscreen navigation, lazy feature modules and device-local records.
 let activeView=null,viewSequence=0,viewCleanup=null,viewReturn=null,featureMeta=null,lastTrigger=null;
-const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",care:"EV Care",commercial:"Commercial drivers & fleet",explore:"Explore EVs","market-management":"Rent & sale management","charging-plan":"Charging plan",experience:"Experience rankings"};
+const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",care:"EV Care",commercial:"Commercial Drivers",explore:"Explore EVs","market-management":"Rent & sale management","charging-plan":"Charging plan",experience:"Experience rankings"};
 const view=$("evflow-view"),viewContent=$("evflow-content"),mapApp=document.querySelector(".map-app");
 function clearView(){try{viewCleanup?.();}catch{}viewCleanup=null;viewContent.replaceChildren();}
 function closeView(){++viewSequence;clearView();activeView=null;view.hidden=true;mapApp.inert=false;lastTrigger?.focus();map?.invalidateSize({pan:false});}
@@ -478,7 +480,7 @@ const ctx={getAppointments:()=>{const records=read("cf-care-appointments-v1",[])
 function featureBlock(name,title,desc,icon){const b=e("button",null,"evflow-feature");b.type="button";const i=e("i",icon);i.setAttribute("aria-hidden","true");b.append(i,e("strong",title),e("small",desc),e("b","↗"));b.onclick=()=>showFeature(name);return b;}
 async function renderMenu(token){
  viewContent.append(e("p","EV NETWORK","evflow-kicker"),e("h1","Your EV, beyond the map.","evflow-title"),e("p","One place to plan, charge, maintain and get help for your electric vehicle.","evflow-intro"));
- const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charge timers and sample receipts.","▤"),featureBlock("facilities","Facilities","Explore the Voltran hub amenity demo while charging.","▧"),featureBlock("care","EV Care","Service, battery care, parts, safety and parking.","✚"),featureBlock("explore","Explore EVs","Buy, second-hand, rent, sell and explore parts.","◇"));if(profile&&["car","bike","auto"].includes(profile.type))grid.append(featureBlock("commercial","Commercial drivers & fleet","Charging breaks, earnings and running costs.","◷"));viewContent.append(grid);
+ const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charge timers and sample receipts.","▤"),featureBlock("facilities","Facilities","Explore the Voltran hub amenity demo while charging.","▧"),featureBlock("care","EV Care","Service, battery care, parts, safety and parking.","✚"),featureBlock("explore","Explore EVs","Buy, second-hand, rent, sell and explore parts.","◇"));if(profile&&["car","bike","auto"].includes(profile.type))grid.append(featureBlock("commercial","Commercial Drivers","Charging breaks, earnings and running costs.","◷"));viewContent.append(grid);
  const visual=e("section");viewContent.append(visual);
  const module=await import("./vehicle-visual.mjs");if(token!==viewSequence)return;
  const cleanVehicle=module.renderVehicleVisual(visual,profile,{mode:"features"});

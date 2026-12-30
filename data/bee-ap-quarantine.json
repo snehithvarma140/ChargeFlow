@@ -1,0 +1,57 @@
+{
+  "sourceUrl": "https://beeindia.gov.in/WriteReadData/RTF1984/EV_PCS_Data_29277.pdf",
+  "notes": "Reported coordinates not corrected or shown as chargers; retain for further verification.",
+  "records": [
+    {
+      "operator": "HPCL",
+      "location": "Nagari",
+      "lat": 13.322188,
+      "lon": 79.98313,
+      "sourceUrl": "https://beeindia.gov.in/WriteReadData/RTF1984/EV_PCS_Data_29277.pdf#page=5",
+      "reason": "Nagari address conflicts with coordinates outside AP near Uthukkottai. Exact retail outlet cannot be established from this row."
+    },
+    {
+      "operator": "HPCL",
+      "location": "Tuni",
+      "lat": 17.2059,
+      "lon": 82.527517,
+      "sourceUrl": "https://beeindia.gov.in/WriteReadData/RTF1984/EV_PCS_Data_29277.pdf#page=6",
+      "reason": "Tuni address conflicts with coordinates outside state coastline. HPCL official list contains several different Tuni sites; cannot infer which is this 7 kW row."
+    },
+    {
+      "operator": "IOCL",
+      "location": "Sy.No.290/6 Main Raod Kodali Village Ghantasala Mandal Krishna District",
+      "lat": 19.594907,
+      "lon": 75.792074,
+      "sourceUrl": "https://beeindia.gov.in/WriteReadData/RTF1984/EV_PCS_Data_29277.pdf#page=10",
+      "reason": "Krishna district address, but published coordinates lie far outside AP in Maharashtra."
+    },
+    {
+      "previousId": "bee-0390fb7e53de",
+      "operator": "IOCL",
+      "location": "S.No.67/4 70/4 H.No.2-3-1 Taiwapuratadbund Sec'Bad Andhra Pradesh, Medchal Malkajgiri, Medchal Malkajgiri, Telangana",
+      "lat": 17.45568,
+      "lon": 78.48328,
+      "sourceUrl": "https://beeindia.gov.in/WriteReadData/RTF1984/EV_PCS_Data_29277.pdf#page=1028",
+      "reason": "Legacy snapshot misclassified Telangana/Hyderabad site as AP; excluded from AP list."
+    },
+    {
+      "previousId": "bee-9167340c72f8",
+      "operator": "IOCL",
+      "location": "Survey No. 58 To 68 Vanasthalipuram Andhra Pradesh, Rangareddi, Ranga Reddy, Telangana",
+      "lat": 17.340555,
+      "lon": 78.563666,
+      "sourceUrl": "https://beeindia.gov.in/WriteReadData/RTF1984/EV_PCS_Data_29277.pdf#page=1028",
+      "reason": "Legacy snapshot misclassified Telangana/Hyderabad site as AP; excluded from AP list."
+    },
+    {
+      "previousId": "bee-af7b18a96a57",
+      "operator": "REIL",
+      "location": "Vengal Rao Nagar, Opposite Ramalayam, Hyderabad, Andhra Pradesh, Hyderabad, Hyderabad, Telangana",
+      "lat": 17.444874,
+      "lon": 78.433066,
+      "sourceUrl": "https://beeindia.gov.in/WriteReadData/RTF1984/EV_PCS_Data_29277.pdf#page=1034",
+      "reason": "Legacy snapshot misclassified Telangana/Hyderabad site as AP; excluded from AP list."
+    }
+  ]
+}

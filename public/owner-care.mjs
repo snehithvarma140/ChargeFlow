@@ -32,6 +32,15 @@ export function estimateSOH(rated,measured){
  return Math.round(measured/rated*1000)/10;
 }
 export function validParkingPin(lat,lon){return typeof lat==='number'&&typeof lon==='number'&&Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;}
+// Only retain a GPS fix explicitly supplied by the user-initiated parking action.
+// A saved pin is an historical record, not vehicle telemetry.
+export function makeParkingRecord({vehicle,label='',level='',note='',photo='',photoAt=null,gpsConsent=false,coords=null,at=Date.now()}={}){
+ const place=String(label).trim(),pin=gpsConsent===true&&coords&&validParkingPin(coords.lat,coords.lon);
+ if(!place&&!pin)return null;
+ const safePhoto=typeof photo==='string'&&photo.length<1000000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo)?photo:'';
+ return {vehicle,label:place||'Parked vehicle',level:String(level).trim(),note:String(note).trim(),at,locationSource:pin?'gps':'manual',...(pin?{lat:coords.lat,lon:coords.lon,accuracy:typeof coords.accuracy==='number'&&Number.isFinite(coords.accuracy)&&coords.accuracy>=0?coords.accuracy:null,fixAt:Number.isFinite(coords.fixAt)?coords.fixAt:at}:{}),photo:safePhoto,photoAt:safePhoto&&Number.isFinite(photoAt)?photoAt:null};
+}
+
 export function accessoryOptions(type='car'){return ACCESSORIES.filter(a=>a.types.includes(type));}
 export function renderOwnerCare(container,ctx,selection={}){
  let active=TYPES.some(([id])=>id===selection.tab)?selection.tab:'repair',disposePreview=()=>{},closed=false,seq=0;
@@ -125,28 +134,51 @@ export function renderOwnerCare(container,ctx,selection={}){
   const kind=sel([['buyback','Buy-back assessment'],['exchange','Exchange / replacement'],['recycle','Authorised recycling'],['second-life','Second-life suitability assessment']]);
   panel.append(grid,requestForm('Prepare a battery lifecycle request','Battery lifecycle','Describe the battery and request. A provider must confirm eligibility and safe handling.',[field('Service needed',kind)]),note('Do not transport or handle a damaged battery yourself. Seek manufacturer/qualified assistance. No recycler partner or valuation is currently verified.'));history(['Battery lifecycle']);
  };
- const renderParking=()=>{
-  const record=ctx.read(PARK,null),b=card(heading('Save your parking spot','Remember a parked vehicle’s pin, level and optional photo. This is not live tracking.'));
-  if(record&&record.vehicle===vehicle){
-   b.append(el('strong',record.label||'Saved parking spot'),note([record.level&&'Level: '+record.level,record.note,date(record.at)].filter(Boolean).join(' · ')));
-   if(validParkingPin(record.lat,record.lon)){const map=el('a','Open saved pin on map','evflow-secondary');map.href='https://www.openstreetmap.org/?mlat='+encodeURIComponent(record.lat)+'&mlon='+encodeURIComponent(record.lon)+'#map=19/'+encodeURIComponent(record.lat)+'/'+encodeURIComponent(record.lon);map.target='_blank';map.rel='noopener noreferrer';b.append(actions(map));}
-   if(typeof record.photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(record.photo)){const img=el('img');img.className='oc-parking-photo';img.src=record.photo;img.alt='Your saved parking photo';b.append(img);}
-   b.append(actions(button('Delete saved spot',()=>{if(ctx.save(PARK,null))render();else ctx.toast('Could not remove saved spot.');})));
+ const parkingCameraCard=(record)=>{
+  const camera=card(heading('Around your EV','See the parking-area reference you saved. Live video and security events require a compatible, authorised vehicle camera.'));
+  if(record?.vehicle===vehicle&&typeof record.photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(record.photo)){
+   const img=el('img');img.className='oc-parking-photo';img.src=record.photo;img.alt='Parking surroundings photo you added';camera.append(img,el('span','STILL REFERENCE · NOT LIVE','evflow-tag'),note('Added '+date(record.photoAt||record.at)+'. This image does not show what is happening now.'));
   }
-  let coords=null,photo='';
-  const location=el('p','No GPS requested. You can save a manual location description.','oc-note');location.setAttribute('role','status');
-  const gps=button('Use my current GPS location',()=>{if(!navigator.geolocation){location.textContent='GPS unavailable.';return;}gps.disabled=true;location.textContent='Requesting permission…';navigator.geolocation.getCurrentPosition(pos=>{gps.disabled=false;const {latitude,longitude,accuracy}=pos.coords;if(!validParkingPin(latitude,longitude)){location.textContent='Invalid location returned.';return;}coords={lat:latitude,lon:longitude};location.textContent='GPS fix recorded · ±'+Math.round(accuracy)+' m. Save only when parked.';},()=>{gps.disabled=false;location.textContent='Location unavailable or permission denied. Use a description instead.';},{enableHighAccuracy:true,timeout:12000,maximumAge:0});});
+  const stage=el('div',null,'oc-camera-offline');stage.append(el('span','▣','oc-camera-icon'),el('strong','Live view unavailable'),el('small','No authorised vehicle camera connected'));
+  const live=button('View live surroundings',()=>{},true);live.disabled=true;live.title='Requires an authorised compatible vehicle camera API';
+  const alerts=button('Enable theft / unusual activity alerts',()=>{});alerts.disabled=true;alerts.title='Requires authorised vehicle camera and event integration';
+  camera.append(stage,actions(live,alerts),note('Monitoring and alerts are inactive. EVFlow will require a supported vehicle/dashcam, the manufacturer’s or camera provider’s remote-view API, and your explicit access approval. No camera or background location is activated by this page.'));
+  return camera;
+ };
+ const renderParking=()=>{
+  const record=ctx.read(PARK,null),b=card(heading('Find my EV','When you park and leave your vehicle, mark its position now. Find the same safe parking point later.'));
+  if(record&&record.vehicle===vehicle){
+   const saved=el('div',null,'oc-park-saved');saved.append(el('span','PARKING SPOT SAVED · LAST KNOWN','evflow-tag'),el('h3',record.label||'Saved parking spot'),note([record.level&&'Level: '+record.level,record.note,'Marked '+date(record.at)].filter(Boolean).join(' · ')));
+   if(validParkingPin(record.lat,record.lon)){const map=el('a','Open saved pin on map','evflow-secondary');map.href='https://www.openstreetmap.org/?mlat='+encodeURIComponent(record.lat)+'&mlon='+encodeURIComponent(record.lon)+'#map=19/'+encodeURIComponent(record.lat)+'/'+encodeURIComponent(record.lon);map.target='_blank';map.rel='noopener noreferrer';saved.append(note('GPS pin'+(typeof record.accuracy==='number'?' · approx. ±'+Math.round(record.accuracy)+' m':'')+' · last position recorded '+date(record.fixAt||record.at)+'. Not live.'),actions(map));}
+   else saved.append(note('Manual parking location. No GPS coordinates stored.'));
+   saved.append(actions(button('I’m back · clear parking spot',()=>{if(ctx.save(PARK,null)){ctx.toast('Parking spot cleared.');render();}else ctx.toast('Could not clear saved spot.');})));b.append(saved);
+  }
+  const location=el('p','GPS is optional. By default no coordinates will be requested or stored.','oc-note');location.setAttribute('role','status');
+  const useGPS=el('input');useGPS.type='checkbox';
+  const consent=el('label',null,'oc-gps-consent');consent.append(useGPS,el('span','Use my current GPS position when I mark this parking spot. One location fix only.'));
   const label=inp('e.g. Mall parking, west entrance'),level=inp('e.g. B2, section C'),desc=inp('e.g. next to lift 3');
-  label.required=true;
-  const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';const status=note('Optional photo stays on this device. Maximum 8 MB input, resized before saving.');
-  file.onchange=async()=>{photo='';const f=file.files?.[0];if(!f)return;if(f.size>8*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type)){status.textContent='Please choose a JPEG, PNG or WebP up to 8 MB.';file.value='';return;}const url=URL.createObjectURL(f);try{const img=new Image();img.src=url;await img.decode();const size=Math.min(1,720/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*size));c.height=Math.max(1,Math.round(img.naturalHeight*size));c.getContext('2d').drawImage(img,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.72);status.textContent='Photo ready; metadata removed by re-encoding.';}catch{status.textContent='Unable to process this photo.';}finally{URL.revokeObjectURL(url);}};
-  const form=el('form',null,'oc-form'),save=el('button','Save parking spot','evflow-primary');save.type='submit';
-  form.append(field('Parking place',label),field('Level / zone',level),field('Landmark',desc),actions(gps),location,field('Photo',file),status,actions(save));form.onsubmit=ev=>{ev.preventDefault();if(ctx.save(PARK,{vehicle,label:label.value.trim(),level:level.value.trim(),note:desc.value.trim(),...coords,photo,at:Date.now()})){ctx.toast('Parking spot saved locally.');render();}else ctx.toast('Storage unavailable or full. Try saving without a photo.');};b.append(form);panel.append(b);
+  const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';
+  const fileStatus=note('Optional: add a photo of the parking area. It is a saved reference, not live video. Max 8 MB input, resized locally.');
+  let photo='',photoAt=null,photoSeq=0,processing=false,locating=false;
+  const form=el('form',null,'oc-form'),save=el('button','Mark parked & leave','evflow-primary');save.type='submit';
+  const refresh=()=>{save.disabled=processing||locating;save.textContent=locating?'Marking parking location…':'Mark parked & leave';};
+  useGPS.onchange=()=>{location.textContent=useGPS.checked?'GPS permission will be requested only when you mark this parking spot.':'GPS is optional. By default no coordinates will be requested or stored.';};
+  file.onchange=async()=>{photo='';photoAt=null;const token=++photoSeq,f=file.files?.[0];processing=false;refresh();if(!f)return;if(f.size>8*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type)){fileStatus.textContent='Please choose a JPEG, PNG or WebP up to 8 MB.';file.value='';return;}processing=true;refresh();const url=URL.createObjectURL(f);try{const img=new Image();img.src=url;await img.decode();if(token!==photoSeq)return;const size=Math.min(1,720/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*size));c.height=Math.max(1,Math.round(img.naturalHeight*size));c.getContext('2d').drawImage(img,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.72);photoAt=Date.now();fileStatus.textContent='Reference photo ready; original metadata removed during re-encoding.';}catch{if(token===photoSeq)fileStatus.textContent='Unable to process this photo.';}finally{URL.revokeObjectURL(url);if(token===photoSeq){processing=false;refresh();}}};
+  form.append(field('Parking place / description (required without GPS)',label),field('Level / zone',level),field('Landmark',desc),consent,location,field('Parking-area reference photo',file),fileStatus,actions(save),note('Mark only while safely parked near the vehicle. Automatic detection of leaving the EV needs authorised vehicle/Bluetooth integration; this web app does not detect it.'));
+  form.onsubmit=ev=>{
+   ev.preventDefault();if(processing||locating)return;
+   const draft={vehicle,label:label.value,level:level.value,note:desc.value,photo,photoAt,gpsConsent:useGPS.checked};
+   const finish=(coords=null)=>{if(closed||!form.isConnected)return;locating=false;refresh();const next=makeParkingRecord({...draft,coords,at:Date.now()});if(!next){location.textContent='Enter a parking description or choose GPS to mark your spot.';return;}if(ctx.save(PARK,next)){ctx.toast('Parking spot marked locally.');render();}else ctx.toast('Storage unavailable or full. Try saving without a photo.');};
+   if(!useGPS.checked){finish();return;}
+   if(!navigator.geolocation){location.textContent='GPS unavailable. Uncheck GPS and use a parking description.';return;}
+   locating=true;refresh();location.textContent='Waiting for your one-time location permission…';
+   navigator.geolocation.getCurrentPosition(pos=>{if(closed||!form.isConnected)return;const {latitude,longitude,accuracy}=pos.coords;if(!useGPS.checked){locating=false;refresh();location.textContent='GPS consent removed. Mark again without GPS.';return;}if(!validParkingPin(latitude,longitude)){locating=false;refresh();location.textContent='Invalid GPS location returned. Try again or save manually.';return;}finish({lat:latitude,lon:longitude,accuracy,fixAt:pos.timestamp});},()=>{if(closed||!form.isConnected)return;locating=false;refresh();location.textContent='Location unavailable or permission denied. Uncheck GPS and save a description, or try again.';},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+  };b.append(form);panel.append(b,parkingCameraCard(record));
  };
  const renderSafety=()=>{
   panel.append(card(heading('Vehicle safety & alerts','EVFlow cannot confirm whether your EV is locked, moving or protected. The selected vehicle is not connected.')));
-  const checks=[['Live location','Requires a verified vehicle connection and owner permission.'],['Lock status / remote lock','No manufacturer-authorised control connected.'],['Movement and towing alerts','Requires authorised real-time telemetry.'],['Theft / geofence alerts','Requires authorised vehicle location and a configured event source.']];
-  const x=el('div',null,'oc-two');for(const [title,desc] of checks)x.append(card(el('span','NOT CONNECTED','evflow-tag'),el('h3',title),el('p',desc)));panel.append(x,card(el('h3','Use your vehicle’s authorised app or emergency contact'),note('Use official manufacturer services for actual lock/location and security features. In suspected theft or danger, contact local authorities. EVFlow does not dispatch help.'),actions(button('View saved parking spot',()=>{active='parking';render();},true),button('Ask assistance',()=>ctx.showFeature?.('assistance')))));
+  const checks=[['Live location','Requires a verified vehicle connection and owner permission.'],['Lock status / remote lock','No manufacturer-authorised control connected.'],['Movement and towing alerts','Requires authorised real-time telemetry.'],['Theft / unusual activity / geofence alerts','Requires authorised vehicle security-event and location feeds. No monitoring or alert delivery is active.']];
+  const x=el('div',null,'oc-two');for(const [title,desc] of checks)x.append(card(el('span','NOT CONNECTED','evflow-tag'),el('h3',title),el('p',desc)));panel.append(x,parkingCameraCard(ctx.read(PARK,null)),card(el('h3','Use your vehicle’s authorised app or emergency contact'),note('Use official manufacturer services for actual lock/location and security features. In suspected theft or danger, contact local authorities. EVFlow does not dispatch help.'),actions(button('View saved parking spot',()=>{active='parking';render();},true),button('Ask assistance',()=>ctx.showFeature?.('assistance')))));
  };
  const render=()=>{
   disposePreview();disposePreview=()=>{};tabs.replaceChildren();panel.replaceChildren();

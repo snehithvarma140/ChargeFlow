@@ -151,8 +151,32 @@ function renderChargingPlanCTA(page,ctx,profile){
  try{const v=calculateChargingPlan(stored[profile.type]);box.append(el("strong","evop-profile-amount",money(v.selectedCost)+" / month"),el("p","evf-scene-note","Your saved estimate · not a real subscription"));}catch{}
  const c=el("button","evf-action evf-action-primary","Plan my monthly charging");c.type="button";c.onclick=()=>ctx.showFeature?.("charging-plan");box.append(c);page.append(box);
 }
+export function normalizeOwnerPhone(text){
+ const raw=String(text??"").trim();
+ if(!raw)return "";
+ if(!/^[+0-9 ()-]+$/.test(raw))throw Error("Enter a valid 10-digit Indian mobile number.");
+ const compact=raw.replace(/[ ()-]/g,"");
+ if(!/^(?:\+?91)?[6-9][0-9]{9}$/.test(compact))throw Error("Enter a valid 10-digit Indian mobile number.");
+ const local=compact.replace(/^(?:\+?91)(?=[6-9][0-9]{9}$)/,"");
+ if(!/^[6-9][0-9]{9}$/.test(local))throw Error("Enter a valid 10-digit Indian mobile number.");
+ return "+91"+local;
+}
+export function normalizeVehicleRegistration(text){
+ const raw=String(text??"").trim();if(!raw)return "";
+ const cleaned=raw.toUpperCase().replace(/[ -]/g,"");
+ // Typical Indian regional registrations plus BH series; formatting only,
+ // not a government ownership or validity check.
+ if(!/^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{1,4}$/.test(cleaned)&& !/^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$/.test(cleaned))throw Error("Enter a valid-format Indian registration, e.g. AP39AB1234 or 26BH1234AB.");
+ return cleaned;
+}
+export function vehicleRegistrationKey(profile){return [profile?.type??"",profile?.brand??"",profile?.model??""].join(":");}
 export function renderProfile(container,ctx){
- const profile=ctx.getProfile?.(),stored=ctx.read?.(OWNER_KEY,{})??{},owner={name:typeof stored.name==="string"?stored.name.slice(0,60):"",model:typeof stored.model==="string"&&stored.vehicleKey===(profile?.type||"")+":"+(profile?.brand||"")?stored.model.slice(0,60):""};
+ const profile=ctx.getProfile?.(),stored=ctx.read?.(OWNER_KEY,{})??{},registrationKey=vehicleRegistrationKey(profile),owner={
+  name:typeof stored.name==="string"?stored.name.slice(0,60):"",
+  model:typeof stored.model==="string"&&stored.vehicleKey===(profile?.type||"")+":"+(profile?.brand||"")?stored.model.slice(0,60):String(profile?.model??"").slice(0,60),
+  phone:typeof stored.phone==="string"?stored.phone.slice(0,20):"",
+  registration:typeof stored.registration==="string"&&stored.registrationVehicleKey===registrationKey?stored.registration.slice(0,16):""
+ };
  let cleanScene=()=>{};
  const page=el("article","evf-profile");container.append(page);
  const intro=el("section","evf-profile-intro");
@@ -169,11 +193,21 @@ export function renderProfile(container,ctx){
  }
  const name=field("Your name (optional)",owner.name,"e.g. Snehith",60);
  const model=field("Vehicle model (optional)",owner.model,"e.g. "+(profile?.type==="bike"?"Rizta":profile?.type==="auto"?"Apé E-City":profile?.type==="bus"?"Electric city bus":"Nexon EV"),60);
+ const phone=field("Phone number (optional)",owner.phone,"e.g. +91 98765 43210",20);phone.type="tel";phone.inputMode="tel";phone.autocomplete="off";
+ const registration=field((profile?.type==="car"?"Car registration number":"Vehicle registration number")+" (optional)",owner.registration,"e.g. AP39AB1234",16);registration.autocapitalize="characters";registration.spellcheck=false;registration.autocomplete="off";
+ const validation=el("p","evop-status");validation.setAttribute("role","alert");form.append(validation);
  const save=el("button","evf-action evf-action-primary","Save profile");save.type="submit";
  const edit=el("button","evf-action","Change vehicle");edit.type="button";edit.onclick=()=>ctx.editVehicle?.();
  const actions=el("div","evf-form-actions");actions.append(save,edit);form.append(actions);
- form.onsubmit=ev=>{ev.preventDefault();const data={name:name.value.trim(),model:model.value.trim(),vehicleKey:(profile?.type||"")+":"+(profile?.brand||"")};if(ctx.save?.(OWNER_KEY,data)===false){ctx.toast?.("Profile could not be saved on this device.");return;}title.textContent=data.name||"My EV profile";avatar.textContent=(data.name.slice(0,1).toUpperCase()||"⚡");ctx.toast?.("Profile saved on this device.");};
- intro.append(form,el("p","evf-profile-privacy","Stored on this device only. No phone number, vehicle registration or telemetry is needed."));
+ form.onsubmit=ev=>{
+  ev.preventDefault();validation.textContent="";
+  try{
+   const data={name:name.value.trim(),model:model.value.trim(),vehicleKey:(profile?.type||"")+":"+(profile?.brand||""),phone:normalizeOwnerPhone(phone.value),registration:normalizeVehicleRegistration(registration.value),registrationVehicleKey:registrationKey};
+   if(ctx.save?.(OWNER_KEY,data)===false)throw Error("Profile could not be saved on this device.");
+   phone.value=data.phone;registration.value=data.registration;title.textContent=data.name||"My EV profile";avatar.textContent=(data.name.slice(0,1).toUpperCase()||"⚡");ctx.toast?.("Profile saved on this device.");
+  }catch(err){validation.textContent=err.message;}
+ };
+ intro.append(form,el("p","evf-profile-privacy","Optional contact and registration details stay in this device’s browser storage, not in analytics, AI requests or a vehicle registry. They are editable and removed on sign-out. Leave them blank on shared devices."));
  page.append(intro);
  const bookings=ctx.getBookings?.()??[],spent=chargingActivity(bookings,Date.now(),profile?.type??"car");
  const stats=el("section","evf-stat-section");

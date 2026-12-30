@@ -1,6 +1,7 @@
 import {careMatches} from './care.mjs';
 import {distanceKm} from './ev.mjs';
 import {aiCategory,browserCategory,scrubIssue} from './assist-ai.mjs';
+import {renderEVChat} from './ev-chat.mjs';
 
 const EMERGENCY_SOURCE='https://www.mha.gov.in/scheme/dial-112-emergency-response-support-system-erss';
 const TATA_NEXON='https://ev.tatamotors.com/content/dam/tml/ev/pdf/owners-manual/nexon-ev-owner-manual.pdf';
@@ -446,5 +447,6 @@ export function renderAssistance(container,ctx){
   renderResult(local);renderAIOptions(symptom,local);
   response.scrollIntoView({behavior:'smooth',block:'start'});
  };
- return ()=>{closed=true;generation++;aiSequence++;aiController?.abort();speaker?.stop();speaker=null;dictation.cancel();if(imageURL)URL.revokeObjectURL(imageURL);imageURL=null;file=null;};
+ const cleanupChat=renderEVChat(container,ctx,{triageIssue,manufacturerSource,applyAIClassification,openIssue:value=>{if(value)details.value=String(value).slice(0,500);details.focus();details.scrollIntoView({behavior:'smooth',block:'center'});}});
+ return ()=>{cleanupChat();closed=true;generation++;aiSequence++;aiController?.abort();speaker?.stop();speaker=null;dictation.cancel();if(imageURL)URL.revokeObjectURL(imageURL);imageURL=null;file=null;};
 }

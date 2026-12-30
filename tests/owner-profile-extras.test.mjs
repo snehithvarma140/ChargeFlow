@@ -26,3 +26,32 @@ test("partnership request is a local draft only",()=>{
  assert.deepEqual(draft,{kind:"software",area:"Rajahmundry",detail:"A charger software integration.",createdAt:123,demo:true,status:"local-draft"});
  assert.throws(()=>preparePartnershipDraft({kind:"station",area:"",detail:"Need"}));
 });
+
+test("commercial map never reports availability from static listings, demos or stale operator status",async()=>{
+ const {driverStationAvailability,illustrativePickupZones}=await import("../public/commercial.mjs");
+ const now=1000000;
+ assert.equal(driverStationAvailability({status:"available"},now).state,"unknown");
+ assert.equal(driverStationAvailability({availability:{source:"operator-integration",status:"available",verified:false,checkedAt:now}},now).state,"unknown");
+ assert.equal(driverStationAvailability({availability:{source:"operator-integration",status:"available",verified:true,checkedAt:now-360000}},now).state,"unknown");
+ assert.equal(driverStationAvailability({availability:{source:"operator-integration",status:"available",verified:true,checkedAt:now-1000}},now).state,"available");
+ assert.equal(driverStationAvailability({availability:{source:"operator-integration",status:"busy",verified:true,checkedAt:now}},now).state,"busy");
+ const zones=illustrativePickupZones({lat:17,lon:81.8});assert.equal(zones.length,3);assert.ok(zones.every(z=>z.demo===true&&z.name.startsWith("Example zone")));
+});
+test("optional owner phone and registration normalize common Indian formats without contacting a registry",async()=>{
+ const {normalizeOwnerPhone,normalizeVehicleRegistration,vehicleRegistrationKey}=await import("../public/profile.mjs");
+ assert.equal(normalizeOwnerPhone(""),"");assert.equal(normalizeOwnerPhone("+91 98765-43210"),"+919876543210");
+ assert.throws(()=>normalizeOwnerPhone("1234"),/mobile/);
+ assert.equal(normalizeVehicleRegistration("ap 39 ab 1234"),"AP39AB1234");
+ assert.equal(normalizeVehicleRegistration("26 bh 1234 ab"),"26BH1234AB");
+ assert.throws(()=>normalizeVehicleRegistration("abc123"),/registration/);
+ assert.notEqual(vehicleRegistrationKey({type:"car",brand:"MG",model:"ZS"}),vehicleRegistrationKey({type:"car",brand:"MG",model:"Comet"}));
+});
+
+test("curated transit anchors are actual sourced locations, limited to the current map vicinity",async()=>{
+ const {nearbyTransitPickupPoints}=await import("../public/commercial.mjs");
+ const r=nearbyTransitPickupPoints({lat:17.0005,lon:81.804});
+ assert.equal(r.length,2);assert.ok(r.every(p=>p.source.startsWith("https://www.openstreetmap.org/node/")));
+ const k=nearbyTransitPickupPoints({lat:16.9891,lon:82.2475});
+ assert.equal(k.length,2);assert.ok(k.every(p=>p.name.includes("Kakinada")));
+ assert.deepEqual(nearbyTransitPickupPoints({lat:12.9716,lon:77.5946}),[]);
+});

@@ -20,3 +20,12 @@ test('owner onboarding and floating assistance do not expose operator privileges
  assert.match(app,/featureBlock\("care"/);assert.match(app,/featureBlock\("explore"/);assert.match(app,/renderCommercialDrivers/);assert.doesNotMatch(app,/featureBlock\("assistance"/);
  assert.match(html,/id="map"/);
 });
+test('welcome is viewport-contained and vehicle selection uses dropdowns',()=>{
+ const html=readFileSync(new URL('../public/onboarding.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('../public/onboarding.css',import.meta.url),'utf8');
+ assert.match(html,/box.dataset.stage=stage/);
+ assert.match(html,/onboard-primary onboard-start/);
+ assert.match(html,/typeSelect.setAttribute\('aria-label','Vehicle type'\)/);
+ assert.match(html,/modelSelect.setAttribute\('aria-label','Vehicle model'\)/);
+ assert.match(css,/data-stage=welcome\]\{overflow:hidden\}/);
+ assert.match(css,/height:100dvh/);
+});

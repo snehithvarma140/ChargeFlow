@@ -10,7 +10,7 @@ export function snapshotStations(lat,lon,radius=15000){
 export async function getStations(lat,lon,radius=15000) {
  if(!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(radius)||Math.abs(lat)>90||Math.abs(lon)>180||radius<1000||radius>25000) throw Error("Invalid location or search radius.");
  const recorded=mergeExtra(snapshotStations(lat,lon,radius),{lat,lon},radius/1000);
- if(recorded.length) return {stations:recorded,source:snapshot.source+" + public operator listings",sourceUrl:snapshot.sourceUrl,fetchedAt:snapshot.retrievedAt,coverage:snapshot.snapshotLabel,occupancy:"Unknown — no operator connection",snapshot:true,cached:false};
+ if(recorded.length) return {stations:recorded,source:snapshot.source+" + public operator listings",sourceUrl:snapshot.sourceUrl,fetchedAt:snapshot.retrievedAt,dataAsOf:snapshot.dataAsOf,coverage:snapshot.snapshotLabel,occupancy:"Unknown — no operator connection",snapshot:true,cached:false};
  const key=[lat.toFixed(3),lon.toFixed(3),radius].join(",");
  const cached=cache.get(key);if(cached&&Date.now()-cached.time<ttl)return {...cached.result,cached:true};
  const query=`[out:json][timeout:18];nwr["amenity"="charging_station"](around:${Math.round(radius)},${lat.toFixed(5)},${lon.toFixed(5)});out center meta;`;

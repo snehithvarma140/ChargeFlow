@@ -3,21 +3,50 @@
 export const MARKET_KEY="cf-marketplace-v1";
 const CITIES=["Rajahmundry","Kakinada","Visakhapatnam","Vijayawada","Other area"];
 const TYPES=[["car","Car / SUV"],["bike","Bike / scooter"],["auto","Auto / e-rickshaw"],["bus","Bus"]];
-const PHOTO="/assets/evflow-story/drive.webp";
-const asset=(type)=>type==="car"?PHOTO:null;
+import {MARKET_PHOTOS} from "./marketplace-photos.mjs";
 const sample=Object.freeze([
- {id:"new-zs",kind:"new",type:"car",title:"MG ZS EV",city:"Rajahmundry",price:1800000,features:["Electric SUV","Dealer inquiry","Ask about battery warranty"]},
- {id:"new-comet",kind:"new",type:"car",title:"MG Comet EV",city:"Kakinada",price:750000,features:["Compact city EV","Dealer inquiry","Check charging options"]},
- {id:"new-bike",kind:"new",type:"bike",title:"Electric city scooter",city:"Visakhapatnam",price:120000,features:["Two-wheeler","City commuting","Verify battery terms"]},
- {id:"new-auto",kind:"new",type:"auto",title:"Electric passenger auto",city:"Vijayawada",price:350000,features:["Commercial EV","Passenger transport","Verify charging inlet"]},
- {id:"part-mats",kind:"parts",type:"car",title:"All-weather floor mats",city:"Rajahmundry",price:2600,features:["Accessory","Check model-specific fit","Professional fitting optional"]},
- {id:"part-tyre",kind:"parts",type:"car",title:"EV-rated tyre",city:"Kakinada",price:6800,features:["Replacement part","Confirm size and load rating","Qualified fitting recommended"]},
- {id:"part-cable",kind:"parts",type:"car",title:"Charging cable",city:"Visakhapatnam",price:8500,features:["Charging accessory","Verify connector and rating","Manufacturer-approved only"]},
- {id:"used-zs",kind:"used",type:"car",title:"MG ZS EV · 2022",city:"Rajahmundry",price:1250000,features:["Illustrative 32,000 km","Battery report required","Ownership check pending"]},
- {id:"used-bike",kind:"used",type:"bike",title:"Electric scooter · 2024",city:"Kakinada",price:65000,features:["Illustrative 9,000 km","Battery assessment pending","Service history to check"]},
- {id:"rent-zs",kind:"rent",type:"car",title:"Electric SUV",city:"Rajahmundry",hour:450,day:3500,features:["Self-drive example","5 seats, illustrative","Charging extra · demo"]},
- {id:"rent-bike",kind:"rent",type:"bike",title:"Electric city scooter",city:"Visakhapatnam",hour:80,day:550,features:["City use example","Two-wheeler","Helmet availability to verify"]},
- {id:"rent-auto",kind:"rent",type:"auto",title:"Electric passenger auto",city:"Vijayawada",hour:180,day:1200,features:["Commercial rental example","Verify permit and insurance","Confirm charger compatibility"]}
+ {id:"new-zs",kind:"new",type:"car",photo:"mg-zs",title:"MG ZS EV",city:"Rajahmundry",price:1800000,features:["Electric SUV","Dealer inquiry","Ask about battery warranty"]},
+ {id:"new-comet",kind:"new",type:"car",photo:"mg-comet",title:"MG Comet EV",city:"Kakinada",price:750000,features:["Compact city EV","Dealer inquiry","Check charging options"]},
+ {id:"new-nexon",kind:"new",type:"car",photo:"tata-nexon",title:"Tata Nexon EV",city:"Visakhapatnam",price:1450000,features:["Electric compact SUV","Confirm battery variant","Ask about charging warranty"]},
+ {id:"new-punch",kind:"new",type:"car",photo:"tata-punch",title:"Tata Punch EV",city:"Vijayawada",price:1100000,features:["Compact electric SUV","Ask about model variants","Check daily range needs"]},
+ {id:"new-tiago",kind:"new",type:"car",photo:"tata-tiago",title:"Tata Tiago EV",city:"Rajahmundry",price:850000,features:["Electric hatchback","City commuting","Verify battery capacity"]},
+ {id:"new-curvv",kind:"new",type:"car",photo:"tata-curvv",title:"Tata Curvv EV",city:"Kakinada",price:1800000,features:["Electric coupe SUV","Compare variants","Confirm charging capability"]},
+ {id:"new-be6",kind:"new",type:"car",photo:"mahindra-be6",title:"Mahindra BE 6",city:"Vijayawada",price:2100000,features:["Electric SUV","Compare battery packs","Verify model availability"]},
+ {id:"new-xuv400",kind:"new",type:"car",photo:"mahindra-xuv400",title:"Mahindra XUV400",city:"Visakhapatnam",price:1550000,features:["Electric SUV","Model inquiry","Verify current availability"]},
+ {id:"new-atto3",kind:"new",type:"car",photo:"byd-atto3",title:"BYD Atto 3",city:"Rajahmundry",price:2800000,features:["Electric SUV","Dealer inquiry","Verify battery and warranty"]},
+ {id:"new-seal",kind:"new",type:"car",photo:"byd-seal",title:"BYD Seal",city:"Visakhapatnam",price:4500000,features:["Electric sedan","Compare drivetrain variants","Ask about service coverage"]},
+ {id:"new-ioniq5",kind:"new",type:"car",photo:"hyundai-ioniq5",title:"Hyundai IONIQ 5",city:"Vijayawada",price:4600000,features:["Electric crossover","Dealer inquiry","Confirm connector and range"]},
+ {id:"new-ev6",kind:"new",type:"car",photo:"kia-ev6",title:"Kia EV6",city:"Kakinada",price:6200000,features:["Electric crossover","Compare model variants","Confirm current model availability"]},
+ {id:"new-ev9",kind:"new",type:"car",photo:"kia-ev9",title:"Kia EV9",city:"Visakhapatnam",price:12000000,features:["Large electric SUV","Dealer inquiry","Verify seating configuration"]},
+ {id:"new-harrier",kind:"new",type:"car",photo:"tata-harrier",title:"Tata Harrier EV",city:"Rajahmundry",price:2200000,features:["Electric SUV","Dealer inquiry","Verify current variant availability"]},
+ {id:"new-xev",kind:"new",type:"car",photo:"mahindra-xev",title:"Mahindra XEV 9e",city:"Kakinada",price:2400000,features:["Electric coupe SUV","Compare battery packs","Check charging capability"]},
+ {id:"new-creta",kind:"new",type:"car",photo:"hyundai-creta",title:"Hyundai Creta Electric",city:"Visakhapatnam",price:1900000,features:["Electric SUV","Compare model variants","Confirm range and warranty"]},
+ {id:"new-cyberster",kind:"new",type:"car",photo:"mg-cyberster",title:"MG Cyberster",city:"Vijayawada",price:null,features:["Electric sports car","Dealer inquiry","Verify model and delivery availability"]},
+ {id:"new-sealion",kind:"new",type:"car",photo:"byd-sealion",title:"BYD Sealion 7",city:"Rajahmundry",price:null,features:["Electric SUV","Compare drivetrain variants","Request current dealer quotation"]},
+ {id:"new-xc40",kind:"new",type:"car",photo:"volvo-xc40",title:"Volvo XC40 Recharge / EX40",city:"Visakhapatnam",price:null,features:["Electric SUV model reference","Verify current naming and model year","Request dealer quotation"]},
+ {id:"new-y",kind:"new",type:"car",photo:"tesla-model-y",title:"Tesla Model Y",city:"Vijayawada",price:null,features:["Electric crossover","International model reference","Confirm current India specification and availability"]},
+ {id:"new-bike",kind:"new",type:"bike",photo:"bajaj-chetak",title:"Bajaj Chetak electric",city:"Visakhapatnam",price:120000,features:["Electric two-wheeler","City commuting","Verify battery terms"]},
+ {id:"new-auto",kind:"new",type:"auto",photo:"auto-rickshaw",title:"Electric passenger rickshaw",city:"Vijayawada",price:null,features:["Commercial EV category","Passenger transport","Confirm model and charging inlet"]},
+ {id:"part-mats",kind:"parts",type:"car",photo:"part-mats",title:"All-weather floor mats",city:"Rajahmundry",price:2600,features:["Accessory","Check model-specific fit","Professional fitting optional"]},
+ {id:"part-tyre",kind:"parts",type:"car",photo:"part-tyres",title:"Replacement tyres",city:"Kakinada",price:6800,features:["Confirm EV-compatible size and load rating","Reference tyre photograph","Qualified fitting recommended"]},
+ {id:"part-cable",kind:"parts",type:"car",photo:"part-cable",title:"Type 2 charging cable",city:"Visakhapatnam",price:8500,features:["Charging accessory","Verify connector and rating","Manufacturer-approved only"]},
+ {id:"part-brakes",kind:"parts",type:"car",photo:"part-brakes",title:"Replacement brake components",city:"Vijayawada",price:null,features:["Replacement braking components","Match vehicle specification","Qualified fitting required"]},
+ {id:"part-wipers",kind:"parts",type:"car",photo:"part-wiper",title:"Windshield wiper blades",city:"Rajahmundry",price:1200,features:["Visibility accessory","Check blade lengths and fittings","Verify model compatibility"]},
+ {id:"part-dashcam",kind:"parts",type:"car",photo:"part-dashcam",title:"Vehicle dash camera",city:"Kakinada",price:4500,features:["Driving accessory","Check mount and power supply","Avoid blocking driver visibility"]},
+ {id:"part-ccs",kind:"parts",type:"car",photo:"part-ccs",title:"CCS2 charging connector",city:"Visakhapatnam",price:null,features:["DC charging equipment reference","Verify connector and rating","Qualified service only"]},
+ {id:"part-battery",kind:"parts",type:"car",photo:"part-battery",title:"EV traction battery pack",city:"Vijayawada",price:null,features:["High-voltage component","Manufacturer specification essential","Authorised technician assessment required"]},
+ {id:"part-axle",kind:"parts",type:"car",photo:"part-axle",title:"Electric drive unit",city:"Rajahmundry",price:null,features:["Motor, inverter and reduction unit reference","OEM compatibility required","Qualified service only"]},
+ {id:"part-jack",kind:"parts",type:"car",photo:"part-jack",title:"Vehicle jack and spare wheel",city:"Kakinada",price:3500,features:["Emergency accessory","Verify approved lifting points and rating","Follow vehicle handbook"]},
+ {id:"used-zs",kind:"used",type:"car",photo:"mg-zs",title:"MG ZS EV · 2022",city:"Rajahmundry",price:1250000,features:["Illustrative 32,000 km","Battery report required","Ownership check pending"]},
+ {id:"used-nexon",kind:"used",type:"car",photo:"tata-nexon",title:"Tata Nexon EV",city:"Kakinada",price:880000,features:["Example second-hand inquiry","Verify year and odometer","Battery assessment pending"]},
+ {id:"used-tiago",kind:"used",type:"car",photo:"tata-tiago",title:"Tata Tiago EV",city:"Visakhapatnam",price:650000,features:["Example second-hand inquiry","Inspect service records","Check ownership documents"]},
+ {id:"used-xuv400",kind:"used",type:"car",photo:"mahindra-xuv400",title:"Mahindra XUV400",city:"Vijayawada",price:1050000,features:["Example second-hand inquiry","Verify battery and range","Ownership check required"]},
+ {id:"used-bike",kind:"used",type:"bike",photo:"bajaj-chetak",title:"Bajaj Chetak electric",city:"Kakinada",price:65000,features:["Illustrative 9,000 km","Battery assessment pending","Service history to check"]},
+ {id:"rent-zs",kind:"rent",type:"car",photo:"mg-zs",title:"MG ZS EV · rental example",city:"Rajahmundry",hour:450,day:3500,features:["Self-drive example","Electric SUV","Charging extra · demo"]},
+ {id:"rent-comet",kind:"rent",type:"car",photo:"mg-comet",title:"MG Comet EV · rental example",city:"Kakinada",hour:280,day:2000,features:["Urban rental example","Compact electric car","Verify rental terms"]},
+ {id:"rent-nexon",kind:"rent",type:"car",photo:"tata-nexon",title:"Tata Nexon EV · rental example",city:"Visakhapatnam",hour:380,day:2900,features:["Self-drive example","Electric SUV","Verify insurance and charging policy"]},
+ {id:"rent-bike",kind:"rent",type:"bike",photo:"bajaj-chetak",title:"Bajaj Chetak electric · rental example",city:"Visakhapatnam",hour:80,day:550,features:["City use example","Two-wheeler","Helmet availability to verify"]},
+ {id:"rent-auto",kind:"rent",type:"auto",photo:"auto-rickshaw",title:"Electric rickshaw · rental example",city:"Vijayawada",hour:180,day:1200,features:["Commercial rental example","Verify permit and insurance","Confirm charger compatibility"]}
 ]);
 export const marketSamples=()=>sample.map(x=>({...x,features:[...x.features]}));
 const blank=()=>({listings:[],requests:[]});
@@ -53,22 +82,15 @@ function input(name,value="",type="text",required=true){const el=make("input");e
 function select(name,pairs,value){const el=make("select");el.name=name;for(const item of pairs){const [key,label]=Array.isArray(item)?item:[item,item];const opt=make("option",label);opt.value=key;el.append(opt);}if(value!=null)el.value=value;return el;}
 function status(text){return make("span",text,"market-badge");}
 function currentCity(ctx){const o=ctx.getOrigin?.();const v=String(o?.name||"");return CITIES.find(c=>c!=="Other area"&&v.toLowerCase().includes(c.toLowerCase()))||"";}
-// Inline original symbols for non-car vehicles / parts. They are deliberately
-// category illustrations rather than misleading model photographs.
-function icon(type){
- const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 240 120");svg.setAttribute("aria-hidden","true");
- const add=(tag,attrs)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);svg.append(n);};
- if(type==="bike"){add("circle",{cx:62,cy:87,r:22,fill:"#142b22",stroke:"#6fcc9b","stroke-width":4});add("circle",{cx:176,cy:87,r:22,fill:"#142b22",stroke:"#6fcc9b","stroke-width":4});add("path",{d:"M62 86L89 47L146 47L176 87M103 86L134 43L157 31M142 30H172M62 85H139",fill:"none",stroke:"#a2efd0","stroke-width":8,"stroke-linecap":"round","stroke-linejoin":"round"});add("rect",{x:91,y:46,width:46,height:28,rx:7,fill:"#459f71"});}
- else if(type==="auto"){add("path",{d:"M50 84V45Q50 22 75 22H160L191 54V84Z",fill:"#3d9770",stroke:"#95efb8","stroke-width":3});add("path",{d:"M73 33H146L173 51H73Z",fill:"#163b35"});add("circle",{cx:82,cy:91,r:17,fill:"#0c241b",stroke:"#a2efd0","stroke-width":3});add("circle",{cx:172,cy:91,r:17,fill:"#0c241b",stroke:"#a2efd0","stroke-width":3});}
- else if(type==="part"){add("rect",{x:81,y:38,width:78,height:49,rx:10,fill:"#409a6e",stroke:"#9af7be","stroke-width":4});add("path",{d:"M96 38V25M143 38V25M121 49L106 67H120L112 80L137 58H123Z",stroke:"#e7fff0",fill:"#e7fff0","stroke-width":3,"stroke-linecap":"round"});}
- else {add("path",{d:"M35 84V55L67 48L85 25H154L182 49L207 56V84Z",fill:"#3d9770",stroke:"#95efb8","stroke-width":3});add("path",{d:"M77 49L91 32H148L170 49Z",fill:"#183e33"});add("circle",{cx:70,cy:87,r:17,fill:"#0c241b",stroke:"#a2efd0","stroke-width":3});add("circle",{cx:177,cy:87,r:17,fill:"#0c241b",stroke:"#a2efd0","stroke-width":3});}
- return svg;
-}
+// Each catalog card uses a licensed photograph of the named model or
+// component category, never a generated illustration or a stock claim.
 function image(item){
- const frame=make("div",null,"market-image");
- const mg=item.title.startsWith("MG ZS")||item.id==="rent-zs";
- if(item.kind!=="parts"&&mg&&asset(item.type)){const img=make("img");img.src=PHOTO;img.alt="Illustration of a similar electric SUV, not this actual listing";img.loading="lazy";frame.append(img,make("small","Concept image · not an actual listing photograph","market-image-caption"));}
- else {frame.append(icon(item.kind==="parts"?"part":item.type),make("small","Category illustration","market-image-caption"));}
+ const frame=make("figure",null,"market-image"),photo=MARKET_PHOTOS[item.photo];
+ const fallback=()=>{frame.replaceChildren(make("p","Reference photo unavailable","market-photo-unavailable"));};
+ if(!photo){fallback();return frame;}
+ const img=make("img");img.src="/assets/marketplace/"+photo.file;img.alt="Reference photograph: "+item.title;img.loading="lazy";img.decoding="async";img.addEventListener("error",fallback,{once:true});
+ const caption=make("figcaption",null,"market-image-caption"),link=make("a","Photo credit · "+photo.license);link.href=photo.source;link.target="_blank";link.rel="noopener noreferrer";link.title=photo.author+" · "+photo.license;
+ caption.append(link);frame.append(img,caption);
  return frame;
 }
 function listingForm(root,ctx,onDone,existing=null){
@@ -105,7 +127,7 @@ function requestCard(item,ctx,root,onDone){
  const box=make("article",null,"market-card");
  box.append(image(item));
  const content=make("div",null,"market-card-content");
- content.append(status("ILLUSTRATIVE DEMO"),make("h3",item.title),make("p",item.city,"market-location"));
+ content.append(status("REFERENCE CATALOG · DEMO"),make("h3",item.title),make("p","Example area: "+item.city,"market-location"));
  const feats=make("ul",null,"market-specs");for(const f of item.features)feats.append(make("li",f));content.append(feats);
  let estimate=()=>null;
  if(item.kind==="rent"){
@@ -115,7 +137,7 @@ function requestCard(item,ctx,root,onDone){
   const total=make("output");total.setAttribute("aria-live","polite");estimate=()=>rentalEstimate(item,unit.value,duration.value);
   const refresh=()=>{duration.max=unit.value==="hour"?24:30;const quote=estimate();total.textContent=quote?"Sample total: "+money(quote.total):"Enter a valid duration.";};unit.onchange=refresh;duration.oninput=refresh;refresh();
   range.append(field("Duration unit",unit),field("Duration",duration));content.append(range,total);
- }else content.append(make("strong",money(item.price),"market-price"),make("small","Illustrative price, not a dealer quotation."));
+ }else content.append(make("strong",Number.isFinite(item.price)?money(item.price):"Quote required","market-price"),make("small",Number.isFinite(item.price)?"Sample price, not a dealer quotation.":"Ask a qualified provider for a model-specific quote."));
  const action=button(item.kind==="rent"?"Save demo rental request":"Save demo inquiry",()=>{
    let quote=null;if(item.kind==="rent"&&(quote=estimate())===null){ctx.toast("Choose a valid rental duration.");return;}
    const state=load(ctx);if(state.requests.length>=100){ctx.toast("Remove an old request before saving another.");return;}
@@ -128,8 +150,8 @@ export function renderExplore(container,ctx,selection={}){
  const root=make("section",null,"market-module"),body=make("div"),tabs=make("div",null,"market-tabs");
  const groups=[["buy","Buy"],["used","2nd hand"],["rent","Rent"],["sale","Sale"]];
  let tab=groups.some(([k])=>k===selection.tab)?selection.tab:"buy",buyKind="new",location="",query="";
- intro(root,"EVFLOW · MARKETPLACE","Explore EVs","Discover vehicles, parts and rental options in a clearly labeled sample marketplace. Save inquiries and vehicle offers privately.");
- const tools=make("div",null,"market-toolbar"),city=select("market-city",[["","All sample areas"],...CITIES.filter(x=>x!=="Other area")],currentCity(ctx)),search=input("market-query","","search",false);search.placeholder="Search vehicles or accessories";search.setAttribute("aria-label","Search marketplace");
+ intro(root,"EVFLOW · MARKETPLACE","Explore EVs","Browse real vehicle and automotive component reference photos. Prices, rental terms and AP example areas are demonstration data, not confirmed offers. Save inquiries privately.");
+ const tools=make("div",null,"market-toolbar"),city=select("market-city",[["","All sample areas"],...CITIES.filter(x=>x!=="Other area")],""),search=input("market-query","","search",false);search.placeholder="Search vehicles or accessories";search.setAttribute("aria-label","Search marketplace");
  city.setAttribute("aria-label","Filter by sample area");location=city.value;
  tools.append(search,city,button("My requests & drafts ↗",()=>ctx.showFeature("market-management"),"market-button"));
  const update=()=>{body.replaceChildren();for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.dataset.tab===tab));
@@ -141,14 +163,14 @@ export function renderExplore(container,ctx,selection={}){
   }
   const kind=tab==="buy"?buyKind:tab;const grid=make("div",null,"market-grid");
   const visible=sample.filter(x=>x.kind===kind&&(!location||x.city===location)&&(!query||[x.title,x.city,x.type,...x.features].join(" ").toLowerCase().includes(query)));
-  body.append(make("p",visible.length+" illustrative "+(visible.length===1?"result":"results")+" · availability, compatibility and prices are not verified.","market-note"));
+  body.append(make("p",visible.length+" catalog "+(visible.length===1?"result":"results")+" · genuine model / component reference photographs, not actual stock or listings.","market-note"));
   for(const item of visible)requestCard(item,ctx,grid);
   if(!visible.length){const empty=make("div","No sample matches. Explore all areas or change your search.","evflow-empty");empty.append(button("Show all sample areas",()=>{location="";city.value="";query="";search.value="";update();}));body.append(empty);}
   else body.append(grid);
  };
  for(const [key,label] of groups){const b=button(label,()=>{tab=key;update();},"market-tab");b.dataset.tab=key;tabs.append(b);}
  city.onchange=()=>{location=city.value;update();};search.oninput=()=>{query=search.value.trim().toLowerCase();update();};
- root.append(tabs,tools,body);container.append(root);update();
+ const legal=make("a","Photo credits & licenses","market-legal");legal.href="/marketplace-photo-credits.html";legal.target="_blank";legal.rel="noopener noreferrer";root.append(tabs,tools,body,legal);container.append(root);update();
 }
 export function renderMarketManagement(container,ctx){
  const root=make("section",null,"market-module"),content=make("div");
@@ -162,7 +184,7 @@ export function renderMarketManagement(container,ctx){
    const row=make("div",null,"market-actions");row.append(button("Edit draft",()=>{content.replaceChildren();listingForm(content,ctx,draw,listing);}),button("Remove draft",()=>{if(!window.confirm("Remove this local vehicle offer?"))return;const latest=load(ctx);latest.listings=latest.listings.filter(x=>x.id!==listing.id);if(save(ctx,latest))draw();}));card.append(row);content.append(card);}
   content.append(make("h2","My saved inquiries & rental requests","market-heading"));
   if(!state.requests.length)content.append(make("div","No inquiries or rental requests saved. Browse Explore EVs to try the workflow.","evflow-empty"));
-  for(const request of state.requests){const card=make("article",null,"market-record");card.append(status(request.status==="cancelled"?"ARCHIVED":"LOCAL DRAFT · NOT SENT"),make("h3",String(request.title||"Vehicle inquiry")),make("p",String(request.city||"")+" · "+(request.kind==="rent"?"Rental request":"Purchase inquiry")),make("strong",money(request.quote?.total??0)+" sample total"));if(request.kind==="rent"&&request.quote)card.append(make("p",String(request.quote.count)+" "+String(request.quote.unit)+"(s) · illustrative rate"));
+  for(const request of state.requests){const card=make("article",null,"market-record");card.append(status(request.status==="cancelled"?"ARCHIVED":"LOCAL DRAFT · NOT SENT"),make("h3",String(request.title||"Vehicle inquiry")),make("p",String(request.city||"")+" · "+(request.kind==="rent"?"Rental request":"Purchase inquiry")),make("strong",Number.isFinite(request.quote?.total)?money(request.quote.total)+" sample total":"Quote required"));if(request.kind==="rent"&&request.quote)card.append(make("p",String(request.quote.count)+" "+String(request.quote.unit)+"(s) · illustrative rate"));
    const row=make("div",null,"market-actions");if(request.status!=="cancelled")row.append(button("Archive request",()=>{const latest=load(ctx);latest.requests=latest.requests.map(x=>x.id===request.id?{...x,status:"cancelled"}:x);if(save(ctx,latest))draw();}));
    row.append(button("Delete request",()=>{if(!window.confirm("Delete this local request?"))return;const latest=load(ctx);latest.requests=latest.requests.filter(x=>x.id!==request.id);if(save(ctx,latest))draw();}));card.append(row);content.append(card);
   }
