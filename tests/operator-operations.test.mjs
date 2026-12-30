@@ -6,8 +6,8 @@ test('charger grid counts only known quantities and retains unknown directory st
  const rows=listChargerPoints([a,b]);assert.equal(rows[0].knownCount,2);assert.equal(rows[0].examples.length,3);assert.equal(rows[0].unquantified,true);assert.equal(rows[0].station.status,'unknown');assert.equal(rows[1].examples.length,0);
 });
 test('bookings are filtered by selected station and persist stable IDs across filters',()=>{
- const now=Date.UTC(2026,11,30),ab=seedOperatorBookings([a,b],now);const filtered=bookingRows([b],{seedBookings:ab},now);assert.equal(filtered.length,2);assert.equal(filtered[0].stationId,b.id);assert.ok(filtered[0].id.startsWith('DEMO-'));assert.equal(bookingRows([b],{},now)[0].id,filtered[0].id);
- assert.equal(bookingRows([b],{seedBookings:seedOperatorBookings([a],now)},now).length,2);
+ const now=Date.UTC(2026,11,30),ab=seedOperatorBookings([a,b],now);const filtered=bookingRows([b],{seedBookings:ab},now);assert.equal(filtered.length,11);assert.equal(filtered[0].stationId,b.id);assert.ok(filtered[0].id.startsWith('DEMO-'));assert.equal(bookingRows([b],{},now)[0].id,filtered[0].id);
+ assert.equal(bookingRows([b],{seedBookings:seedOperatorBookings([a],now)},now).length,11);
  assert.equal(bookingRows([],{},now).length,0);
 });
 test('booking lifecycle prevents duplicate completion and charges snapshotted tariff only',()=>{
@@ -24,7 +24,7 @@ test('monthly example data is deterministic by period and selected site and neve
  const completed={status:'completed',energy:10,tariff:20};const y=operatorMonthly([a],'2026-12',[completed],now);assert.equal(y.revenue-x.revenue,200);
 });
 
-import {stationPointSnapshot,previousOperatorMonth,renderOperatorOperations} from '../public/operator-operations.mjs';
+import {stationPointSnapshot,previousOperatorMonth,renderOperatorOperations,operationStations,demoBayPoints} from '../public/operator-operations.mjs';
 test('bay display follows reservation state instead of random occupancy lights',()=>{
  const point=listChargerPoints([a])[0].examples[0];
  const pending={id:'demo-a',stationId:a.id,pointId:point.id,status:'pending',slot:'09:00',energy:10,tariff:18};
@@ -63,4 +63,19 @@ test('booking entry renders animated SVG bays, slots, queue and nested subscript
    assert.ok(nodes.some(n=>n.tagName==='table'));assert.ok(nodes.some(n=>n.textContent==='Monthly activity trend'));
    const removed=new Elem('root');renderOperatorOperations(removed,ctx,'points');assert.equal(removed.children.length,0);
  }finally{globalThis.document=prior;}
+});
+
+test('complete seeded simulation has all four bay states and a populated queue, even for a station with no connector data',()=>{
+ const now=Date.UTC(2026,11,31),rows=seedOperatorBookings([b],now),points=stationPointSnapshot(b,rows);
+ assert.equal(points.length,4);assert.deepEqual(points.map(p=>p.status),['charging','available','reserved','offline']);
+ assert.equal(points[0].queue.length,2);assert.equal(points[3].queue.length,0);assert.ok(points.every(p=>p.illustrative));
+ assert.ok(demoBayPoints(b).every(p=>p.specification==='Fictional sample connector'));
+ assert.equal(rows.filter(r=>r.status==='completed').length,4);assert.ok(summarizeOperatorBookings(rows).total>0);
+ assert.equal(new Set(rows.map(r=>r.id)).size,rows.length);assert.equal(b.connectors.length,0);
+});
+test('fallback scope is fictitious only when there are no real public stations',()=>{
+ const fake={id:'demo-x',name:'Sample hub',demo:true,connectors:[]},bad={id:'bad'};
+ assert.deepEqual(operationStations({stations:[a],demoStations:[fake,bad]}),[a]);
+ assert.deepEqual(operationStations({stations:[],demoStations:[fake,bad]}),[fake]);
+ assert.ok(operatorMonthly(operationStations({stations:[],demoStations:[fake]}),'2026-12').revenue>0);
 });

@@ -1,5 +1,6 @@
 // Operator service and profile demonstration. No connection to owner records,
 // identity credentials, external service providers or actual reservations.
+import {operatorMonthly,bookingRows,getOperatorOps} from './operator-operations.mjs';
 const STATUSES={requested:'Requested',confirmed:'Confirmed',in_progress:'In progress',completed:'Completed',cancelled:'Cancelled'};
 const TRANSITIONS={requested:['confirmed','cancelled'],confirmed:['in_progress','cancelled'],in_progress:['completed','cancelled'],completed:[],cancelled:[]};
 const SERVICE_STATES={available:'Available',limited:'Limited availability',unavailable:'Unavailable'};
@@ -122,7 +123,7 @@ function renderService(root,ctx){
 export function profileDirectorySummary(provider,stations){
  const company=clean(provider,150);
  if(!company||company==='All providers')return {company:null,stationCount:0,connectorCount:0};
- const listed=array(stations).filter(s=>clean(s?.operator,150)===company);
+ const listed=array(stations).filter(s=>s?.demo!==true&&clean(s?.operator,150)===company);
  const connectorCount=listed.reduce((total,s)=>total+array(s.connectors).reduce((sum,c)=>{
   if(!c||typeof c!=='object')return sum;
   const n=Number(c.count);
@@ -130,29 +131,47 @@ export function profileDirectorySummary(provider,stations){
  },0),0);
  return {company,stationCount:listed.length,connectorCount};
 }
+// Use the same synthetic month and locally completed booking examples as the
+// operations reporting module. Never combine this company's data with another.
+export function profileDemoStats(ctx,now=Date.now()){
+ const company=clean(ctx?.provider,150);
+ if(!company||company==='All providers')return null;
+ const listed=array(ctx?.stations).filter(s=>s?.demo!==true&&clean(s?.operator,150)===company&&typeof s.id==='string');
+ const fictional=array(ctx?.demoStations).filter(s=>s?.demo===true&&typeof s.id==='string'&&(!s.operator||clean(s.operator,150)===company));
+ const stations=listed.length?listed:fictional;
+ if(!stations.length)return null;
+ const month=new Date(now).toISOString().slice(0,7),ops=getOperatorOps(ctx.state,company),rows=bookingRows(stations,ops,now);
+ return {...operatorMonthly(stations,month,rows,now),month,stationCount:stations.length,fictional:!listed.length};
+}
 function renderProfile(root,ctx){
- const wrap=el('section',null,'opsvc');root.append(wrap);
- const profile=getProfile(ctx),summary=profileDirectorySummary(ctx.provider,ctx.stations);
+ const wrap=el('section',null,'opsvc opsvc-compact-profile');root.append(wrap);
+ const profile=getProfile(ctx),summary=profileDirectorySummary(ctx.provider,ctx.stations),sample=profileDemoStats(ctx);
  const company=summary.company||'No company selected';
- wrap.append(sectionHeader('Operator profile','Your company-scoped operator workspace. Explore features after reviewing your profile.'));
+ wrap.append(sectionHeader('Operator profile','Your selected company workspace and local operator details.'));
  const hero=card();hero.classList.add('opsvc-profile-card');
  const initials=company.split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'EV';
  const avatar=el('div',initials,'opsvc-avatar'),info=el('div');
- info.append(el('h2',company),el('p',profile.managerLabel),badge('SELECTED COMPANY · READ-ONLY'),badge('UNVERIFIED DEMO PROFILE','caution'));hero.append(avatar,info);wrap.append(hero);
- if(summary.company){
-  wrap.append(stats([['Listed stations',summary.stationCount,'green'],['Listed connector references',summary.connectorCount,'green']]));
-  wrap.append(el('p','These totals are from this company’s public charging directory only. Connector references do not establish live availability or operational access.','opsvc-muted'));
- }else wrap.append(card(heading('No company scope','Choose your own operator company during onboarding to view its listed stations and connectors. Other companies are not included.')));
- const features=card(heading('Operator features','Continue to the charging-network management tools available in this local demonstration.'),actions(btn('Explore features',()=>ctx.navigate?.('features'),'primary')));
- wrap.append(features);
- const account=card(heading('Local manager label','You may personalise the display label for this local workspace. The company selected at onboarding cannot be changed here.'));
+ info.append(el('h2',company),el('p',profile.managerLabel),badge('SELECTED COMPANY · READ-ONLY'),badge('UNVERIFIED DEMO PROFILE','caution'));hero.append(avatar,info);
+ const account=card(heading('Local manager label','Company scope cannot be changed here. A display label is stored locally.'));
  const form=el('form',null,'opsvc-form'),manager=input('text',profile.managerLabel);manager.required=true;manager.maxLength=70;
  const submit=el('button','Save local profile','opsvc-btn primary');submit.type='submit';
  const status=el('p',null,'opsvc-form-status');status.setAttribute('role','status');
  form.append(field('Manager display label (fictional or non-sensitive)',manager),actions(submit),status);
  form.onsubmit=e=>{e.preventDefault();const managerLabel=clean(manager.value,70);if(!managerLabel){status.textContent='Enter a display label.';return;}updateProfile(ctx,{managerLabel});};
- account.append(form);wrap.append(account);
- wrap.append(card(heading('Access and account status','This is an operator demo, not verified company access. Selecting a company does not grant ownership or station-control permission.'),el('p','No bank details, credentials or actual customer data are requested. Your profile label stays on this device.'),actions(btn('Sign out / return to start',()=>ctx.signOut?.(),'primary'))));
+ account.append(form);const top=el('div',null,'opsvc-profile-layout');top.append(hero,account);wrap.append(top);
+ if(summary.company){
+  const directory=card(heading('Public charging directory','Listed records for this company, not live station status.'));
+  directory.append(stats([['Listed stations',summary.stationCount,'green'],['Listed connector references',summary.connectorCount,'green']]));
+  if(!summary.stationCount)directory.append(el('small','No public directory records in the selected scope.'));
+  wrap.append(directory);
+ }else wrap.append(card(heading('No company scope','Select an operator company during onboarding. Other companies are not included.')));
+ if(sample){
+  const activity=card(heading('Monthly sample operations',sample.month+' · seeded examples only; no real charging or financial activity.'));
+  if(sample.fictional)activity.append(badge(sample.stationCount+' FICTIONAL SAMPLE HUBS','caution'));
+  activity.append(stats([['Sample charging sessions',sample.sessions.toLocaleString('en-IN'),'green'],['Sample energy',sample.energy.toLocaleString('en-IN')+' kWh'],['Sample revenue',money(ctx,sample.revenue),'green']]));
+  wrap.append(activity);
+ }
+ const footer=el('div',null,'opsvc-profile-footer');footer.append(el('small','Demo access only. No company verification, station-control permission or account credentials.'),actions(btn('Sign out / return to start',()=>ctx.signOut?.(),'secondary')));wrap.append(footer);
 }
 export function renderOperatorService(root,ctx,section='service'){
  if(section==='profile')return renderProfile(root,ctx);

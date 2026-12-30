@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {OPERATOR_MODULES,directoryFilter,densityCells,normalizeOperatorState,operatorStateKey} from "../public/operator.mjs";
+import {OPERATOR_MODULES,directoryFilter,densityCells,normalizeOperatorState,operatorStateKey,createOperatorDemoStations} from "../public/operator.mjs";
 import {companyIdentity,companyMatches} from "../public/operator-company.mjs";
 import {operatorDirectory} from "../src/stations.mjs";
 import handler from "../api/operator-directory.js";
@@ -13,9 +13,9 @@ test("four numbered modules; profile precedes features; no separate points, offe
  assert.match(app,/onOperator:launchOperator/);assert.match(app,/operatorSession\?\.role==="operator"&&operatorSession\?\.mode==="demo"&&companyIdentity\(operatorSession.company\)/);
  assert.match(app,/mapRoot\.hidden=true;mapRoot\.inert=true/);assert.match(app,/trackingWanted=false;stopWatch/);
  assert.match(html,/id="operator-workspace" class="operator-workspace" hidden inert/);
- assert.match(ops,/navItem\("profile".*?navItem\("features".*?navItem\("map"/);
+ assert.match(ops,/Open operator profile and features/);assert.match(ops,/if\(section==="profile"\)appendFeatureBlocks\(body\)/);assert.doesNotMatch(ops,/navItem\(|renderFeatures\(/);
  assert.doesNotMatch(ops,/op-shortcuts|providerSel|Show other brands|All providers/);
- assert.match(ops,/renderFeatures\(\)/);assert.match(ops,/root.dataset.appearance/);assert.match(ops,/\+new URLSearchParams\(\{company:company.name\}\)/);
+ assert.match(ops,/function appendFeatureBlocks/);assert.match(ops,/root.dataset.appearance/);assert.match(ops,/\+new URLSearchParams\(\{company:company.name\}\)/);
  const ownerMenu=app.slice(app.indexOf("async function renderMenu"),app.indexOf("async function showFeature"));
  assert.doesNotMatch(ownerMenu,/featureBlock\("operator"|launchOperator/);
 });
@@ -68,8 +68,17 @@ test("workspace entry filters an unrelated response row, changes theme and opens
   assert.ok(!root.all(n=>n.textContent.includes("Ather")).length);
   const theme=root.all(n=>n.attrs["aria-label"]==="Operator appearance")[0];theme.value="light";theme.onchange();
   assert.equal(root.dataset.appearance,"light");assert.equal(writes.at(-1)[0],operatorStateKey(companyIdentity("RenEV")));
-  const features=root.all(n=>n.dataset.section==="features")[0];features.onclick();
+  const icon=root.all(n=>n.attrs["aria-label"]==="Open operator profile and features")[0];assert.ok(icon);assert.equal(root.all(n=>n.className==="op-feature-card").length,0);icon.onclick();
+  for(let i=0;i<20&&!root.all(n=>n.className==="op-feature-card").length;i++)await new Promise(r=>setTimeout(r,10));
   assert.equal(root.all(n=>n.className==="op-feature-card").length,4);
   assert.ok(root.all(n=>n.textContent==="Bookings").length);
+  const overlay=root.all(n=>n.id==="op-overlay")[0];assert.equal(overlay.hidden,false);
+  root.all(n=>n.attrs["aria-label"]==="Close operator features")[0].onclick();assert.equal(overlay.hidden,true);assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
  }finally{cleanup?.();Object.assign(globalThis,original);}
+});
+
+test("fictional hubs are explicitly flagged and never masquerade as public directory records",()=>{
+ const samples=createOperatorDemoStations("New Example EV");
+ assert.equal(samples.length,3);assert.ok(samples.every(s=>s.demo===true&&s.operator==="New Example EV"&&!s.sourceUrl&&s.address.includes("Fictional")));
+ assert.equal(operatorDirectory("New Example EV").stations.length,0);
 });

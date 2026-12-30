@@ -70,3 +70,15 @@
 #operator-workspace[data-appearance="light"] .opsvc-badge{background:#e5f3ee;border-color:#a6cabe;color:#245e4d}
 #operator-workspace[data-appearance="light"] .opsvc-badge.caution{background:#fff3d6;border-color:#ddc18a;color:#76500a}
 #operator-workspace[data-appearance="light"] .opsvc-form-status{color:#76500a!important}
+.opsvc-compact-profile{gap:10px}
+.opsvc-compact-profile .opsvc-hero{padding:3px 0 4px}
+.opsvc-compact-profile .opsvc-card{padding:14px;gap:9px}
+.opsvc-profile-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.opsvc-compact-profile .opsvc-form{grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.opsvc-compact-profile .opsvc-stat{padding:11px;gap:5px}
+.opsvc-compact-profile .opsvc-stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
+.opsvc-profile-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.opsvc-profile-footer small{font-size:11px;line-height:1.5;color:var(--svc-muted);flex:1;min-width:min(100%,170px)}
+#operator-workspace[data-appearance="light"] .opsvc-btn.secondary{background:#eef6f2;border-color:#bdcec7;color:#20563e}
+@media(max-width:720px){.opsvc-profile-layout{grid-template-columns:1fr}.opsvc-compact-profile .opsvc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.opsvc-compact-profile .opsvc-card{padding:12px}}
+@media(max-width:400px){.opsvc-compact-profile .opsvc-form{grid-template-columns:1fr}.opsvc-profile-footer{align-items:flex-start}}

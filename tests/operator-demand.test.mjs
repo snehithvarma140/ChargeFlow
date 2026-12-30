@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DEMAND_ZONES,directoryCount,planningEstimate,createDemandDraft,renderOperatorDemand} from '../public/operator-demand.mjs';
+import {DEMAND_ZONES,HEAT_RINGS,heatRadius,directoryCount,planningEstimate,createDemandDraft,renderOperatorDemand} from '../public/operator-demand.mjs';
 
 test('planning zones use explicit examples and consistent mix percentages',()=>{
  assert.equal(DEMAND_ZONES.length,7);
@@ -46,7 +46,11 @@ test('demand entry point works without Leaflet, changes filter, saves local draf
  type.value='Bus';notes.value='Survey demand near bus terminal';
  details.one(n=>n.tag==='button'&&n.textContent==='Save private expansion draft').onclick();
  assert.equal(state.demandRequests.length,1);
- assert.equal(state.demandRequests[0].type,'Bus');
+ assert.equal(root.all(n=>n.textContent==='Use as private draft').length,2);
+ root.one(n=>n.textContent==='Use as private draft').onclick();
+ assert.equal(state.demandRequests.length,2);
+ assert.equal(state.demandRequests[0].zoneId,'rjy');
+ assert.equal(state.demandRequests[1].type,'Bus');
  assert.match(state.demandRequests[0].status,/demo/);
  cleanup();
 });
@@ -56,11 +60,20 @@ test('Leaflet map displays all heat zones with attribution and is removed on cle
   append(...x){this.children.push(...x);}replaceChildren(...x){this.children=x;}setAttribute(k,v){this.attrs[k]=v;}
  }
  const prior=globalThis.window;
- let circles=[],removed=0,attribution='';
- const map={setView(){return this;},invalidateSize(){return this;},remove(){removed++;}},layer={addTo(){return this;},clearLayers(){circles=[];}};
- globalThis.window={L:{map:()=>map,tileLayer:(url,o)=>{attribution=o.attribution;return {addTo:()=>{}};},layerGroup:()=>layer,circle:(position,options)=>{circles.push({position,options});return {addTo(){return this;},bindPopup(){},on(){}};}}};
+ let circles=[],removed=0,attribution='',fit=0,labels=0,handlers=[];
+ const map={setView(){return this;},fitBounds(){fit++;return this;},invalidateSize(){return this;},remove(){removed++;}},layer={addTo(){return this;},clearLayers(){circles=[];}};
+ globalThis.window={L:{map:()=>map,tileLayer:(url,o)=>{attribution=o.attribution;return {addTo:()=>{}};},layerGroup:()=>layer,circle:(position,options)=>{circles.push({position,options});return {addTo(){return this;},bindPopup(){},bindTooltip(){labels++;},on(event,fn){handlers.push(fn);}};}}};
  try{
   const root=new El('div'),cleanup=renderOperatorDemand(root,{el:(...x)=>new El(...x),stations:[],allStations:[],state:{}});
-  assert.equal(circles.length,DEMAND_ZONES.length);assert.match(attribution,/OpenStreetMap/);cleanup();assert.equal(removed,1);
+  assert.equal(circles.length,DEMAND_ZONES.length*HEAT_RINGS.length);
+  assert.equal(labels,DEMAND_ZONES.length);
+  assert.equal(fit,1);assert.match(attribution,/OpenStreetMap/);
+  for(let i=0;i<circles.length;i+=3){
+   assert.ok(circles[i].options.radius>=16000);
+   assert.ok(circles[i].options.radius>circles[i+1].options.radius);
+   assert.ok(circles[i+1].options.fillOpacity<circles[i+2].options.fillOpacity);
+  }
+  assert.ok(heatRadius(DEMAND_ZONES[0],100)>heatRadius(DEMAND_ZONES[0],10));
+  handlers[3]();cleanup();assert.equal(removed,1);
  }finally{globalThis.window=prior;}
 });

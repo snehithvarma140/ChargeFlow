@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {changeOperatorAppointment,cleanOperatorService,demoServiceWorkspace,renderOperatorService,profileDirectorySummary} from '../public/operator-service.mjs';
+import {changeOperatorAppointment,cleanOperatorService,demoServiceWorkspace,renderOperatorService,profileDirectorySummary,profileDemoStats} from '../public/operator-service.mjs';
 test('service sample records are fictional and status workflow is enforced',()=>{
  const {appointments}=demoServiceWorkspace(1000);
  assert.ok(appointments.every(a=>a.demo===true&&a.alias.startsWith('Sample')));
@@ -47,8 +47,8 @@ test('operator service and profile entry points render and update only operator 
   assert.ok(find(root,e=>e.textContent==='Operator profile'));
   assert.ok(!find(root,e=>e.textContent==='Service management'));
   assert.ok(!find(root,e=>e.textContent==='Demo appointments'));
-  find(root,e=>e.tagName==='button'&&e.textContent==='Explore features').onclick();
-  assert.equal(ctx.routed,'features');
+  assert.ok(!find(root,e=>e.textContent==='Explore features'));
+  assert.ok(!find(root,e=>e.textContent==='Operator features'));
   find(root,e=>e.tagName==='button'&&e.textContent==='Sign out / return to start').onclick();
   assert.equal(ctx.signedOut,true);
  }finally{globalThis.document=old;}
@@ -58,4 +58,16 @@ test('operator profile totals use only the selected company public records',()=>
  const sample=[{operator:'A',connectors:[{type:'CCS2',count:2}]},{operator:'B',connectors:[{type:'Type 2',count:5}]},{operator:'A',connectors:[{type:'Type 2'}]}];
  assert.deepEqual(profileDirectorySummary('A',sample),{company:'A',stationCount:2,connectorCount:3});
  assert.deepEqual(profileDirectorySummary('All providers',sample),{company:null,stationCount:0,connectorCount:0});
+});
+
+test('profile sample operations use only selected company and explicit fictional fallback',()=>{
+ const now=Date.parse('2026-12-31T10:00:00Z');
+ const stations=[{id:'real-a',operator:'A',connectors:[{type:'CCS2',count:2}]},{id:'private-other',operator:'B',connectors:[{type:'CCS2',count:10}]}];
+ const a=profileDemoStats({provider:'A',stations,state:{}},now);
+ assert.equal(a.stationCount,1);assert.equal(a.fictional,false);assert.ok(a.sessions>0);
+ assert.deepEqual(a,profileDemoStats({provider:'A',stations:[stations[0]],state:{}},now));
+ const demo={id:'demo-new',operator:'Unknown',demo:true,connectors:[]};
+ const b=profileDemoStats({provider:'Unknown',stations, demoStations:[demo],state:{}},now);
+ assert.ok(b.fictional);assert.ok(b.sessions>0);assert.equal(profileDirectorySummary('Unknown',[demo]).stationCount,0);
+ assert.equal(profileDemoStats({provider:'Unknown',stations,state:{}},now),null);
 });

@@ -53,3 +53,19 @@
 #operator-workspace[data-appearance="light"] .od-primary{background:#087648;color:#fff;border-color:#087648}
 #operator-workspace[data-appearance="light"] .od-draft-row{border-color:#c9dfd2}
 #operator-workspace[data-appearance="light"] .od-demand :is(button,select,input,textarea):focus-visible{outline-color:#157b4f}
+
+/* The regional heatmap is the primary demand report: show the whole AP
+   scenario rather than hiding the map underneath metrics and forms. */
+.od-map-card{padding:14px;gap:10px}
+.od-map-card .od-controls{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.od-map-card .od-controls label{flex:1;min-width:180px}
+.od-map-card .od-controls select{max-width:340px}
+.od-map-actions{display:flex;align-items:center;gap:6px}
+.od-map-card .od-map{height:clamp(440px,65vh,710px);min-height:440px}
+.od-map .od-map-tooltip{font-size:10px;font-weight:800;line-height:1.2;color:#f0fffa;background:#0a2a20e8;border:1px solid #7bc6aa;box-shadow:0 2px 7px #001c146e;border-radius:5px;padding:3px 6px;white-space:nowrap}
+.od-map .od-map-tooltip::before{display:none}
+.od-map .od-map-tooltip span{display:block}
+.od-example-draft{border-style:dashed}
+#operator-workspace[data-appearance="light"] .od-map .od-map-tooltip{color:#183c2c;background:#fffffff2;border-color:#6eb391;box-shadow:0 2px 5px #193b2350}
+@media(max-width:880px){.od-map-card .od-map{height:clamp(390px,60vh,530px);min-height:390px}}
+@media(max-width:480px){.od-map-card .od-map{height:405px;min-height:405px}.od-map-card .od-controls label{min-width:125px}.od-map-card .od-controls button{padding:8px 10px;font-size:11px}.od-map .od-map-tooltip{font-size:8px;padding:2px 3px}}

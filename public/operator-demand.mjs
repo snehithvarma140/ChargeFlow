@@ -11,6 +11,21 @@ export const DEMAND_ZONES=Object.freeze([
 ].map(x=>Object.freeze({...x,mix:Object.freeze(x.mix),chargers:Object.freeze(x.chargers)})));
 const VEHICLE_TYPES=["Car","Bike / scooter","Auto / e-rickshaw","Bus"];
 const CHARGER_TYPES=["AC charging","DC fast charging","Battery swapping"];
+// These large visual planning zones intentionally represent only a simulated
+// region, NOT the smaller real-directory station count radius.
+export const HEAT_RINGS=Object.freeze([
+ {scale:1,opacity:.23,weight:1},
+ {scale:.68,opacity:.29,weight:1},
+ {scale:.38,opacity:.40,weight:1.6}
+].map(Object.freeze));
+export function heatRadius(zone,demand=zone.votes,filtered=false){
+ const upper=filtered?45:115;
+ return Math.round(16000+Math.max(0,Math.min(1,demand/upper))*18000);
+}
+const EXAMPLE_PROPOSALS=Object.freeze([
+ {zoneId:"rjy",type:"Auto / e-rickshaw",notes:"Example: survey e-auto drivers around the highway corridor and compare approved charging options.",sessions:25,kwh:6,tariff:14},
+ {zoneId:"vskp",type:"Car",notes:"Example: ask drivers about waiting times and shortlist a compliant urban fast-charging site.",sessions:18,kwh:25,tariff:18}
+]);
 const R=6371;
 export function directoryCount(zone,stations){
  return (Array.isArray(stations)?stations:[]).filter(s=>{
@@ -42,7 +57,7 @@ export function renderOperatorDemand(root,ctx){
  add("p","Explore example EV demand around Andhra Pradesh cities and draft expansion proposals. Vote figures and mixes are simulated, not live feedback or forecasts.","od-muted",head);
  const ribbon=add("div",null,"od-warning",wrapper);
  add("strong","DEMO SCENARIO",null,ribbon);add("span","Only your company’s listed stations are counted, separately from the simulated demand examples. No other company data or private customer locations are shown.",null,ribbon);
- const overview=add("div",null,"od-kpis",wrapper);
+ const overview=e("div",null,"od-kpis");
  // Use only the signed-in company’s station list, never the global directory.
  const companyStations=Array.isArray(ctx.stations)?ctx.stations:[];
  const kpi=(label,value,note)=>{const card=add("article",null,"od-card od-kpi",overview);add("span",label,"od-muted",card);add("strong",String(value),null,card);add("small",note,"od-muted",card);};
@@ -50,14 +65,18 @@ export function renderOperatorDemand(root,ctx){
  kpi("Your company’s listed stations",companyStations.length,"Company directory records; not live status");
  kpi("Example zones near your stations",DEMAND_ZONES.filter(z=>directoryCount(z,companyStations)>0).length,"Within each example zone’s stated radius");
  kpi("Example planning cities",DEMAND_ZONES.length,"Not a verified demand ranking");
- if(!companyStations.length)add("p","No stations are listed for your company yet. You can still explore the simulated planning zones and save private proposals.","od-muted",wrapper);
- const controls=add("div",null,"od-controls",wrapper);
+
+ const mapCard=add("div",null,"od-card od-map-card",wrapper);const mapHeadline=add("div",null,"od-map-heading",mapCard);add("h2","AP demand heatmap",null,mapHeadline);add("span","ILLUSTRATIVE HEAT REGIONS","od-chip",mapHeadline);
+ const controls=add("div",null,"od-controls",mapCard);
  const label=add("label","Vehicle demand filter",null,controls);const filter=add("select",null,null,label);filter.setAttribute("aria-label","Vehicle demand filter");
  ["All vehicle types",...VEHICLE_TYPES].forEach((v,i)=>{const option=add("option",v,null,filter);option.value=String(i-1);});filter.value="-1";
- const mapCard=add("div",null,"od-card",wrapper);const mapHeadline=add("div",null,"od-map-heading",mapCard);add("h2","AP demand map",null,mapHeadline);add("span","ILLUSTRATIVE HEAT ZONES","od-chip",mapHeadline);
+ const mapActions=add("div",null,"od-map-actions",controls);button("Show all AP regions",()=>{if(!map||disposed)return;fitRegions();},mapActions,"od-button");
+ add("small","Click a shaded area to inspect its simulated demand. Heat shading is illustrative, not an administrative boundary or a verified demand extent.","od-muted",mapCard);
  const mapEl=add("div",null,"od-map",mapCard);mapEl.setAttribute("aria-label","Example demand map of Andhra Pradesh");
  const legend=add("div",null,"od-legend",mapCard);
- for(const [color,txt] of [["#20c997","Lower sample demand"],["#e9b949","Medium"],["#ff695c","Higher"]]){const mark=add("span",null,null,legend);const dot=add("i",null,null,mark);dot.style.backgroundColor=color;add("span",txt,null,mark);}
+ for(const [color,txt] of [["#20c997","Lower sample demand"],["#e9b949","Medium sample demand"],["#ff695c","Higher sample demand"]]){const mark=add("span",null,null,legend);const dot=add("i",null,null,mark);dot.style.backgroundColor=color;add("span",txt,null,mark);}
+ wrapper.append(overview);
+ if(!companyStations.length)add("p","No stations are listed for your company yet. You can still explore the simulated planning zones and save private proposals.","od-muted",wrapper);
  const main=add("div",null,"od-columns",wrapper),left=add("section",null,"od-card",main),right=add("section",null,"od-card",main);
  add("h2","Illustrative location requests",null,left);
  const list=add("div",null,"od-list",left);
@@ -101,23 +120,40 @@ export function renderOperatorDemand(root,ctx){
   },form,"od-button od-primary");
  }
  function drawList(){list.replaceChildren();for(const z of [...DEMAND_ZONES].sort((a,b)=>value(b)-value(a))){
-  const b=button("",()=>{current=z;drawList();drawDetails();if(map&&!disposed)map.setView([z.lat,z.lon],Math.max(10,map.getZoom()));},list,"od-location");b.setAttribute("aria-pressed",String(current.id===z.id));
+  const b=button("",()=>{current=z;drawList();drawDetails();if(map&&!disposed){map.setView([z.lat,z.lon],Math.max(9,map.getZoom()));drawZones();}},list,"od-location");b.setAttribute("aria-pressed",String(current.id===z.id));
   const text=add("span",null,null,b);add("strong",z.city,null,text);add("small",z.area,null,text);add("small",countText(z),null,text);
-  const badge=add("span",value(z)+" votes*","od-vote",b);badge.style.color=color(z);
+  const badge=add("span",value(z)+" sample votes","od-vote",b);badge.style.color=color(z);
  }}
  const L=globalThis.window?.L;
+ function fitRegions(){
+  if(!map||disposed)return;
+  if(typeof map.fitBounds==="function"){
+   // Give the largest example heat rings room within the viewport.
+   map.fitBounds([[13.30,77.65],[18.03,83.66]],{padding:[12,12],maxZoom:8});
+  }else map.setView([15.9,80.6],7);
+ }
  function drawZones(){
   if(!layer||disposed)return;layer.clearLayers();
   for(const z of DEMAND_ZONES){
-   const circle=L.circle([z.lat,z.lon],{radius:z.radius,color:color(z),weight:2,fillOpacity:.35,fillColor:color(z)}).addTo(layer);
-   const pop=e("div",null,"od-popup");add("strong",z.city,null,pop);add("p",value(z)+" sample votes · "+countText(z),null,pop);circle.bindPopup(pop);
-   circle.on("click",()=>{current=z;drawList();drawDetails();});
+   const intensity=value(z),radius=heatRadius(z,intensity,selectedType>=0),active=current.id===z.id;
+   const click=()=>{current=z;drawList();drawDetails();};
+   const pop=e("div",null,"od-popup");add("strong",z.city+" · example region",null,pop);add("p",intensity+" sample votes · "+countText(z),null,pop);
+   // Three concentric geographical fills give an evident shaded demand area
+   // at statewide zoom. Keep the same click behavior on every ring.
+   for(const [index,ring] of HEAT_RINGS.entries()){
+    const circle=L.circle([z.lat,z.lon],{radius:radius*ring.scale,color:active&&index===0?"#ffffff":color(z),opacity:active?.97:.67,weight:active&&index===0?2.3:ring.weight,fillOpacity:ring.opacity,fillColor:color(z)}).addTo(layer);
+    circle.bindPopup(pop);circle.on("click",click);
+    if(index===2&&typeof circle.bindTooltip==="function"){
+     const caption=e("span",z.city+" · "+intensity,null);
+     circle.bindTooltip(caption,{className:"od-map-tooltip",permanent:true,direction:"center",opacity:1});
+    }
+   }
   }
  }
  if(L){try{
-   map=L.map(mapEl,{scrollWheelZoom:false,zoomControl:true,attributionControl:true}).setView([16.1,80.2],7);
+   map=L.map(mapEl,{scrollWheelZoom:false,zoomControl:true,attributionControl:true,zoomSnap:.5,zoomDelta:.5}).setView([15.9,80.6],7);
    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
-   layer=L.layerGroup().addTo(map);drawZones();
+   layer=L.layerGroup().addTo(map);drawZones();fitRegions();
    if(typeof ResizeObserver!=="undefined"){observer=new ResizeObserver(()=>{if(!disposed)map?.invalidateSize({pan:false});});observer.observe(mapEl);}
    setTimeout(()=>{if(!disposed)map?.invalidateSize({pan:false});},0);
  }catch{map?.remove?.();map=null;layer=null;mapEl.textContent="Map could not load. All sample locations remain available below.";}
@@ -125,8 +161,14 @@ export function renderOperatorDemand(root,ctx){
  filter.onchange=()=>{selectedType=Number(filter.value);drawList();drawDetails();drawZones();};
  drawList();drawDetails();
  const drafts=add("section",null,"od-card od-drafts",wrapper);add("h2","Private expansion drafts",null,drafts);
+ add("p","Two example planning proposals are provided below as starting points. They are not submitted requests or actual operator records.","od-muted",drafts);
+ for(const example of EXAMPLE_PROPOSALS){
+  const zone=DEMAND_ZONES.find(z=>z.id===example.zoneId),row=add("article",null,"od-draft-row od-example-draft",drafts),info=add("div",null,null,row);
+  add("strong",zone.city+" · "+example.type,null,info);add("p",example.notes,"od-muted",info);add("small","ILLUSTRATIVE TEMPLATE, NOT SAVED","od-muted",info);
+  button("Use as private draft",()=>{const existing=Array.isArray(ctx.state?.demandRequests)?ctx.state.demandRequests:[];if(existing.length>=100)return;const draft=createDemandDraft(example);if(draft){ctx.update({demandRequests:[draft,...existing]});ctx.rerender?.();}},row);
+ }
  const saved=Array.isArray(ctx.state?.demandRequests)?ctx.state.demandRequests:[];
- if(!saved.length)add("p","No proposals saved yet.","od-muted",drafts);
+ if(!saved.length)add("p","No private proposals saved yet.","od-muted",drafts);
  for(const draft of saved){
   if(!draft||typeof draft.id!=="string")continue;
   const card=add("article",null,"od-draft-row",drafts);const info=add("div",null,null,card);add("strong",String(draft.city||"Draft")+" · "+String(draft.type||""),null,info);add("p",String(draft.notes||""),"od-muted",info);

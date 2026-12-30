@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateOperatorOffer,validateOperatorPlan,calculatePlanUsage,validateOperatorFacility,facilityCapacityAt,validateFacilityRequest,renderOperatorBusiness} from '../public/operator-business.mjs';
+import {validateOperatorOffer,validateOperatorPlan,calculatePlanUsage,validateOperatorFacility,facilityCapacityAt,validateFacilityRequest,renderOperatorBusiness,seedOperatorBusiness} from '../public/operator-business.mjs';
 const stations=[{id:'1',name:'Listed station'}];
 const offer={name:'Night discount',stationId:'1',discount:10,vehicle:'auto',start:'22:00',end:'06:00'};
 test('offer drafts permit overnight but not unknown stations or invalid percentage',()=>{
@@ -41,4 +41,35 @@ test('render entry points provide clear demo banner and create forms without mut
    }
    assert.equal(writes,0);
  }finally{globalThis.document=prior;}
+});
+
+test('fictional samples are populated without a provider directory, and booking capacity is consistent',()=>{
+ const ctx={provider:'Example operator',stations:[],demoStations:[{id:'demo-1',name:'Sample charging hub',demo:true}],state:{}};
+ const seeds=seedOperatorBusiness(ctx);
+ assert.equal(seeds.operatorSubscriptionDrafts.length,4);
+ assert.equal(seeds.operatorFacilityDrafts.length,4);
+ assert.equal(seeds.operatorFacilityRequests.length,9);
+ assert.ok(seeds.operatorSubscriptionDrafts.every(r=>r.sample&&r.stationId==='demo-1'));
+ const rooms=seeds.operatorFacilityDrafts.find(r=>r.kind==='Hotel / rooms');
+ const date=seeds.operatorFacilityRequests.find(r=>r.facilityId===rooms.id).date;
+ assert.equal(facilityCapacityAt(rooms,seeds.operatorFacilityRequests,date),7);
+ assert.equal(seedOperatorBusiness({...ctx,state:{operatorFacilityDrafts:[]}}).operatorFacilityRequests.length,0);
+ assert.deepEqual(seedOperatorBusiness({...ctx,demoStations:[]}),{});
+});
+test('sample render shows image, example occupancy and reservation arrival',()=>{
+ class Elem{constructor(tag){this.tagName=tag;this.children=[];this.textContent='';}append(...els){this.children.push(...els);}setAttribute(){} replaceChildren(...els){this.children=els;}}
+ const prior=globalThis.document;globalThis.document={createElement:tag=>new Elem(tag)};
+ try {
+  const ctx={provider:'Sample',stations:[],demoStations:[{id:'demo-1',name:'Sample charging hub',demo:true}],state:{},update(patch){Object.assign(this.state,patch);}};
+  const root=new Elem('root');renderOperatorBusiness(root,ctx,'facilities');
+  const flatten=n=>[n,...n.children.flatMap(flatten)],nodes=flatten(root);
+  assert.equal(nodes.filter(n=>n.tagName==='img').length,4);
+  assert.ok(nodes.some(n=>n.textContent==='Today · 5 booked / 7 available rooms'));
+  assert.ok(nodes.some(n=>n.textContent.includes('DEMO 101')));
+  const cancel=nodes.find(n=>n.textContent==='Cancel demo reservation');cancel.onclick();
+  assert.equal(ctx.state.operatorFacilityRequests.find(r=>r.id==='sample-booking-101').status,'cancelled-demo');
+  assert.equal(ctx.state.operatorFacilityRequests.length,9);
+  const nextRoot=new Elem('root');renderOperatorBusiness(nextRoot,ctx,'facilities');
+  assert.ok(flatten(nextRoot).some(n=>n.textContent==='Today · 2 booked / 10 available rooms'));
+ } finally {globalThis.document=prior;}
 });

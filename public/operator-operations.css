@@ -39,3 +39,15 @@
 .opx-charger-available .opx-light{animation:opx-light 2.8s ease-in-out infinite}
 .opx-charger-reserved .opx-light{animation:opx-light 2s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.opx-workspace *{animation:none!important}}
+.opx-bay-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+.opx-bay .opx-charger-svg{max-height:180px}
+.opx-bay-selected{background:linear-gradient(150deg,#102c31,#0b1829 75%)}
+.opx-queue-list{display:grid;gap:7px}
+.opx-queue-item{display:flex;gap:9px;align-items:center;flex-wrap:wrap;background:#162a3d;border:1px solid #324c63;border-radius:9px;padding:10px 12px}
+.opx-queue-item strong{font-size:13px;flex:1 1 150px}
+.opx-queue-item small{color:#b0c6d8}
+.opx-button:disabled{opacity:.45;cursor:not-allowed}
+#operator-workspace[data-appearance=light] .opx-bay-selected{background:linear-gradient(150deg,#e5f7ed,#fff 80%)}
+#operator-workspace[data-appearance=light] .opx-queue-item{background:#f3f8fc;border-color:#ccdde8}
+#operator-workspace[data-appearance=light] .opx-queue-item small{color:#405d73}
+@media(max-width:560px){.opx-bay-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.opx-queue-item strong{flex-basis:100%}}
