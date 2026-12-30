@@ -74,9 +74,9 @@ test('GPS-first request uses a recent quick fix and then precise tracking withou
  assert.match(app,/reuseRecentFix\?10000:0,enableHighAccuracy:true/);
  assert.equal((startup.match(/link.href=centerTile/g)||[]).length,1);
 });
-test('feature reveal is slower and car menu hides extra commercial and ranking entry cards',()=>{
+test('feature reveal is slower; commercial entry is limited to car, bike and auto',()=>{
  const app=read('public/app.js'),css=read('public/flow.css'),menu=app.slice(app.indexOf('async function renderMenu'),app.indexOf('async function showFeature'));
  assert.match(css,/evflow-reveal 1\.65s/);
- assert.match(menu,/\["auto","bus","truck","bike"\]\.includes/);
+ assert.match(menu,/\["car","bike","auto"\]\.includes/);
  assert.doesNotMatch(menu,/featureBlock\("experience"/);
 });

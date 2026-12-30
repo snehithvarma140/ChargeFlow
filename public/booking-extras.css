@@ -1,0 +1,24 @@
+/* Booking-only wallet and swap controls. */
+.evflow-bookings-header{display:flex;align-items:flex-start;gap:16px;justify-content:space-between;margin-bottom:4px}
+.evflow-bookings-header .evflow-intro{margin-bottom:12px}
+.evflow-wallet-trigger{flex:none;display:flex;align-items:center;gap:9px;color:var(--view-accent);border:1px solid var(--view-border);border-radius:14px;background:var(--view-card);padding:11px 13px;min-height:54px;cursor:pointer;text-align:left}
+.evflow-wallet-trigger:hover,.evflow-wallet-trigger[aria-expanded=true]{border-color:var(--view-accent);background:#21b46c17}
+.evflow-wallet-trigger svg{width:25px;height:25px;flex:none}.evflow-wallet-trigger span{display:grid;gap:3px}.evflow-wallet-trigger small{font-size:10px;color:var(--view-muted)}.evflow-wallet-trigger strong{font-size:15px;white-space:nowrap}
+.evflow-wallet-panel{border-color:#30ad7478;background:linear-gradient(135deg,#37c48016,var(--view-card));padding:clamp(16px,3vw,25px);margin-bottom:20px}
+.evflow-wallet-panel .evflow-wallet-balance{display:block;font-size:clamp(34px,5vw,44px);letter-spacing:-.045em;color:var(--view-accent);font-variant-numeric:tabular-nums}
+.evflow-wallet-topup{display:grid;grid-template-columns:minmax(130px,1fr) minmax(128px,auto);gap:8px 16px;align-items:end;max-width:600px}
+.evflow-wallet-topup>.evflow-field{grid-column:1/-1;margin:0}
+.evflow-wallet-topup>.evflow-actions:last-child{justify-content:flex-end}
+.evflow-wallet-ledger{max-height:300px;overflow:auto}
+.evflow-wallet-ledger-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--view-border)}
+.evflow-wallet-ledger-row:last-child{border-bottom:0}.evflow-wallet-ledger-row>div{display:grid;gap:4px}.evflow-wallet-ledger-row small{color:var(--view-muted);font-size:11px}.evflow-wallet-ledger-row .credit{color:var(--view-accent)}.evflow-wallet-ledger-row .debit{color:inherit}
+.evflow-swap-panel{gap:14px}.evflow-swap-steps{margin:6px 0 2px;padding:0;display:grid;gap:12px;list-style:none;counter-reset:swapstep}
+.evflow-swap-steps li{position:relative;padding-left:45px;min-height:38px;counter-increment:swapstep}.evflow-swap-steps li:before{content:counter(swapstep);position:absolute;left:0;top:0;width:33px;height:33px;display:grid;place-items:center;border-radius:50%;background:#21b46c20;border:1px solid #21b46c70;color:var(--view-accent);font-weight:750}
+.evflow-swap-steps p{margin-top:4px}.evflow-swap-providers{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.evflow-swap-providers>div{border:1px solid var(--view-border);border-radius:13px;padding:13px;display:grid;gap:7px}.evflow-swap-providers a{text-decoration:none}
+.evflow-swap-warning{padding:10px 13px;border:1px dashed var(--view-border);border-radius:10px}
+.evflow-swap-estimate{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--view-muted);font-size:12px;border-radius:12px;border:1px solid var(--view-border);padding:13px;margin:10px 0}
+.evflow-swap-estimate .evflow-swap-price{font-size:23px;color:var(--view-accent);white-space:nowrap}
+.evflow-swap-confirm{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.5;color:var(--view-muted);margin:10px 0 15px}
+.evflow-swap-confirm input{width:19px;height:19px;flex:none;accent-color:#27a86c;margin:1px 0 0}.evflow-swap-history>.evflow-card{margin:8px 0}
+@media(max-width:480px){.evflow-bookings-header{gap:8px}.evflow-wallet-trigger{padding:9px;gap:6px}.evflow-wallet-trigger svg{width:20px;height:20px}.evflow-wallet-trigger strong{font-size:13px}.evflow-wallet-topup{grid-template-columns:1fr}.evflow-wallet-topup>.evflow-actions:last-child{justify-content:flex-start}}

@@ -1,7 +1,7 @@
 import {distanceKm} from "./ev.mjs";
 
 export const VEHICLES = {
- car:{label:"Car / SUV",brands:["Tata","MG","Mahindra","Hyundai","BYD","Kia","BMW","Mercedes-Benz","Tesla","Maruti Suzuki","VinFast"]},
+ car:{label:"Car / SUV",brands:["MG","Tata","Mahindra","Hyundai","BYD","Kia","BMW","Mercedes-Benz","Tesla","Audi","Volvo","Jaguar","Maruti Suzuki","VinFast"]},
  bike:{label:"Bike / scooter",brands:["Ather","Ola Electric","TVS","Bajaj Chetak","Hero VIDA","Ampere","Bgauss","River","Ultraviolette","Revolt","Oben","Honda","Okinawa","Simple Energy"]},
  auto:{label:"Auto / e-rickshaw",brands:["Mahindra","Montra Electric","Piaggio","Bajaj","Euler Motors","Altigreen","Kinetic Green","YC Electric"]},
  bus:{label:"Bus",brands:["Tata","Olectra","JBM","Switch Mobility","Ashok Leyland","EKA","BYD","PMI Electro Mobility"]},

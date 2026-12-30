@@ -56,3 +56,11 @@ html[data-theme="light"] .ef-assist-primary{color:white!important}html[data-them
 .ef-assist-mic-status:empty{display:none}
 html[data-theme="light"] .ef-assist-mic{color:#08774d}
 .ef-assist-pack[hidden]{display:none!important}
+.ef-assist-mode{font-size:.78rem;font-weight:700;color:#14654c;margin:0 0 12px}
+.ef-assist-ai{border-color:rgba(69,161,115,.38)}
+.ef-assist-ai h3{margin:0 0 7px;font-size:1.08rem}
+.ef-assist-ai-consent{display:grid;gap:10px;margin-top:12px;padding:14px;border:1px solid #d8e7dd;border-radius:14px;background:#f4faf7}
+.ef-assist-ai-consent textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:5em;padding:10px;border:1px solid #9db7ac;border-radius:10px;background:white;color:#152d26;font:inherit}
+.ef-assist-ai-label{display:flex;gap:10px;align-items:flex-start;font-size:.89rem;line-height:1.4}
+.ef-assist-ai-label input{flex:none;margin:4px 0 0;accent-color:#16844f}
+.ef-assist-btn:disabled{opacity:.55;cursor:not-allowed}

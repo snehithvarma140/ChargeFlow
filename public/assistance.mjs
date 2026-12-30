@@ -1,5 +1,6 @@
 import {careMatches} from './care.mjs';
 import {distanceKm} from './ev.mjs';
+import {aiCategory,browserCategory,scrubIssue} from './assist-ai.mjs';
 
 const EMERGENCY_SOURCE='https://www.mha.gov.in/scheme/dial-112-emergency-response-support-system-erss';
 const TATA_NEXON='https://ev.tatamotors.com/content/dam/tml/ev/pdf/owners-manual/nexon-ev-owner-manual.pdf';
@@ -10,7 +11,7 @@ const BRAND_SOURCES={
  'Hyundai':{types:['car'],manual:'https://www.hyundai.com/in/en/connect-to-service/hyundai-service/owners-manual'},
  'Kia':{types:['car'],manual:'https://www.kia.com/in/service/service-and-maintenance/owners-manual.html',rsa:'18001085005',support:'https://www.kia.com/in/service/ev-owners/ev-support.html'},
  'TVS':{types:['bike'],manual:'https://www.tvsmotor.com/our-service/user-manual',support:'https://www.tvsmotor.com/electric-scooters/tvs-iqube/faq'},
- 'MG':{types:['car'],support:'https://www.mgmotor.co.in/dealer-service-locator',models:{'windsor ev':'https://www.mgmotor.co.in/vehicles/windsor-ev-electric-car-in-india/emanual','comet ev':'https://www.mgmotor.co.in/vehicles/comet-ev-electric-car-in-india/service-newdesign','zs ev':'https://www.mgmotor.co.in/vehicles/mgzsev-electric-car-in-india/mg-e-shield-services'}},
+ 'MG':{types:['car'],rsa:'18001006464',support:'https://www.mgmotor.co.in/dealer-service-locator',models:{'windsor ev':'https://www.mgmotor.co.in/vehicles/windsor-ev-electric-car-in-india/emanual','comet ev':'https://www.mgmotor.co.in/vehicles/comet-ev-electric-car-in-india/service-newdesign','zs ev':'https://www.mgmotor.co.in/vehicles/mgzsev-electric-car-in-india/mg-e-shield-services'}},
  'Mahindra':{types:['car'],models:{'be 6':'https://mvault-cloudfront.mahindra.com/Owner%27s-Manual/BE%206_HTML_16Oct2026/default1.html','xev 9e':'https://mvault-cloudfront.mahindra.com/Owner%27s-Manual/XEV%209e_HTML_20Oct2026/default1.html'}},
  'Tesla':{types:['car'],models:{'model 3':'https://www.tesla.com/ownersmanual/model3/en_eu/GUID-9A3F0F72-71F4-433D-B68B-0A472A9359DF.html'}}
 };
@@ -19,7 +20,7 @@ export function manufacturerSource(profile,model){
  const candidate=Object.hasOwn(BRAND_SOURCES,profile?.brand)?BRAND_SOURCES[profile.brand]:null;
  const record=candidate?.types.includes(profile?.type)?candidate:null;
  if(!record)return null;
- const name=normalized(model);
+ const name=normalized(model).replace(new RegExp('^'+normalized(profile.brand)+' '),'').replace(/ (?:19|20)\d{2}$/,'');
  const modelLink=record.models&&Object.hasOwn(record.models,name)?record.models[name]:null;
  return {...record,manual:modelLink||record.manual||null,modelSpecific:!!modelLink};
 }
@@ -39,6 +40,8 @@ export function triageIssue({description='',color='unknown',profile=null,model='
  const thermal=/\b(thermal|temperature|coolant|cooling|heat|hot|overheat\w*)\b/.test(t);
  const charging=/\b(charg\w*|plug|connector|charger|charging port|evse)\b/.test(t);
  const brake=/\b(brake\w*|abs|regen\w*)\b/.test(t);
+ const motor=/\b(motor|inverter|drive unit|traction system|power electronics|drive system|drivetrain)\b/.test(t);
+ const electrical=/\b(12 ?v|12 volt|low voltage|electrical|won t start|not starting|no ready|dashboard blank|display blank)\b/.test(t);
  const tyre=/\b(tyres?|tires?|tpms|punctur\w*|flat tire|flat tyre|low pressure)\b/.test(t);
  const runout=/\b(out of charge|ran out of charge|run out of charge|battery empty|battery dead|zero charge|0 charge|0 percent|stranded|no range|range zero|0 km|unable to move|won t move|will not move|immobilized|immobilised|breakdown|broken down)\b/.test(t);
  const nexon=profile?.brand==='Tata'&&profile?.type==='car'&&normalized(model)==='nexon ev'&&String(year)==='2025';
@@ -82,6 +85,16 @@ export function triageIssue({description='',color='unknown',profile=null,model='
  'Do not force, modify or bypass connectors, or touch damaged charging equipment.',
  'For a persistent vehicle-side warning, contact an authorized EV service centre.'
  ],'charging');
+ if(motor)return out('stop','Drive-system warning','The warning may involve the electric drive motor, controller or inverter. The actual component and severity cannot be confirmed from text alone.',[
+ 'Stop safely and follow the exact displayed warning and vehicle manual. Do not continue if propulsion is affected.',
+ 'Contact manufacturer-authorized EV assistance for assessment before continuing.',
+ 'Do not touch high-voltage components or attempt electrical testing or repair.'
+ ],'motor');
+ if(electrical)return out('caution','Electrical-system warning','This may involve the low-voltage electrical supply, startup controls or another electrical fault. The app cannot verify the cause.',[
+ 'Park safely. Record the exact warning and consult the model-specific manual.',
+ 'If the vehicle does not enter ready state, do not try to force it or improvise a jump-start.',
+ 'Ask qualified EV service to assess the fault; if stranded, arrange roadside assistance.'
+ ],'electrical');
  if(battery)return out('caution','Battery or range warning','This may refer to charge level, battery health or the electrical system. A dashboard warning alone cannot measure or diagnose battery health.',[
  'Read the exact dashboard message and check the model-specific manual. If the warning is red or tells you to stop, do so safely.',
  'If it is simply a low-charge reminder, use a compatible charger only if safe and reachable; otherwise request roadside assistance.',
@@ -92,6 +105,19 @@ export function triageIssue({description='',color='unknown',profile=null,model='
  'Check the symbol/message in your official model-specific manual. Do not rely on icon appearances across brands.',
  'If the vehicle behaves abnormally, displays a red warning or tells you to stop, do not continue without professional advice.'
  ],'unknown');
+}
+
+// AI categories can only select reviewed local guidance and may never lower urgency.
+const CATEGORY_EXAMPLES={emergency:'smoke',critical:'critical',recovery:'ran out of charge',battery:'battery warning',thermal:'temperature warning',charging:'charging fault',brake:'brake warning',tyre:'tyre pressure',motor:'drive system warning',electrical:'12 volt electrical warning'};
+const SEVERITY_RANK={uncertain:0,caution:1,recovery:2,stop:3,emergency:4};
+export function applyAIClassification(local,category,input={}){
+ category=aiCategory(category);
+ const example=CATEGORY_EXAMPLES[category];
+ if(!example)return local;
+ const reviewed=triageIssue({...input,description:example});
+ if(SEVERITY_RANK[reviewed.severity]>SEVERITY_RANK[local.severity]||
+    (local.category==='unknown'&&SEVERITY_RANK[reviewed.severity]>=SEVERITY_RANK[local.severity]))return reviewed;
+ return local;
 }
 
 export function assistanceCare(places,profile,origin,category){
@@ -214,12 +240,12 @@ const addText=(parent,tag,text,cls)=>parent.append(node(tag,text,cls));
 
 export function renderAssistance(container,ctx){
  container.replaceChildren();
- let imageURL=null,file=null,generation=0,closed=false,speaker=null;
+ let imageURL=null,file=null,generation=0,closed=false,speaker=null,aiController=null,aiSequence=0;
  const wrapper=node('div',null,'ef-assistance');
  container.append(wrapper);
- addText(wrapper,'div','EV CARE · GUIDED TRIAGE','ef-assist-kicker');
- addText(wrapper,'h1','What is your EV telling you?','ef-assist-title');
- addText(wrapper,'p','Understand a warning and find the right help. This tool uses local guidance, not live vehicle diagnostics or an AI diagnosis.','ef-assist-subtitle');
+ addText(wrapper,'div','EVFLOW · ASSISTANCE','ef-assist-kicker');
+ addText(wrapper,'h1','Your EV assistant','ef-assist-title');
+ addText(wrapper,'p','Describe a warning or problem and find safe next steps. Local safety guidance answers immediately; optional AI helps interpret unclear symptoms when available. This is not live vehicle diagnostics.','ef-assist-subtitle');
  const emergency=node('section',null,'ef-assist-emergency');
  addText(emergency,'strong','Danger now?');
  addText(emergency,'p','Smoke, fire, electric shock or immediate danger: move away safely and call emergency services. Do not drive or approach damaged charging equipment.');
@@ -292,15 +318,16 @@ export function renderAssistance(container,ctx){
   scanStatus.textContent='Photo ready. Check the text yourself, or try local text recognition if supported.';
  };
  actions.append(scan,button('Remove photo',clearPhoto,'ef-assist-btn ef-assist-secondary'));photo.append(input,preview,actions,scanStatus);form.append(photo);
- const submit=node('button','Understand this warning','ef-assist-btn ef-assist-primary');submit.type='submit';form.append(submit);wrapper.append(form);
+ const submit=node('button','Get guidance','ef-assist-btn ef-assist-primary');submit.type='submit';form.append(submit);wrapper.append(form);
  const response=node('section',null,'ef-assist-response');response.setAttribute('aria-live','polite');wrapper.append(response);
 
- function renderResult(result){
+ function renderResult(result,mode='Local safety guidance'){
   speaker?.stop();speaker=null;
   response.replaceChildren();
   const card=node('article',null,'ef-assist-card ef-assist-result '+result.severity);
   const labels={emergency:'EMERGENCY',stop:'STOP & GET HELP',recovery:'ROADSIDE RECOVERY',caution:'CHECK BEFORE DRIVING',uncertain:'MORE INFORMATION NEEDED'};
   addText(card,'strong',labels[result.severity],'ef-assist-severity');
+  addText(card,'p',mode,'ef-assist-mode');
   addText(card,'h2',result.title);
   const brand=manufacturerSource(profile,model.value);
   const audio=node('div',null,'ef-assist-audio');
@@ -324,6 +351,7 @@ export function renderAssistance(container,ctx){
   if(result.source)sources.append(link(result.category==='emergency'?'Emergency Response Support System ↗':'Exact manual reference (July 2025) ↗',result.source,'ef-assist-inline'));
   if(brand?.manual)sources.append(link(brand.modelSpecific?'Model-specific manufacturer guide ↗':'Choose your model and year in the official manual ↗',brand.manual,'ef-assist-inline'));
   if(brand?.support)sources.append(link('Manufacturer service / roadside support ↗',brand.support,'ef-assist-inline'));
+  if(profile?.brand==='MG'&&['battery','charging','thermal'].includes(result.category))sources.append(link('MG battery health and charging guidance ↗','https://www.mgmotor.co.in/blogs/how-long-does-an-ev-battery-last','ef-assist-inline'));
   if(!brand?.manual&&!result.source)addText(sources,'p','No verified model-specific manual in this tool. Use the manual supplied with your vehicle or ask its manufacturer.','ef-assist-muted');
   else addText(sources,'p','Confirm the guide matches the exact variant and year. The generic triage above is not a model-specific fault diagnosis.','ef-assist-muted');
   card.append(sources);
@@ -352,9 +380,71 @@ export function renderAssistance(container,ctx){
   }
   response.append(near);
  }
+ // No request to an external AI is made automatically.
+ // Immediate reviewed guidance remains visible while the optional classifier works.
+ function renderAIOptions(symptom,local){
+  if(['emergency','stop','recovery'].includes(local.severity)||!symptom.description.trim())return;
+  const aiCard=node('section',null,'ef-assist-card ef-assist-ai');
+  addText(aiCard,'h3','Understand with AI');
+  addText(aiCard,'p','Optional AI interprets the reported symptom, then EVFlow selects reviewed safety steps. AI cannot establish a fault or confirm the vehicle is safe.','ef-assist-muted');
+  const aiStatus=node('p','','ef-assist-muted');aiStatus.setAttribute('role','status');
+  const localBtn=button('Check with on-device AI',async()=>{
+   const n=++aiSequence;aiController?.abort();const controller=new AbortController();aiController=controller;
+   localBtn.disabled=true;aiStatus.textContent='Checking whether an on-device AI model is ready…';
+   const timeout=setTimeout(()=>controller.abort(),15000);
+   const category=await browserCategory({description:symptom.description,color:symptom.color,signal:controller.signal});
+   clearTimeout(timeout);
+   if(closed||n!==aiSequence)return;
+   if(!category){localBtn.disabled=false;aiStatus.textContent='On-device AI is not available or ready in this browser. No model was downloaded or data uploaded. Keep using the local result.';return;}
+   const interpreted=applyAIClassification(local,category,symptom);
+   renderResult(interpreted,'On-device AI interpretation · reviewed safety steps');
+   renderAIOptions(symptom,interpreted);
+  });
+  if(typeof globalThis.LanguageModel?.availability!=='function')localBtn.hidden=true;
+  aiCard.append(localBtn,aiStatus);
+  const onlineInfo=node('p','Checking whether online AI is configured…','ef-assist-muted');aiCard.append(onlineInfo);response.append(aiCard);
+  const n=aiSequence;const checkController=new AbortController();
+  const checkTimeout=setTimeout(()=>checkController.abort(),5000);
+  fetch('/api/assist',{cache:'no-store',signal:checkController.signal}).then(r=>r.ok?r.json():null).then(status=>{
+   if(closed||n!==aiSequence||!aiCard.isConnected)return;
+   if(!status?.onlineAvailable){onlineInfo.textContent='Online AI is not connected. The local safety guide works without an account or API.';return;}
+   onlineInfo.textContent='Optional online AI · Google Gemini. Free-tier requests may be used to improve Google’s services or reviewed by humans.';
+   const consentBox=node('div',null,'ef-assist-ai-consent');
+   addText(consentBox,'strong','Review the exact text before sending');
+   const review=node('textarea');review.rows=3;review.maxLength=500;review.value=scrubIssue(symptom.description);review.setAttribute('aria-label','Review and anonymize symptom text before sending');
+   addText(consentBox,'p','Remove names, numbers, registration, VIN, location, and personal or confidential details. Only this text and warning colour are sent. Photo, profile, GPS and account details stay here.','ef-assist-muted');
+   consentBox.append(review);
+   const checkbox=node('input');checkbox.type='checkbox';
+   const text=node('label',null,'ef-assist-ai-label');text.append(checkbox,node('span','I am 18 or older, have removed personal information and agree to send the reviewed symptom to Google Gemini for this request.'));
+   const send=button('Send reviewed text to AI',async()=>{
+    if(!checkbox.checked||review.value.trim().length<3)return;
+    const sanitized=scrubIssue(review.value);
+    if(sanitized!==review.value.trim()){review.value=sanitized;checkbox.checked=false;send.disabled=true;aiStatus.textContent='Identifiers were removed. Review and confirm again before sending.';return;}
+    const seq=++aiSequence;aiController?.abort();const controller=new AbortController();aiController=controller;
+    send.disabled=true;checkbox.checked=false;localBtn.disabled=true;aiStatus.textContent='AI is interpreting your issue; local safety guidance is still available.';
+    const timeout=setTimeout(()=>controller.abort(),15000);
+    try{
+     const r=await fetch('/api/assist',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal:controller.signal,body:JSON.stringify({issue:sanitized,color:symptom.color,consent:true})});
+     const data=r.ok?await r.json():null;if(closed||seq!==aiSequence)return;
+     if(!aiCategory(data?.category))throw Error('unavailable');
+     const interpreted=applyAIClassification(local,data.category,symptom);
+     renderResult(interpreted,'Gemini AI interpretation · reviewed safety steps');
+     renderAIOptions(symptom,interpreted);
+    }catch{if(!closed&&seq===aiSequence){localBtn.disabled=false;aiStatus.textContent='Online AI is unavailable. The local safety guidance above remains available.';}}
+    finally{clearTimeout(timeout);}
+   });
+   send.disabled=true;checkbox.onchange=()=>{send.disabled=!checkbox.checked;};
+   review.oninput=()=>{checkbox.checked=false;send.disabled=true;};
+   consentBox.append(text,link('Google Gemini API terms ↗','https://ai.google.dev/gemini-api/terms','ef-assist-inline'),send);aiCard.append(consentBox);
+  }).catch(()=>{if(!closed&&n===aiSequence)onlineInfo.textContent='Online AI unavailable. Local safety guidance is ready.';}).finally(()=>clearTimeout(checkTimeout));
+ }
+
  form.onsubmit=ev=>{ev.preventDefault();if(dictation.active){voiceStatus.textContent='Finish voice input with the microphone before continuing.';return;}if(!details.value.trim()&&color.value==='unknown'){details.focus();ctx.toast?.('Enter warning text or choose the warning colour.');return;}
-  renderResult(triageIssue({description:details.value,color:color.value,profile,model:model.value,year:year.value}));
+  aiController?.abort();aiSequence++;
+  const symptom={description:details.value,color:color.value,profile,model:model.value,year:year.value};
+  const local=triageIssue(symptom);
+  renderResult(local);renderAIOptions(symptom,local);
   response.scrollIntoView({behavior:'smooth',block:'start'});
  };
- return ()=>{closed=true;generation++;speaker?.stop();speaker=null;dictation.cancel();if(imageURL)URL.revokeObjectURL(imageURL);imageURL=null;file=null;};
+ return ()=>{closed=true;generation++;aiSequence++;aiController?.abort();speaker?.stop();speaker=null;dictation.cancel();if(imageURL)URL.revokeObjectURL(imageURL);imageURL=null;file=null;};
 }

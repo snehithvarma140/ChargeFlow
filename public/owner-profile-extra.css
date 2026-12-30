@@ -1,0 +1,47 @@
+/* EVFlow owner workspace additions: restrained emerald cards, clear estimate states. */
+.evop-panel {padding:clamp(18px,3vw,29px);gap:15px;border-radius:23px}
+.evop-panel h3 {font-size:clamp(1.13rem,2vw,1.35rem);letter-spacing:-.025em}
+.evop-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px}
+.evop-form .evflow-field {margin:5px 0}
+.evop-form textarea {resize:vertical;min-height:88px}
+.evop-results {display:grid;gap:12px;padding-top:10px}
+.evop-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.evop-metric {border:1px solid var(--view-border,#c4e0d4);border-radius:15px;padding:15px 13px;background:rgba(28,142,92,.06);display:grid;gap:6px;min-width:0}
+.evop-metric small,.evop-note {font-size:12px;color:var(--view-muted,#557568)}
+.evop-metric strong {font-size:clamp(1.15rem,2.7vw,1.6rem);letter-spacing:-.04em;color:inherit;overflow-wrap:anywhere}
+.evop-metric span {font-size:11px;color:var(--view-muted,#557568)}
+.evop-energy-mix {display:flex;gap:3px;height:13px;overflow:hidden;border-radius:99px}
+.evop-energy-mix i {min-width:0;flex-basis:0}
+.evop-mix-home {background:#16945e}.evop-mix-public {background:#61c2ee}.evop-mix-swap {background:#e5b970}
+.evop-recommendation {padding:17px;border:1px solid #45af82;border-radius:17px;background:rgba(35,163,106,.09);display:grid;gap:7px}
+.evop-recommendation small {font-size:10px;font-weight:800;letter-spacing:.12em;color:#188256}
+.evop-recommendation strong {font-size:1.25rem!important;letter-spacing:-.03em}
+.evop-status {font-size:12px;color:#bf382a!important;font-weight:700}
+.evop-status:empty {display:none}
+.evop-zone-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.evop-zone {display:grid;gap:8px;text-align:left;padding:15px;border-radius:14px;background:var(--view-card,#fff);border:1px solid var(--view-border,#c4e0d4);color:inherit;cursor:pointer}
+.evop-zone span {font-size:10px;letter-spacing:.04em;color:#248d60;font-weight:800}
+.evop-zone small{font-size:12px;color:var(--view-muted,#557568)}
+.evop-zone[aria-pressed="true"] {border-color:#259b68;box-shadow:0 0 0 2px rgba(37,155,104,.16)}
+.evop-zone:focus-visible {outline:2px solid #1c9e6a;outline-offset:2px}
+.evop-timeline {display:grid;gap:11px}
+.evop-schedule-row {display:grid;grid-template-columns:65px minmax(0,1fr);align-items:center;gap:15px;padding:11px;border-left:3px solid #35ac73;background:rgba(28,142,92,.05);border-radius:9px}
+.evop-schedule-row strong {color:#248d60}
+.evop-schedule-row div {display:grid;gap:3px}
+.evop-schedule-row small{font-size:12px;color:var(--view-muted,#557568)}
+.evop-profile-extra {display:grid;gap:10px}
+.evop-profile-extra h2 {margin:0}
+.evop-profile-extra .evf-action {justify-self:start}
+.evop-profile-extra .evop-profile-amount {font-size:1.75rem;font-weight:750;color:var(--evf-accent,#168154)}
+.evop-profile-extra .evflow-field {color:var(--evf-muted,var(--view-muted))}
+.evop-request-list {display:grid;gap:8px}
+.evop-request-row {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;border:1px solid var(--evf-border,#c4e0d4);border-radius:12px;background:var(--evf-card,#fff)}
+.evop-request-row div {display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.evop-request-row small {font-size:11px;color:var(--evf-muted,#557568)}
+.evop-request-row button {flex-shrink:0}
+@media(max-width:780px){.evop-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.evop-zone-grid{grid-template-columns:1fr}}
+@media(max-width:500px){.evop-fields{grid-template-columns:minmax(0,1fr)}.evop-metric{padding:11px}.evop-request-row{flex-wrap:wrap}}
+.evop-candidates {display:grid;gap:9px}
+.evop-candidates h4 {margin:0}
+.evop-candidates .evop-zone{cursor:default}
+.evop-candidates .evop-zone .evflow-actions{margin:0}

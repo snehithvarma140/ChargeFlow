@@ -1,0 +1,45 @@
+/* Responsive owner marketplace, scoped to this view. */
+.market-module{display:grid;gap:13px}
+.market-module .evflow-intro{margin-bottom:6px}
+.market-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:5px;background:var(--view-card);border:1px solid var(--view-border);border-radius:16px}
+.market-tab,.market-button{font:inherit;font-weight:700;min-height:43px;padding:9px 13px;border-radius:11px;border:1px solid var(--view-border);background:var(--view-card);color:inherit;cursor:pointer}
+.market-tab{border-color:transparent;white-space:nowrap;padding-inline:5px;font-size:14px}
+.market-tab[aria-pressed=true],.market-button[aria-pressed=true],.market-primary{color:#082b1c;background:#9bffbf;border-color:#9bffbf}
+html[data-theme=light] .market-tab[aria-pressed=true],html[data-theme=light] .market-button[aria-pressed=true],html[data-theme=light] .market-primary{color:white;background:#0b794b;border-color:#0b794b}
+.market-button:disabled{opacity:.7;cursor:default}
+.market-button:hover:not(:disabled),.market-tab:hover{filter:brightness(1.09)}
+.market-toolbar{display:grid;grid-template-columns:1fr minmax(165px,.5fr) auto;gap:8px}
+.market-toolbar[hidden],.market-form-grid label[hidden]{display:none!important}
+.market-toolbar input,.market-toolbar select{min-width:0;min-height:44px;padding:10px 12px;border:1px solid var(--view-border);border-radius:11px;background:var(--view-card);color:inherit;font:inherit}
+.market-toolbar select option{color:#162a20;background:white}
+.market-note,.market-location{font-size:13px;color:var(--view-muted);line-height:1.5}
+.market-note{margin:12px 0}
+.market-heading{font-size:21px;letter-spacing:-.4px;margin:18px 0 9px}
+.market-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.market-card{overflow:hidden;border:1px solid var(--view-border);background:var(--view-card);border-radius:18px;min-width:0;display:flex;flex-direction:column}
+.market-image{height:170px;position:relative;display:grid;place-items:center;overflow:hidden;background:linear-gradient(125deg,#12372a,#225c44)}
+.market-image img{width:100%;height:100%;object-fit:cover;display:block}
+.market-image svg{height:78%;max-width:90%}
+.market-image-caption{position:absolute;bottom:6px;left:6px;right:6px;width:max-content;max-width:calc(100% - 12px);color:white;font-size:9px;text-align:left;background:#072a20cf;border-radius:6px;padding:4px 6px}
+.market-card-content{display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:9px;padding:16px}
+.market-card-content h3,.market-record h3{margin:0;font-size:20px;line-height:1.2;letter-spacing:-.35px}
+.market-card-content p,.market-record p{margin:0;font-size:13px;color:var(--view-muted)}
+.market-badge{font-size:10px;letter-spacing:.8px;color:var(--view-accent);font-weight:800;line-height:1.4}
+.market-specs{margin:0;padding-left:17px;font-size:12px;color:var(--view-muted);line-height:1.6}
+.market-price{font-size:19px;font-weight:800;color:var(--view-accent)}
+.market-card-content>small{font-size:11px;color:var(--view-muted)}
+.market-card-content .market-primary{width:100%;margin-top:auto;font-size:13px}
+.market-switch,.market-actions{display:flex;gap:8px;flex-wrap:wrap}
+.market-rent-grid,.market-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;width:100%}
+.market-rent-grid label{min-width:0;margin:0}
+.market-rent-grid input,.market-rent-grid select{min-width:0}
+.market-card-content output{font-size:12px;font-weight:700;color:var(--view-accent)}
+.market-module .evflow-empty>button{display:block;margin:14px auto 0}
+.market-form{display:grid;gap:8px;padding:18px;border:1px solid var(--view-border);border-radius:18px;background:var(--view-card)}
+.market-form textarea{resize:vertical}
+.market-error{color:#e76d65;font-weight:700;margin:0;line-height:1.4}
+.market-record{display:grid;gap:9px;margin:10px 0;padding:16px;border:1px solid var(--view-border);border-radius:15px;background:var(--view-card)}
+.market-module button:focus-visible,.market-module input:focus-visible,.market-module select:focus-visible,.market-module textarea:focus-visible{outline:3px solid var(--view-accent);outline-offset:2px}
+.market-module .evflow-summary-grid{margin-top:14px}
+@media(max-width:850px){.market-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.market-toolbar{grid-template-columns:1fr 1fr}.market-toolbar button{grid-column:1/-1}.market-image{height:160px}}
+@media(max-width:550px){.market-grid{grid-template-columns:1fr}.market-image{height:180px}.market-toolbar,.market-form-grid{grid-template-columns:1fr}.market-toolbar button{grid-column:auto}.market-tab{font-size:12px}.market-form{padding:14px}.market-form .evflow-field{margin:3px 0}.market-card-content{padding:15px}}

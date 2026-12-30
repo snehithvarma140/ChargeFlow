@@ -9,7 +9,7 @@
   const y=Math.max(0,Math.min(n-1,Math.floor((1-Math.asinh(Math.tan(rad))/Math.PI)/2*n)));
   return "https://tile.openstreetmap.org/"+zoom+"/"+x+"/"+y+".png";
  };
- window.chargeflowInitialPosition=new Promise(resolve=>{
+ const start=()=>window.chargeflowInitialPosition=new Promise(resolve=>{
   let settled=false,timer;
   const finish=fix=>{
    if(settled)return;settled=true;clearTimeout(timer);
@@ -36,4 +36,8 @@
    }).catch(getFix);
   }else getFix();
  });
+ window.chargeflowStartPosition=start;
+ let defer=false;
+ try{if(typeof localStorage!=="undefined")defer=!JSON.parse(localStorage.getItem("cf-onboarding-v2")||"null")?.completed;}catch{defer=true;}
+ if(!defer)start();
 })();

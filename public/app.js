@@ -1,3 +1,4 @@
+import {beginOnboarding} from "./onboarding.mjs";
 import { CITIES, distanceKm, nextAlternative, priorityTileLayer } from "./ev.mjs";
 import { VEHICLES, validProfile, nearbyCare, mergeCare, WRENCH_SVG } from "./care.mjs";
 import { DAY_NAMES, istDateKey, addDays, dailyHours, timeLabel, openingState, appointmentSlots, saveAppointment, completeDemoAppointment } from "./appointments.mjs";
@@ -93,11 +94,11 @@ function openVehicleDialog(){
  if(!dlg.open)dlg.showModal();
 }
 function updateVehicleLabel(){
- $("vehicle-label").textContent=profile?profile.brand:"My EV";
+ $("vehicle-label").textContent=profile?(profile.brand+(profile.model?" "+profile.model:"")):"My EV";
  $("vehicle-edit").title=profile?VEHICLES[profile.type].label+" · "+profile.brand+" (change vehicle)":"Set vehicle profile";
 }
 populateTypes();populateBrands("");updateVehicleLabel();$("repair-legend-icon").innerHTML=WRENCH_SVG;
-$("vehicle-edit").onclick=openVehicleDialog;
+$("vehicle-edit").onclick=()=>launchOnboarding(true);
 $("vehicle-type").onchange=()=>populateBrands($("vehicle-type").value);
 $("vehicle-brand").onchange=()=>setOtherBrand();
 $("vehicle-cancel").onclick=()=>$("vehicle-dialog").close();
@@ -412,15 +413,28 @@ function startInitialLocation(){
   else if(permission.state==="prompt"){initialMapTimer=setTimeout(startInitialMap,10000);requestLocation();}else start();
  }).catch(()=>{if(!settled){settled=true;clearTimeout(fallback);start();}});
 }
-startInitialLocation();
-if(!profile)openVehicleDialog();
+function applyVehicle(candidate,mode){
+ if(!validProfile(candidate))return;
+ profile=candidate;save("cf-vehicle-v1",profile);
+ const existing=read("cf-owner-v1",{})||{};
+ save("cf-owner-v1",{...existing,model:profile.model,vehicleKey:profile.type+":"+profile.brand});
+ updateVehicleLabel();if(selectedCare)closePanel();recomputeCare();
+ if(initialMapStarted){map?.invalidateSize({pan:false});refreshCare();}
+ else{if(!window.chargeflowInitialPosition)window.chargeflowStartPosition?.();startInitialLocation();}
+}
+function launchOnboarding(edit=false){
+ beginOnboarding({initial:profile,read,save,finish:applyVehicle,toast,edit,onOperator:()=>{}});
+}
+const onboarding=read("cf-onboarding-v2",null);
+if(!profile||!onboarding?.completed)launchOnboarding();
+else startInitialLocation();
 setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot)renderDetails();}
  if(selectedCare){const previous=document.querySelector(".care-hours");if(previous){const next=renderHours(selectedCare);const week=next.querySelector("details");if(week)week.open=!!previous.querySelector("details")?.open;previous.replaceWith(next);}}
 },60000);
 
 // EVFlow fullscreen navigation, lazy feature modules and device-local records.
 let activeView=null,viewSequence=0,viewCleanup=null,viewReturn=null,featureMeta=null,lastTrigger=null;
-const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",commercial:"Commercial EV",experience:"Experience rankings"};
+const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",care:"EV Care",commercial:"Commercial drivers & fleet",explore:"Explore EVs","market-management":"Rent & sale management","charging-plan":"Charging plan",experience:"Experience rankings"};
 const view=$("evflow-view"),viewContent=$("evflow-content"),mapApp=document.querySelector(".map-app");
 function clearView(){try{viewCleanup?.();}catch{}viewCleanup=null;viewContent.replaceChildren();}
 function closeView(){++viewSequence;clearView();activeView=null;view.hidden=true;mapApp.inert=false;lastTrigger?.focus();map?.invalidateSize({pan:false});}
@@ -456,27 +470,21 @@ function completeAppointment(a){
  }catch(err){toast(err.message);return false;}
 }
 const ctx={getAppointments:()=>{const records=read("cf-care-appointments-v1",[]);return Array.isArray(records)?records:[];},completeAppointment,getProfile:()=>profile,getOrigin:()=>({...origin}),getStations:()=>positions.slice(),getCare:()=>careNearby.slice(),getBookings:()=>bookings.slice(),getReviews:()=>({...reviews}),read,save,toast,closeView,showFeature,openStation:openStationFromView,openCare:p=>{closeView();openCare(p);},showRoute,changeBooking,openAppointments:showMyAppointments,
- editVehicle:()=>{closeView();openVehicleDialog();},signOut:()=>{
-  if(!window.confirm("Sign out on this device? Your local profile, demo charging bookings, service visits and experience ratings will be cleared. No online account is connected."))return;
-  for(const key of ["cf-owner-v1","cf-vehicle-v1","cf-demo-bookings-v1","cf-care-appointments-v1","cf-reviews-v1","cf-facility-visits-v1","cf-completion-alert-v1"]){try{localStorage.removeItem(key);}catch{toast("Storage unavailable; clear browser data manually.");return;}}
-  profile=null;bookings=[];appointments=[];reviews={};import("./trip.mjs").then(m=>m.clearTrip()).catch(()=>{});updateVehicleLabel();closeView();closePanel();recomputeCare();openVehicleDialog();
+ editVehicle:()=>{closeView();launchOnboarding(true);},signOut:async()=>{
+  if(!window.confirm("Sign out on this device? Your saved local demo records will be cleared."))return;
+  for(const key of ["cf-owner-v1","cf-vehicle-v1","cf-demo-bookings-v1","cf-care-appointments-v1","cf-reviews-v1","cf-facility-visits-v1","cf-completion-alert-v1","cf-onboarding-v2","cf-onboarding-pending-v2","cf-owner-care-v1","cf-parking-v1","cf-marketplace-v1","cf-demo-wallet-topups-v1","cf-demo-swaps-v1","cf-charging-plan-v1","cf-partnership-drafts-v1"]){try{localStorage.removeItem(key);}catch{toast("Storage unavailable; clear browser data manually.");return;}}
+  profile=null;bookings=[];appointments=[];reviews={};import("./trip.mjs").then(m=>m.clearTrip()).catch(()=>{});updateVehicleLabel();closeView();closePanel();recomputeCare();launchOnboarding();
  }};
 function featureBlock(name,title,desc,icon){const b=e("button",null,"evflow-feature");b.type="button";const i=e("i",icon);i.setAttribute("aria-hidden","true");b.append(i,e("strong",title),e("small",desc),e("b","↗"));b.onclick=()=>showFeature(name);return b;}
 async function renderMenu(token){
  viewContent.append(e("p","EV NETWORK","evflow-kicker"),e("h1","Your EV, beyond the map.","evflow-title"),e("p","One place to plan, charge, maintain and get help for your electric vehicle.","evflow-intro"));
- const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charge timers and sample receipts.","▤"),featureBlock("facilities","Facilities","Explore the Voltran hub amenity demo while charging.","▧"),featureBlock("assistance","Assistance","Understand warnings and find qualified help.","✚"));viewContent.append(grid);
+ const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charge timers and sample receipts.","▤"),featureBlock("facilities","Facilities","Explore the Voltran hub amenity demo while charging.","▧"),featureBlock("care","EV Care","Service, battery care, parts, safety and parking.","✚"),featureBlock("explore","Explore EVs","Buy, second-hand, rent, sell and explore parts.","◇"));if(profile&&["car","bike","auto"].includes(profile.type))grid.append(featureBlock("commercial","Commercial drivers & fleet","Charging breaks, earnings and running costs.","◷"));viewContent.append(grid);
  const visual=e("section");viewContent.append(visual);
  const module=await import("./vehicle-visual.mjs");if(token!==viewSequence)return;
  const cleanVehicle=module.renderVehicleVisual(visual,profile,{mode:"features"});
  const story=e("section");viewContent.append(story);
  const cleanStory=module.renderFeatureStory?.(story,profile,{openFeature:showFeature});
  viewCleanup=()=>{cleanVehicle?.();if(typeof cleanStory==="function")cleanStory();};
- if(profile&&["auto","bus","truck","bike"].includes(profile.type)){
-  viewContent.append(e("h2","For your "+VEHICLES[profile.type].label.toLowerCase(),"evflow-section-title"));
-  const further=e("div",null,"evflow-feature-grid");
-  further.append(featureBlock("commercial",profile.type==="bus"?"Terminal layover charging":profile.type==="auto"?"Charge while waiting":"Smart charging breaks","Estimate charging during your available waiting time.","◷"));
-  viewContent.append(further);
- }
  viewContent.append(e("p","Networkwide live availability, real reservations, vehicle connections and payments require operator and OEM integrations.","evflow-secondary-note"));
 }
 async function showFeature(name,meta={}){
@@ -484,8 +492,8 @@ async function showFeature(name,meta={}){
  const first=view.hidden;const trigger=document.activeElement;
  if(first){lastTrigger=trigger;const r=trigger?.getBoundingClientRect();view.style.setProperty("--reveal-x",((r?.left??20)+(r?.width??40)/2)+"px");view.style.setProperty("--reveal-y",((r?.top??20)+(r?.height??40)/2)+"px");}
  clearView();const token=++viewSequence;activeView=name;featureMeta=meta;
- viewReturn=name==="features"||name==="profile"?null:"features";
- $("evflow-back").textContent=viewReturn?"← Features":"← Map";view.setAttribute("aria-label",featureNames[name]);mapApp.inert=true;view.hidden=false;view.scrollTop=0;view.classList.remove("opening");if(first){void view.offsetWidth;view.classList.add("opening");}viewContent.focus({preventScroll:true});
+ viewReturn=name==="features"||name==="profile"||name==="assistance"?null:(["charging-plan","market-management"].includes(name)?"profile":"features");
+ $("evflow-back").textContent=viewReturn==="profile"?"← Profile":viewReturn?"← Features":"← Map";view.setAttribute("aria-label",featureNames[name]);mapApp.inert=true;view.hidden=false;view.scrollTop=0;view.classList.remove("opening");if(first){void view.offsetWidth;view.classList.add("opening");}viewContent.focus({preventScroll:true});
  try{
   if(name==="features"){await renderMenu(token);return;}
   viewContent.append(e("p","Loading "+featureNames[name]+"…","evflow-loading"));
@@ -493,11 +501,15 @@ async function showFeature(name,meta={}){
   if(name==="profile"){module=await import("./profile.mjs");renderer=module.renderProfile;}
   else if(name==="trip"){module=await import("./trip.mjs");renderer=module.renderTrip;}
   else if(name==="assistance"){module=await import("./assistance.mjs");renderer=module.renderAssistance;}
+  else if(name==="care"){module=await import("./owner-care.mjs");renderer=module.renderOwnerCare;}
+  else if(name==="explore"||name==="market-management"){module=await import("./explore.mjs");renderer=name==="explore"?module.renderExplore:module.renderMarketManagement;}
+  else if(name==="charging-plan"){module=await import("./charging-plan.mjs");renderer=module.renderChargingPlan;}
+  else if(name==="commercial"){module=await import("./commercial.mjs");renderer=module.renderCommercialDrivers;}
   else{module=await import("./journey.mjs");renderer={bookings:module.renderBookings,facilities:module.renderFacilities,commercial:module.renderCommercial,experience:module.renderExperience}[name];}
   if(token!==viewSequence)return;viewContent.replaceChildren();viewCleanup=renderer?.(viewContent,ctx,meta);
  }catch(err){if(token===viewSequence){viewContent.replaceChildren(e("p","This feature could not load. Return to the map and try again.","evflow-empty"));console.warn("Feature unavailable",err.message);}}
 }
-$("profile-open").onclick=()=>showFeature("profile");$("features-open").onclick=()=>showFeature("features");
+$("assist-open").onclick=()=>showFeature("assistance");$("profile-open").onclick=()=>showFeature("profile");$("features-open").onclick=()=>showFeature("features");
 $("evflow-close").onclick=closeView;$("evflow-back").onclick=()=>viewReturn?showFeature(viewReturn):closeView();
 view.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();viewReturn?showFeature(viewReturn):closeView();}if(ev.key==="Tab"){const all=[...view.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex='0']")].filter(x=>x.offsetWidth||x.offsetHeight);if(!all.length)return;if(ev.shiftKey&&document.activeElement===all[0]){ev.preventDefault();all.at(-1).focus();}else if(!ev.shiftKey&&document.activeElement===all.at(-1)){ev.preventDefault();all[0].focus();}}});
 // Refresh local profile history after managing an appointment in the native dialog.

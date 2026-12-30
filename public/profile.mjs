@@ -1,4 +1,5 @@
 import {renderVehicleVisual,vehicleHealthDemo} from "./vehicle-visual.mjs";
+import {planTypes,CHARGING_PLAN_KEY,calculateChargingPlan} from "./charging-plan.mjs";
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
 const money=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(n);
 const OWNER_KEY="cf-owner-v1";
@@ -101,6 +102,55 @@ function renderVisits(page,ctx){
  box.append(body,el("p","evf-scene-note","These records are device-local demonstrations. They are not appointments or repair outcomes confirmed by a service provider."));
  draw();page.append(box);
 }
+export const PARTNERSHIP_KEY="cf-partnership-drafts-v1";
+export function preparePartnershipDraft(input,now=Date.now()){
+ const kind=String(input?.kind??""), area=String(input?.area??"").trim(), detail=String(input?.detail??"").trim();
+ if(!["station","software","both"].includes(kind)||area.length<2||area.length>90||detail.length<10||detail.length>400)throw Error("Choose a collaboration type, enter an area and describe your idea (10–400 characters).");
+ return {kind,area,detail,createdAt:now,demo:true,status:"local-draft"};
+}
+function renderOwnerAdditions(page,ctx){
+ const section=el("section","evf-health-section evop-profile-extra");
+ section.append(el("span","evf-kicker","YOUR VEHICLE BUSINESS"),el("h2",null,"Rent & sale management"),
+  el("p","evf-scene-note","Manage your saved vehicle listings and sample inquiries in one place. No buyer, renter or external marketplace is connected yet."));
+ const manage=el("button","evf-action evf-action-primary","Open rent & sale dashboard");
+ manage.type="button";manage.onclick=()=>ctx.showFeature?.("market-management");section.append(manage);page.append(section);
+ const partner=el("section","evf-health-section evop-profile-extra");
+ partner.append(el("span","evf-kicker","GROW WITH EVFLOW"),el("h2",null,"Partnership"),
+  el("p","evf-scene-note","Interested in starting a charging station or collaborating on EV software? Prepare a proposal for future partnership discussions. This is a local draft, not a sent application."));
+ const form=el("form","evop-form"),grid=el("div","evop-fields");
+ const kind=el("select"),kindWrap=el("label","evflow-field","Collaboration type");
+ for(const [value,label] of [["station","Start / operate a station"],["software","Software collaboration"],["both","Station and software"]]){const o=el("option",null,label);o.value=value;kind.append(o);}kindWrap.append(kind);
+ const areaWrap=el("label","evflow-field","City / service area"),area=el("input");area.required=true;area.minLength=2;area.maxLength=90;area.placeholder="e.g. Rajahmundry";area.autocomplete="off";areaWrap.append(area);
+ const detailWrap=el("label","evflow-field","What would you like to collaborate on?"),detail=el("textarea");detail.required=true;detail.minLength=10;detail.maxLength=400;detail.rows=3;detail.placeholder="Describe the station or software need (no personal details).";detailWrap.append(detail);
+ grid.append(kindWrap,areaWrap);form.append(grid,detailWrap);
+ const submit=el("button","evf-action evf-action-primary","Save partnership draft");submit.type="submit";form.append(submit);
+ const records=el("div","evop-request-list");
+ const draw=()=>{
+  records.replaceChildren();
+  const list=ctx.read?.(PARTNERSHIP_KEY,[])??[];
+  for(const [idx,r] of (Array.isArray(list)?list:[]).entries()){
+   if(r?.demo!==true||r.status!=="local-draft")continue;
+   const entry=el("div","evop-request-row"),copy=el("div");
+   copy.append(el("strong",null,(r.kind==="station"?"Station partnership":r.kind==="software"?"Software collaboration":"Station & software")+" · "+r.area),el("small",null,r.detail),el("small",null,"Saved locally · Not submitted"));
+   const remove=el("button","evf-action","Remove draft");remove.type="button";remove.onclick=()=>{if(ctx.save?.(PARTNERSHIP_KEY,list.filter((_,i)=>i!==idx))===false){ctx.toast?.("Could not remove draft.");return;}draw();};entry.append(copy,remove);records.append(entry);
+  }
+ };
+ form.onsubmit=ev=>{ev.preventDefault();try{
+  const draft=preparePartnershipDraft({kind:kind.value,area:area.value,detail:detail.value});
+  const raw=ctx.read?.(PARTNERSHIP_KEY,[])??[];const existing=Array.isArray(raw)?raw:[];
+  if(ctx.save?.(PARTNERSHIP_KEY,[draft,...existing].slice(0,15))===false)throw Error("Could not save draft.");
+  form.reset();ctx.toast?.("Partnership draft saved on this device. Nothing sent.");draw();
+ }catch(error){ctx.toast?.(error.message);}};
+ partner.append(form,records);draw();page.append(partner);
+}
+function renderChargingPlanCTA(page,ctx,profile){
+ if(!planTypes.includes(profile?.type))return;
+ const box=el("section","evf-health-section evop-profile-extra");
+ box.append(el("span","evf-kicker","DAILY DRIVING"),el("h2",null,"Charging plan"),el("p","evf-scene-note","Estimate your monthly energy allowance and reduce charging costs by planning home charging and compatible public charging around your shifts."));
+ const stored=ctx.read?.(CHARGING_PLAN_KEY,{})??{};
+ try{const v=calculateChargingPlan(stored[profile.type]);box.append(el("strong","evop-profile-amount",money(v.selectedCost)+" / month"),el("p","evf-scene-note","Your saved estimate · not a real subscription"));}catch{}
+ const c=el("button","evf-action evf-action-primary","Plan my monthly charging");c.type="button";c.onclick=()=>ctx.showFeature?.("charging-plan");box.append(c);page.append(box);
+}
 export function renderProfile(container,ctx){
  const profile=ctx.getProfile?.(),stored=ctx.read?.(OWNER_KEY,{})??{},owner={name:typeof stored.name==="string"?stored.name.slice(0,60):"",model:typeof stored.model==="string"&&stored.vehicleKey===(profile?.type||"")+":"+(profile?.brand||"")?stored.model.slice(0,60):""};
  let cleanScene=()=>{};
@@ -110,7 +160,7 @@ export function renderProfile(container,ctx){
  const avatar=el("div","evf-profile-avatar",String(owner.name??"").trim().slice(0,1).toUpperCase()||"⚡");
  const introContent=el("div","evf-profile-intro-copy");
  const title=el("h1",null,owner.name?.trim()?owner.name.trim():"My EV profile");
- introContent.append(el("span","evf-kicker","YOUR EV SPACE"),title,el("p",null,profile?profile.brand+" · "+(typeLabels[profile.type]??"Electric vehicle"):"Select your electric vehicle"));
+ introContent.append(el("span","evf-kicker","YOUR EV SPACE"),title,el("p",null,profile?profile.brand+(profile.model?" "+profile.model:"")+" · "+(typeLabels[profile.type]??"Electric vehicle"):"Select your electric vehicle"));
  introTop.append(avatar,introContent);
  intro.append(introTop,el("span","evf-demo-tag","Local profile · not connected"));
  const form=el("form","evf-owner-form");
@@ -136,6 +186,7 @@ export function renderProfile(container,ctx){
  stats.append(grid,el("p","evf-scene-note","No real charges or energy readings are shown without an authorized provider. A reservation is not a payment."));
  renderMonthlyChart(stats,spent);
  page.append(stats);
+ renderChargingPlanCTA(page,ctx,profile);
  cleanScene=renderVehicleVisual(page,profile,{mode:"profile"});
  const health=el("section","evf-health-section");
  const heading=el("div","evf-health-head");heading.append(el("div",null),el("span","evf-demo-tag","Simulated"));heading.firstChild.append(el("span","evf-kicker","SYSTEMS"),el("h2",null,"Vehicle condition"));
@@ -150,6 +201,7 @@ export function renderProfile(container,ctx){
  health.append(hs,el("p","evf-scene-note","Future vehicle health readings require manufacturer-approved sensor access and validation. These sample values cannot identify faults or indicate that a vehicle is safe to drive."));
  page.append(health);
  renderVisits(page,ctx);
+ renderOwnerAdditions(page,ctx);
  const out=el("section","evf-signout");
  out.append(el("h2",null,"Switch to another EV"),el("p",null,"Sign out of this local profile to choose a friend’s or relative’s vehicle."));
  const button=el("button","evf-action evf-signout-button","Sign out");button.type="button";button.onclick=()=>ctx.signOut?.();out.append(button);page.append(out);
