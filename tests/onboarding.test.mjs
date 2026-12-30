@@ -20,12 +20,44 @@ test('owner onboarding and floating assistance do not expose operator privileges
  assert.match(app,/featureBlock\("care"/);assert.match(app,/featureBlock\("explore"/);assert.match(app,/renderCommercialDrivers/);assert.doesNotMatch(app,/featureBlock\("assistance"/);
  assert.match(html,/id="map"/);
 });
-test('welcome is viewport-contained and vehicle selection uses dropdowns',()=>{
+test('welcome is viewport-contained; type and brand use dropdowns, models use clickable image cards',()=>{
  const html=readFileSync(new URL('../public/onboarding.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('../public/onboarding.css',import.meta.url),'utf8');
  assert.match(html,/box.dataset.stage=stage/);
  assert.match(html,/onboard-primary onboard-start/);
  assert.match(html,/typeSelect.setAttribute\('aria-label','Vehicle type'\)/);
- assert.match(html,/modelSelect.setAttribute\('aria-label','Vehicle model'\)/);
+ assert.match(html,/bs.setAttribute\('aria-label','Vehicle brand'\)/);
+ assert.match(html,/onboard-model-grid/);assert.match(html,/b.dataset.model=name/);assert.match(html,/model=name;cm.value=''/);assert.match(html,/aria-pressed/);assert.doesNotMatch(html,/modelSelect/);
  assert.match(css,/data-stage=welcome\]\{overflow:hidden\}/);
  assert.match(css,/height:100dvh/);
+});
+
+test('model cards select vehicle by click; search and brand changes preserve selection behavior', async()=>{
+ const {beginOnboarding}=await import('../public/onboarding.mjs');
+ class Element {
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.value='';this.hidden=false;}
+  append(...children){this.children.push(...children);}
+  prepend(...children){this.children.unshift(...children);}
+  replaceChildren(...children){this.children=children;}
+  setAttribute(k,v){this.attrs[k]=v;}
+  addEventListener(){}
+  query(predicate){return predicate(this)?this:this.children.map(n=>n.query?.(predicate)).find(Boolean);}
+  all(predicate){return [...(predicate(this)?[this]:[]),...this.children.flatMap(n=>n.all?.(predicate)||[])];}
+ }
+ const box=new Element('div'),map=new Element('div');
+ const prior=globalThis.document;globalThis.document={createElement:t=>new Element(t),getElementById:()=>box,querySelector:()=>map};
+ try{
+  let result;beginOnboarding({initial:{type:'car',brand:'MG',model:''},read:(_,d)=>d,save:()=>{},finish:v=>{result=v;},edit:true});
+  const cards=()=>box.all(n=>n.className==='onboard-model-card');
+  assert.equal(cards().length,7);
+  const add=box.query(n=>n.tag==='button'&&n.textContent?.startsWith('Add vehicle'));
+  assert.equal(add.disabled,true);
+  const mg=cards().find(n=>n.dataset.model==='ZS EV 2022');mg.onclick();
+  assert.equal(mg.attrs['aria-pressed'],'true');assert.equal(add.disabled,false);
+  const brand=box.query(n=>n.attrs['aria-label']==='Vehicle brand');brand.value='Tata';brand.onchange();
+  const search=box.query(n=>n.attrs['aria-label']==='Search vehicle models');search.value='Nexon';search.oninput();
+  assert.ok(cards().length>=4);assert.ok(cards().every(n=>n.dataset.model.includes('Nexon')));
+  cards().find(n=>n.dataset.model==='Nexon EV').onclick();
+  box.query(n=>n.tag==='button'&&n.textContent?.startsWith('Add vehicle')).onclick();
+  assert.deepEqual(result,{type:'car',brand:'Tata',model:'Nexon EV'});assert.equal(box.hidden,true);assert.equal(map.inert,false);
+ }finally{globalThis.document=prior;}
 });

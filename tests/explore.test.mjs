@@ -17,3 +17,55 @@ test('all marketplace cards use genuine licensed local photo assets (no generate
  assert.equal(photos.size,Object.keys(MARKET_PHOTOS).length);
  for(const item of samples){const p=MARKET_PHOTOS[item.photo];assert.ok(p,item.title);assert.ok(p.source.startsWith('https://commons.wikimedia.org/'));assert.ok(p.author);assert.ok(p.license);assert.ok(p.licenseUrl.startsWith('http'));const path=new URL('../public/assets/marketplace/'+p.file,import.meta.url);assert.ok(existsSync(path),p.file);assert.ok(statSync(path).size>1000);}
 });
+
+import {filterMarket,renderExplore} from '../public/explore.mjs';
+import {readdirSync,readFileSync} from 'node:fs';
+test('shared catalog covers all vehicle categories with distinct, populated tabs and charging hardware first',()=>{
+ const all=marketSamples();
+ assert.equal(new Set(all.map(v=>v.id)).size,all.length);
+ for(const kind of ['new','used','rent']){
+  assert.ok(filterMarket(kind).length>=18);
+  for(const type of ['car','bike','auto','bus'])assert.ok(filterMarket(kind,'','',type).length>=2,kind+' '+type);
+ }
+ assert.ok(filterMarket('parts').length>=20);
+ assert.match(filterMarket('parts')[0].title,/wallbox/i);
+ assert.match(filterMarket('parts')[1].title,/portable/i);
+ assert.ok(filterMarket('parts','','','bike').some(v=>/hub motor/i.test(v.title)));
+ assert.ok(filterMarket('parts','','','bike').some(v=>/battery/i.test(v.title)));
+ assert.ok(filterMarket('parts','','charger').length>0);
+ assert.ok(filterMarket('new','Visakhapatnam','','car').every(x=>x.city==='Visakhapatnam'&&x.type==='car'));
+ const imageDirs=readdirSync(new URL('../public/assets/marketplace/',import.meta.url)).filter(x=>x.endsWith('.webp')).sort();
+ assert.deepEqual(imageDirs,Object.values(MARKET_PHOTOS).map(x=>x.file).sort());
+ const credits=readFileSync(new URL('../public/marketplace-photo-credits.html',import.meta.url),'utf8');
+ for(const p of Object.values(MARKET_PHOTOS))assert.ok(credits.includes('/assets/marketplace/'+p.file),p.file);
+});
+test('Explore EVs entry point displays same all-type catalog irrespective of owner profile, supports tabs and filters',()=>{
+ class El{
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.value='';this.hidden=false;}
+  append(...children){this.children.push(...children);}
+  replaceChildren(...children){this.children=children;}
+  setAttribute(k,v){this.attrs[k]=v;}
+  addEventListener(k,fn){this[k]=fn;}
+  all(predicate){return [...(predicate(this)?[this]:[]),...this.children.flatMap(n=>n.all?.(predicate)||[])];}
+  one(predicate){return this.all(predicate)[0];}
+ }
+ const previous=globalThis.document;globalThis.document={createElement:t=>new El(t)};
+ try{
+  for(const profileType of ['car','bike','auto','bus']){
+   const container=new El('div');
+   renderExplore(container,{getProfile:()=>({type:profileType}),read:(_,d)=>d,save:()=>true,toast:()=>{},showFeature:()=>{}});
+   const cards=()=>container.all(n=>n.className==='market-card');
+   const tab=name=>container.one(n=>n.dataset.tab===name);
+   assert.equal(cards().length,filterMarket('new').length,profileType);
+   const vehicle=container.one(n=>n.attrs['aria-label']==='Filter by vehicle type');vehicle.value='bus';vehicle.onchange();
+   assert.equal(cards().length,filterMarket('new','','','bus').length);
+   tab('used').click();assert.equal(cards().length,filterMarket('used','','','bus').length);
+   tab('rent').click();assert.equal(cards().length,filterMarket('rent','','','bus').length);
+   vehicle.value='';vehicle.onchange();tab('buy').click();
+   container.one(n=>n.textContent==='Spares & accessories').click();
+   assert.equal(cards().length,filterMarket('parts').length);
+   assert.match(cards()[0].one(n=>n.tag==='h3').textContent,/wallbox/i);
+   vehicle.value='bike';vehicle.onchange();assert.equal(cards().length,filterMarket('parts','','','bike').length);
+  }
+ }finally{globalThis.document=previous;}
+});

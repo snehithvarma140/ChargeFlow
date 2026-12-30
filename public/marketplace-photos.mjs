@@ -319,5 +319,205 @@ export const MARKET_PHOTOS=Object.freeze({
     "source": "https://commons.wikimedia.org/wiki/File:2020_Tesla_Model_Y_(United_States)_front_view_NHTSA.jpg",
     "description": "2020 Tesla Model Y photographed by U.S. National Highway Traffic Safety Administration",
     "changes": "Resized and converted to WebP; no content edits"
+  },
+  "tvs-iqube": {
+    "file": "tvs-iqube.webp",
+    "title": "Tvs i qube.jpg",
+    "author": "Maneesh Sreekariyam",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tvs_i_qube.jpg",
+    "description": "TVS i qube",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "ola-s1": {
+    "file": "ola-s1.webp",
+    "title": "OLA S1 Pro Gen 1 Electric Scooter.jpg",
+    "author": "SnapMeUp",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:OLA_S1_Pro_Gen_1_Electric_Scooter.jpg",
+    "description": "OLA S1 Pro Gen 1 Electric Scooter",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "bus-olectra": {
+    "file": "bus-olectra.webp",
+    "title": "Olectra Electric Bus.jpg",
+    "author": "Armaan2808",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Olectra_Electric_Bus.jpg",
+    "description": "PMPML Olectra K9D Electric Bus",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "bus-jbm": {
+    "file": "bus-jbm.webp",
+    "title": "A JBM Eco-Life e12 AC Electric Bus of the Delhi Transport Corporation.jpg",
+    "author": "Kool Nerd 123",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:A_JBM_Eco-Life_e12_AC_Electric_Bus_of_the_Delhi_Transport_Corporation.jpg",
+    "description": "This is an image of a JBM Eco-Life e12 AC electric bus, belonging to the Delhi Transport Corporation, standing at New Delhi's Shivaji Stadium bus terminal.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "bus-byd": {
+    "file": "bus-byd.webp",
+    "title": "Olectra - BYD Electric Bus Hyderabad 2.jpg",
+    "author": "LoveofZ",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Olectra_-_BYD_Electric_Bus_Hyderabad_2.jpg",
+    "description": "Olectra - BYD Electric Bus at Domestic Departures terminal in Hyderabad",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "auto-gem": {
+    "file": "auto-gem.webp",
+    "title": "Gem prince.jpg",
+    "author": "Vikram.goenka",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gem_prince.jpg",
+    "description": "goenka electric motor passenger rickshaw india manufactue frp made",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "auto-howrah": {
+    "file": "auto-howrah.webp",
+    "title": "E-rickshaw in Howrah City 1.jpg",
+    "author": "Sumasa",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:E-rickshaw_in_Howrah_City_1.jpg",
+    "description": "An E-rickshaw powered by electrically charged battery in Howrah City",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-wallbox": {
+    "file": "part-wallbox.webp",
+    "title": "I-CHARGE charging station close-up.jpg",
+    "author": "Ivan Radic",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:I-CHARGE_charging_station_close-up.jpg",
+    "description": "i-CHARGE wall-mounted electric vehicle charging equipment.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-portable": {
+    "file": "part-portable.webp",
+    "title": "Nissan LEAF Level 1 EVSE.jpg",
+    "author": "User: KF6OAK (Richard Kelly)",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Nissan_LEAF_Level_1_EVSE.jpg",
+    "description": "Nissan LEAF portable Level 1 EVSE (Electric Vehicle Supply Equipment) charger",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-dccharger": {
+    "file": "part-dccharger.webp",
+    "title": "EV charger.jpg",
+    "author": "Tank.xing",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:EV_charger.jpg",
+    "description": "TKT is a manufacturer and supplier of commercial EV chargers in China. In 2010, we started to develop a series of products such as DC charging station, AC charging station, high-power charging module and so on.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-bikecharger": {
+    "file": "part-bikecharger.webp",
+    "title": "Ather type7.jpg",
+    "author": "Kukunmishra",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Ather_type7.jpg",
+    "description": "Ather Type 7 charger",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-hubmotor": {
+    "file": "part-hubmotor.webp",
+    "title": "ZEV 10 kw electric hub motor.jpg",
+    "author": "DHZehrbach",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:ZEV_10_kw_electric_hub_motor.jpg",
+    "description": "motorcycle hub motor",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-bikebattery": {
+    "file": "part-bikebattery.webp",
+    "title": "OLA Electric scooter battery assembly.jpg",
+    "author": "Gnoeee",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:OLA_Electric_scooter_battery_assembly.jpg",
+    "description": "Manufacturing of OLA Electric scooter battery assembly",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-powertrain": {
+    "file": "part-powertrain.webp",
+    "title": "Nissan Leaf ZE1 powertrain 01.jpg",
+    "author": "TTTNIS",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Nissan_Leaf_ZE1_powertrain_01.jpg",
+    "description": "Nissan Leaf ZE1 powertrain (EM57 motor, PDM: Power Delivery Module, Inverter)",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-inlet": {
+    "file": "part-inlet.webp",
+    "title": "Charger port of electric vehicles.jpg",
+    "author": "Votpuske",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Charger_port_of_electric_vehicles.jpg",
+    "description": "Charger port of electric vehicles",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-chademo": {
+    "file": "part-chademo.webp",
+    "title": "CHAdeMO Charging Plug.jpg",
+    "author": "Danilo Bargen",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:CHAdeMO_Charging_Plug.jpg",
+    "description": "This is a DC charging connector that is usually used to charge an electric car at a charging station.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "bus-switch": {
+    "file": "bus-switch.webp",
+    "title": "Mumbai Switch Electric Double Decker Bus.jpg",
+    "author": "Stern and bow",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Mumbai_Switch_Electric_Double_Decker_Bus.jpg",
+    "description": "New electric AC double decker buses manufactured by Switch Electric and maintained by BEST. Model EiV 22.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-inverter": {
+    "file": "part-inverter.webp",
+    "title": "Valeo 48V 15kW eMotor and inverter.jpg",
+    "author": "TTTNIS",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Valeo_48V_15kW_eMotor_and_inverter.jpg",
+    "description": "Valeo 48V 15kW eMotor and inverter",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-drive-unit": {
+    "file": "part-drive-unit.webp",
+    "title": "Aisin Xin1 Electric Drive Unit.jpg",
+    "author": "TTTNIS",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Aisin_Xin1_Electric_Drive_Unit.jpg",
+    "description": "Aisin 9in1 eAxle that integrates  a power conversion module (DC-DC, DC-AC), junction box, thermal management device, on board charger, Integrated ECU, motor, inverter and reduction gear.",
+    "changes": "Resized and converted to WebP; no content edits"
+  },
+  "part-swap-station": {
+    "file": "part-swap-station.webp",
+    "title": "E-Scooter Battery-Swap-Station Beijing March 2024.jpg",
+    "author": "Coronium",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:E-Scooter_Battery-Swap-Station_Beijing_March_2024.jpg",
+    "description": "A Battery-Swap station for E-Scooter, Beijing March 2024. Each shelf contains a battery that can be swapped quickly and without tools with a battery underneath the drivers seat of the scooter. Authorization is done via Smartphone-App.",
+    "changes": "Resized and converted to WebP; no content edits"
   }
 });

@@ -170,6 +170,30 @@ export function normalizeVehicleRegistration(text){
  return cleaned;
 }
 export function vehicleRegistrationKey(profile){return [profile?.type??"",profile?.brand??"",profile?.model??""].join(":");}
+// Subscription concept only: a local preview, never an entitlement or checkout.
+export function createSubscriptionPreview(ctx,profile){
+ const badge=el("button","evf-gold-badge");badge.type="button";
+ badge.setAttribute("aria-label","Open EVFlow subscription preview");
+ badge.setAttribute("aria-expanded","false");badge.setAttribute("aria-controls","evf-subscription-preview");
+ const icon=el("span","evf-gold-symbol");
+ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+ svg.setAttribute("viewBox","0 0 1024 1024");svg.setAttribute("aria-hidden","true");
+ const border=document.createElementNS("http://www.w3.org/2000/svg","rect");border.setAttribute("x","126");border.setAttribute("y","124");border.setAttribute("width","772");border.setAttribute("height","776");border.setAttribute("rx","180");border.setAttribute("fill","none");border.setAttribute("stroke","currentColor");border.setAttribute("stroke-width","32");border.setAttribute("opacity",".5");
+ const bolt=document.createElementNS("http://www.w3.org/2000/svg","path");bolt.setAttribute("d","M562 208 350 489H490L464 669 690 375H546Z");bolt.setAttribute("fill","currentColor");svg.append(border,bolt);icon.append(svg);
+ const copy=el("span","evf-gold-copy");copy.append(el("strong",null,"EVFlow Gold"),el("small",null,"Subscription preview"));
+ badge.append(icon,copy);
+ const preview=el("section","evf-subscription-preview");preview.id="evf-subscription-preview";preview.hidden=true;preview.setAttribute("aria-label","EVFlow Gold subscription preview");
+ const top=el("div","evf-subscription-heading");top.append(el("h2",null,"EVFlow Gold"),el("span","evf-subscription-tag","PREVIEW"));
+ preview.append(top,el("p",null,"Our planned membership would bring charging and EV services into one place. No paid membership, provider benefits or subscription charges are available at present."));
+ const buttons=el("div","evf-form-actions");
+ if(planTypes.includes(profile?.type)){
+  const plan=el("button","evf-action evf-action-primary","Explore charging plan");plan.type="button";plan.onclick=()=>ctx.showFeature?.("charging-plan");buttons.append(plan);
+ }
+ const close=el("button","evf-action","Close preview");close.type="button";close.onclick=()=>{setOpen(false);badge.focus();};buttons.append(close);preview.append(buttons);
+ const setOpen=open=>{preview.hidden=!open;badge.setAttribute("aria-expanded",String(open));};
+ badge.onclick=()=>setOpen(preview.hidden);
+ return {badge,preview};
+}
 export function renderProfile(container,ctx){
  const profile=ctx.getProfile?.(),stored=ctx.read?.(OWNER_KEY,{})??{},registrationKey=vehicleRegistrationKey(profile),owner={
   name:typeof stored.name==="string"?stored.name.slice(0,60):"",
@@ -185,8 +209,9 @@ export function renderProfile(container,ctx){
  const introContent=el("div","evf-profile-intro-copy");
  const title=el("h1",null,owner.name?.trim()?owner.name.trim():"My EV profile");
  introContent.append(el("span","evf-kicker","YOUR EV SPACE"),title,el("p",null,profile?profile.brand+(profile.model?" "+profile.model:"")+" · "+(typeLabels[profile.type]??"Electric vehicle"):"Select your electric vehicle"));
- introTop.append(avatar,introContent);
- intro.append(introTop,el("span","evf-demo-tag","Local profile · not connected"));
+ const subscription=createSubscriptionPreview(ctx,profile);
+ introTop.append(avatar,introContent,subscription.badge);
+ intro.append(introTop,el("span","evf-demo-tag","Local profile · not connected"),subscription.preview);
  const form=el("form","evf-owner-form");
  function field(label,value,placeholder,max){
   const wrap=el("label","evf-field",label),input=el("input");input.type="text";input.value=typeof value==="string"?value:"";input.placeholder=placeholder;input.maxLength=max;input.autocomplete="off";wrap.append(input);form.append(wrap);return input;

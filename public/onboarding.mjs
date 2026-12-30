@@ -61,27 +61,25 @@ export function beginOnboarding({initial,read,save,finish,onOperator,toast,edit=
   const filters=el('div',null,'onboard-filters');
   if(edit){const ts=el('select');for(const [v,l] of modes.filter(m=>m[0]!=='operator')){const o=el('option',l);o.value=v;ts.append(o);}ts.value=type;ts.setAttribute('aria-label','Vehicle type');ts.onchange=()=>{type=ts.value;brand=brandsFor(type)[0];model='';render();};filters.append(ts);}
   const bs=el('select');for(const b of brandsFor(type)){const o=el('option',b);o.value=b;bs.append(o);}const other=el('option','Other brand');other.value='__other';bs.append(other);if(!brandsFor(type).includes(brand))bs.value='__other';else bs.value=brand;bs.setAttribute('aria-label','Vehicle brand');bs.onchange=()=>{brand=bs.value==='__other'?'':bs.value;model='';render();};filters.append(bs);
-  const modelSelect=el('select');modelSelect.setAttribute('aria-label','Vehicle model');
-  const placeholder=el('option','Select model');placeholder.value='';modelSelect.append(placeholder);
-  for(const name of modelsFor(type,brand)){const option=el('option',name);option.value=name;modelSelect.append(option);}
-  modelSelect.value=modelsFor(type,brand).includes(model)?model:'';modelSelect.disabled=!modelsFor(type,brand).length;
-  filters.append(modelSelect);section.append(filters);
-  const grid=el('div',null,'onboard-model-preview');
+  const search=el('input');search.type='search';search.placeholder='Search for vehicle model';search.setAttribute('aria-label','Search vehicle models');filters.append(search);section.append(filters);
+  const grid=el('div',null,'onboard-model-grid');
   const footer=el('div',null,'onboard-model-footer');const selection=el('span',model?brand+' '+model:'Select a model to continue','onboard-copy');
   const add=button('Add vehicle  →',complete);add.disabled=!(model&&brand);
   const selected=()=>{selection.textContent=model?brand+' '+model:'Select a model to continue';add.disabled=!(model&&brand);};
   function drawGrid(){
    grid.replaceChildren();
-   if(!model||!modelsFor(type,brand).includes(model)){grid.append(el('p','Choose your vehicle from the model dropdown above.','onboard-copy'));return;}
-   const card=el('article',null,'onboard-model-card');
-   const pic=el('img');pic.src=catalogImage(type,brand,model);pic.alt=brand+' '+model+' representative illustration';pic.decoding='async';pic.onerror=()=>{pic.hidden=true;};
-   card.append(pic,el('strong',brand+' '+model),el('small',brand==='MG'&&/ZS EV/.test(model)?'Featured demo model':'Reference model'));grid.append(card);
+   for(const name of modelsFor(type,brand).filter(x=>x.toLowerCase().includes(search.value.trim().toLowerCase()))){
+    const b=button('',()=>{model=name;cm.value='';for(const child of grid.children)child.setAttribute('aria-pressed',String(child.dataset.model===model));selected();},'onboard-model-card');b.dataset.model=name;b.setAttribute('aria-pressed',String(model===name));
+    const pic=el('img');pic.src=catalogImage(type,brand,name);pic.alt=brand+' '+name+' representative illustration';pic.loading='lazy';pic.decoding='async';pic.onerror=()=>{pic.hidden=true;};b.append(pic,el('strong',brand+' '+name),el('small',brand==='MG'&&/ZS EV/.test(name)?'Featured demo model':'Reference model'));
+    grid.append(b);
+   }
+   if(!grid.children.length&&brand)grid.append(el('p','No matching model. Use the custom model option below.','onboard-copy'));
   }
-  modelSelect.onchange=()=>{model=modelSelect.value;cm.value='';selected();drawGrid();};
+  search.oninput=drawGrid;
   const customDetails=el('details',null,'onboard-custom');customDetails.append(el('summary','My model is not listed'));if(bs.value==='__other')customDetails.open=true;
   const cb=el('input');cb.placeholder='Brand';cb.value=brand;cb.maxLength=60;cb.disabled=bs.value!=='__other';cb.setAttribute('aria-label','Other brand');
   const cm=el('input');cm.placeholder='Model / variant';cm.maxLength=80;cm.setAttribute('aria-label','Other model');cm.value=(!modelsFor(type,brand).includes(model)?model:'');
-  cb.oninput=()=>{brand=cb.value.trim();model=cm.value.trim();selected();drawGrid();};cm.oninput=()=>{model=cm.value.trim();modelSelect.value='';selected();drawGrid();};
+  cb.oninput=()=>{brand=cb.value.trim();model=cm.value.trim();selected();};cm.oninput=()=>{model=cm.value.trim();selected();for(const child of grid.children)child.setAttribute('aria-pressed','false');};
   customDetails.append(cb,cm);section.append(grid,customDetails,el('p','Vehicle pictures are prototype illustrations. Compatibility, model specifications and current availability must be verified before using a charger.','onboard-model-note'));
   footer.append(button(edit?'Cancel':'← Back',()=>{if(edit){dismiss();return;}stage='login';render();},'onboard-secondary'),selection,add);section.append(footer);shell.append(section);drawGrid();
  }
