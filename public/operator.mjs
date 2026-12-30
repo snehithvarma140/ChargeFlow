@@ -53,17 +53,18 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
  let state=normalizeOperatorState(read(STATE_KEY,null)),provider=company.name;const controller=new AbortController();
  root.dataset.appearance=state.appearance==="light"?"light":"dark";
  const main=el("div",null,"op-main op-main-map"),header=el("header",null,"op-topbar"),headerLeft=el("div",null,"op-top-left"),brand=el("div",null,"op-brand op-map-brand");brand.append(el("i","ϟ"),el("strong","EVFlow"),el("span","OPERATOR"));
- const companyBadge=el("span",provider,"op-company-badge");headerLeft.append(brand,companyBadge,el("span","● DEMO MODE","op-demo-badge"));
- const themeField=el("label",null,"op-theme-control");themeField.append(el("span","Appearance"));
- const themeSelect=el("select");themeSelect.setAttribute("aria-label","Operator appearance");for(const [value,label]of [["dark","Dark"],["light","Bright"]]){const opt=el("option",label);opt.value=value;themeSelect.append(opt);}themeSelect.value=root.dataset.appearance;themeField.append(themeSelect);headerLeft.append(themeField);
+ const companyBadge=el("span",provider,"op-company-badge");headerLeft.append(brand,companyBadge);
+ const headerRight=el("div",null,"op-header-icons");
+ const themeButton=btn("",()=>{const appearance=root.dataset.appearance==="light"?"dark":"light";root.dataset.appearance=appearance;persist({...state,appearance});refreshThemeIcon();},"op-only-feature op-theme-icon");
+ function refreshThemeIcon(){const light=root.dataset.appearance==="light",label=light?"Switch to dark mode":"Switch to bright mode";themeButton.textContent=light?"☾":"☀";themeButton.setAttribute("aria-label",label);themeButton.title=label;}
+ refreshThemeIcon();
  const featureButton=btn("☰",()=>openProfile(),"op-only-feature");featureButton.setAttribute("aria-label","Open operator profile and features");featureButton.setAttribute("aria-expanded","false");featureButton.setAttribute("aria-controls","op-overlay");featureButton.title="Profile and features";
- header.append(headerLeft,featureButton);
+ headerRight.append(themeButton,featureButton);header.append(headerLeft,headerRight);
  const mapBody=el("div",null,"op-body op-map-body");main.append(header,mapBody);
  const overlay=el("section",null,"op-overlay");overlay.id="op-overlay";overlay.hidden=true;overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Operator profile and features");
  const overlayBar=el("div",null,"op-overlay-bar"),back=btn("← Map",()=>section==="profile"?closeProfile():navigate("profile"),"op-overlay-btn"),overlayTitle=el("strong","Operator profile");const close=btn("×",closeProfile,"op-overlay-btn");close.setAttribute("aria-label","Close operator features");overlayBar.append(back,overlayTitle,close);
  const overlayContent=el("div",null,"op-overlay-content");overlay.append(overlayBar,overlayContent);root.replaceChildren(main,overlay);
  function persist(next){if(save(STATE_KEY,next)===false)return false;state=next;return true;}
- themeSelect.onchange=()=>{const appearance=themeSelect.value==="light"?"light":"dark";root.dataset.appearance=appearance;persist({...state,appearance});};
  function signOut(){if(!window.confirm("Sign out of this company demo? Its local demo records will be cleared."))return;save(STATE_KEY,null);exit();}
  function update(patch){if(!active||!patch||typeof patch!=="object")return false;if(!persist({...state,...patch})){alert("Local storage is unavailable. Your change was not saved.");return false;}render();return true;}
  function ctx(){const scoped=directoryFilter(allStations,company);return {stations:scoped,allStations:scoped.slice(),demoStations:demoStations.map(s=>({...s,operator:provider})),provider,state,update,saveState:next=>update(next),rerender:render,navigate,money,el,signOut};}

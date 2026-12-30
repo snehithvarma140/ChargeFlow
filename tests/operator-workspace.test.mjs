@@ -66,8 +66,9 @@ test("workspace entry filters an unrelated response row, changes theme and opens
   await new Promise(r=>setImmediate(r));assert.equal(url,"/api/operator-directory?company=RenEV");
   assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
   assert.ok(!root.all(n=>n.textContent.includes("Ather")).length);
-  const theme=root.all(n=>n.attrs["aria-label"]==="Operator appearance")[0];theme.value="light";theme.onchange();
-  assert.equal(root.dataset.appearance,"light");assert.equal(writes.at(-1)[0],operatorStateKey(companyIdentity("RenEV")));
+  const theme=root.all(n=>n.attrs["aria-label"]==="Switch to bright mode")[0];assert.ok(theme);assert.equal(theme.textContent,"☀");theme.onclick();assert.equal(theme.attrs["aria-label"],"Switch to dark mode");assert.equal(theme.textContent,"☾");
+  assert.equal(root.dataset.appearance,"light");assert.equal(writes.at(-1)[0],operatorStateKey(companyIdentity("RenEV")));theme.onclick();assert.equal(root.dataset.appearance,"dark");assert.equal(theme.attrs["aria-label"],"Switch to bright mode");
+  const header=root.all(n=>n.className==="op-topbar")[0];assert.ok(!header.all(n=>n.textContent==="● DEMO MODE"||n.textContent==="Appearance").length);assert.equal(header.all(n=>n.tag==="button").length,2);
   const icon=root.all(n=>n.attrs["aria-label"]==="Open operator profile and features")[0];assert.ok(icon);assert.equal(root.all(n=>n.className==="op-feature-card").length,0);icon.onclick();
   for(let i=0;i<20&&!root.all(n=>n.className==="op-feature-card").length;i++)await new Promise(r=>setTimeout(r,10));
   assert.equal(root.all(n=>n.className==="op-feature-card").length,4);
