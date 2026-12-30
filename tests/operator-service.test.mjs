@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {changeOperatorAppointment,cleanOperatorService,demoServiceWorkspace,renderOperatorService} from '../public/operator-service.mjs';
+test('service sample records are fictional and status workflow is enforced',()=>{
+ const {appointments}=demoServiceWorkspace(1000);
+ assert.ok(appointments.every(a=>a.demo===true&&a.alias.startsWith('Sample')));
+ const initial=appointments.find(a=>a.status==='requested');
+ const confirmed=changeOperatorAppointment(appointments,initial.id,'confirmed');
+ assert.equal(confirmed.find(a=>a.id===initial.id).status,'confirmed');
+ assert.equal(initial.status,'requested');
+ assert.throws(()=>changeOperatorAppointment(appointments,initial.id,'completed'));
+ const started=changeOperatorAppointment(confirmed,initial.id,'in_progress');
+ const completed=changeOperatorAppointment(started,initial.id,'completed');
+ assert.equal(completed.find(a=>a.id===initial.id).status,'completed');
+ assert.throws(()=>changeOperatorAppointment(completed,initial.id,'confirmed'));
+ assert.throws(()=>changeOperatorAppointment([{...initial,demo:false}],initial.id,'confirmed'));
+});
+test('service catalogue validates duration, price, availability, and category',()=>{
+ const good={name:'Inspection',type:'General EV care',availability:'available',minutes:'35',price:'250.55'};
+ assert.deepEqual(cleanOperatorService(good),{name:'Inspection',type:'General EV care',availability:'available',minutes:35,price:250.55,notes:''});
+ assert.equal(cleanOperatorService({...good,name:''}),null);
+ assert.equal(cleanOperatorService({...good,price:-1}),null);
+ assert.equal(cleanOperatorService({...good,minutes:0}),null);
+ assert.equal(cleanOperatorService({...good,availability:'verified-live'}),null);
+ assert.equal(cleanOperatorService({...good,type:'unlisted'}),null);
+});
+
+// Minimal DOM harness to exercise routing entry point without requiring a browser.
+class TestElement{
+ constructor(tag){this.tagName=tag;this.children=[];this.textContent='';this.value='';this.attributes={};this.classList={add:()=>{}};}
+ append(...nodes){this.children.push(...nodes);}
+ replaceChildren(...nodes){this.children=nodes;}
+ setAttribute(key,value){this.attributes[key]=value;}
+}
+function find(node,predicate){if(predicate(node))return node;for(const c of node.children||[]){const x=find(c,predicate);if(x)return x;}return null;}
+test('operator service and profile entry points render and update only operator state',()=>{
+ const old=globalThis.document;globalThis.document={createElement:t=>new TestElement(t)};
+ try{
+  const root=new TestElement('main'),ctx={provider:'Sample Network',stations:[],state:{},update(patch){this.state={...this.state,...patch};},navigate(id){this.routed=id;},signOut(){this.signedOut=true;}};
+  renderOperatorService(root,ctx,'service');
+  assert.ok(find(root,e=>e.textContent==='Service management'));
+  const confirm=find(root,e=>e.tagName==='button'&&e.textContent==='Confirm demo request');
+  assert.ok(confirm);confirm.onclick();
+  assert.equal(ctx.state.serviceWorkspace['provider:Sample Network'].appointments[0].status,'confirmed');
+  assert.ok(!('operatorProfile' in ctx.state));
+  root.replaceChildren();renderOperatorService(root,ctx,'profile');
+  assert.ok(find(root,e=>e.textContent==='Operator profile'));
+  find(root,e=>e.tagName==='button'&&e.textContent==='Sign out / return to start').onclick();
+  assert.equal(ctx.signedOut,true);
+ }finally{globalThis.document=old;}
+});

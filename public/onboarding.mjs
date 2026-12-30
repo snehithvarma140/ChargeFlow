@@ -21,7 +21,7 @@ export function beginOnboarding({initial,read,save,finish,onOperator,toast,edit=
   if(!model.trim()||!brand.trim())return;
   save(PREF,{mode,completed:true});save(PENDING,null);dismiss();finish({type,brand,model},mode);
  }
- function operator(){stage='operator';render();}
+ function operator(){save(PREF,{mode:'demo',completed:false,workspace:'operator'});save(PENDING,null);dismiss();onOperator?.();}
  function render(){
   box.replaceChildren();
   box.dataset.stage=stage;
@@ -52,10 +52,6 @@ export function beginOnboarding({initial,read,save,finish,onOperator,toast,edit=
    const status=el('p','Demo sign-in only · no Google account data is accessed or authenticated.','onboard-auth-state');
    panel.append(sign,status,button('← Back to introduction',()=>{stage='welcome';render();},'onboard-text'));
    layout.append(hero,panel);shell.append(layout);return;
-  }
-  if(stage==='operator'){
-   const p=el('div',null,'onboard-operator');p.append(heading('OPERATOR WORKSPACE','EVFlow for businesses','Operator dashboard is planned for the next development phase. This preview does not give access to charger control, billing or private business information.'));
-   const cards=el('div',null,'onboard-operator-cards');['Station demand map','Booking management','Billing & utilisation','Facility management'].forEach(t=>cards.append(el('article',t)));p.append(cards,button('← Choose vehicle owner',()=>{type='car';brand='MG';stage='login';render();},'onboard-secondary'));shell.append(p);return;
   }
   const section=el('section',null,'onboard-models');section.append(heading('MAKE EVFLOW YOURS','Select your vehicle','Choose a brand, then select a model. Vehicle data varies by region and model year.'));
   const filters=el('div',null,'onboard-filters');

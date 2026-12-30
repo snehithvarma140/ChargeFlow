@@ -18,6 +18,10 @@
     "api/area.js": {
       "maxDuration": 10,
       "includeFiles": "data/places.json.gz"
+    },
+    "api/operator-directory.js": {
+      "maxDuration": 10,
+      "includeFiles": "data/bee-stations.json.gz"
     }
   },
   "headers": [

@@ -2,6 +2,7 @@ import http from "node:http";
 import {readFile} from "node:fs/promises";
 import {resolve,extname} from "node:path";
 import {getStations} from "./src/stations.mjs";
+import operatorDirectory from "./api/operator-directory.js";
 import {routeBetween} from "./api/route.js";
 import area from "./api/area.js";
 import trip from "./api/trip.js";
@@ -10,7 +11,7 @@ import telemetry from "./api/telemetry.js";
 import adminAuth from "./api/admin-auth.js";
 import adminStats from "./api/admin-stats.js";
 import assist from "./api/assist.js";
-const analyticRoutes={"/api/area":area,"/api/trip":trip,"/api/care":care,"/api/telemetry":telemetry,"/api/admin-auth":adminAuth,"/api/admin-stats":adminStats,"/api/assist":assist};
+const analyticRoutes={"/api/operator-directory":operatorDirectory,"/api/area":area,"/api/trip":trip,"/api/care":care,"/api/telemetry":telemetry,"/api/admin-auth":adminAuth,"/api/admin-stats":adminStats,"/api/assist":assist};
 const root=resolve("public");
 const contentTypes={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".json":"application/json",".webmanifest":"application/manifest+json",".png":"image/png",".webp":"image/webp"};
 function json(res,code,data){res.writeHead(code,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(data));}

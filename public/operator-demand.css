@@ -1,0 +1,21 @@
+.od-demand{display:grid;gap:16px;color:var(--op-text,#e9f6f1)}
+.od-demand h1,.od-demand h2,.od-demand h3,.od-demand p{margin:0}
+.od-demand h1{font-size:clamp(26px,4vw,36px);line-height:1.15}
+.od-demand h2{font-size:19px;line-height:1.3}.od-demand h3{font-size:15px;margin-top:9px}
+.od-heading,.od-detail{display:grid;gap:10px}.od-kicker{font-size:11px;letter-spacing:1.4px;color:#5deab5;font-weight:800}
+.od-muted{color:#aac5b8;font-size:13px;line-height:1.5}.od-warning{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:13px 15px;background:#293727;border:1px solid #647b42;border-radius:12px;font-size:12px;color:#e3efcf}.od-warning strong{color:#dceca2}
+.od-card{min-width:0;border:1px solid #2d5142;background:#112a21;border-radius:16px;padding:17px;display:grid;gap:12px}
+.od-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.od-kpi{gap:7px}.od-kpi strong{font-size:clamp(23px,3vw,31px);color:#69edb7}
+.od-controls label,.od-fields label,.od-draft-form label{display:grid;gap:7px;font-size:12px;color:#c7dfd3;font-weight:600}.od-demand input,.od-demand select,.od-demand textarea{min-width:0;width:100%;padding:10px 12px;border-radius:9px;color:#e8f4ef;background:#0b1e17;border:1px solid #365849;font:inherit;box-sizing:border-box}.od-controls select{max-width:320px}.od-demand option{background:#17382a}
+.od-map-heading,.od-bar-label,.od-draft-row{display:flex;justify-content:space-between;align-items:center;gap:12px}.od-chip{font-size:10px;border-radius:99px;padding:6px 10px;background:#224e3b;color:#6ef0b7;font-weight:800}
+.od-map{height:420px;min-height:280px;border-radius:11px;background:#132923;overflow:hidden;isolation:isolate;color:#bad5c8;font-size:13px}.od-map .leaflet-tile-pane{filter:brightness(.65) saturate(.75)}.od-map .leaflet-control-attribution a{color:#164832}.od-popup{color:#172d22}
+.od-legend{display:flex;gap:15px;flex-wrap:wrap;color:#bdd8c9;font-size:11px}.od-legend>span{display:flex;align-items:center;gap:6px}.od-legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.od-columns{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(280px,1.2fr);gap:14px;align-items:start}.od-list{display:grid;gap:8px}
+.od-location{display:flex;justify-content:space-between;align-items:center;width:100%;gap:10px;background:#142d24;border:1px solid #365445;padding:12px;border-radius:10px;color:#e7f4ed;text-align:left;cursor:pointer;font:inherit}.od-location[aria-pressed=true]{border-color:#6de8b2;background:#1d4232}.od-location>span:first-child{display:grid;gap:4px}.od-location small{font-size:11px;color:#aac5b8}.od-vote{font-size:12px;font-weight:800;white-space:nowrap}
+.od-bar-line{display:grid;gap:5px}.od-bar-label{font-size:12px;color:#c4dbd0}.od-bar-track{height:8px;border-radius:99px;background:#294137;overflow:hidden}.od-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#259c76,#6aefb2)}
+.od-checks{padding-left:18px;margin:0;font-size:12px;color:#b7d4c4;line-height:1.6}.od-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.od-estimate{background:#0a3726;border-radius:11px;padding:12px;display:grid;gap:5px}.od-estimate strong{font-size:22px;color:#83ffb6}.od-estimate small{font-size:11px}
+.od-draft-form{display:grid;gap:10px;margin-top:4px}.od-button{width:max-content;max-width:100%;background:#214839;color:#d9f7e6;border:1px solid #3c6753;padding:10px 15px;border-radius:9px;font:inherit;font-weight:700;cursor:pointer}.od-primary{width:100%;background:#68e8ad;color:#082e1d;border-color:#68e8ad}.od-draft-row{padding:12px;border:1px solid #365849;border-radius:10px}
+.od-demand button:focus-visible,.od-demand select:focus-visible,.od-demand input:focus-visible,.od-demand textarea:focus-visible{outline:2px solid #83ffb6;outline-offset:2px}
+@media(max-width:880px){.od-kpis{grid-template-columns:1fr 1fr}.od-columns{grid-template-columns:1fr}.od-map{height:340px}}
+@media(max-width:420px){.od-fields{grid-template-columns:1fr}.od-card{padding:13px}.od-map-heading,.od-draft-row{align-items:flex-start;flex-direction:column}.od-kpi strong{font-size:23px}.od-map{height:300px}}

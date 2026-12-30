@@ -417,18 +417,37 @@ function startInitialLocation(){
 }
 function applyVehicle(candidate,mode){
  if(!validProfile(candidate))return;
+ save("cf-operator-session-v1",null);
  profile=candidate;save("cf-vehicle-v1",profile);
  const existing=read("cf-owner-v1",{})||{};
  save("cf-owner-v1",{...existing,model:profile.model,vehicleKey:profile.type+":"+profile.brand});
  updateVehicleLabel();if(selectedCare)closePanel();recomputeCare();
- if(initialMapStarted){map?.invalidateSize({pan:false});refreshCare();}
+ if(initialMapStarted){map?.invalidateSize({pan:false});refreshCare();if(resumeOwnerTracking){resumeOwnerTracking=false;requestLocation();}}
  else{if(!window.chargeflowInitialPosition)window.chargeflowStartPosition?.();startInitialLocation();}
 }
+const OPERATOR_SESSION="cf-operator-session-v1";
+let operatorCleanup=null,resumeOwnerTracking=false;
+async function launchOperator(){
+ const mapRoot=document.querySelector(".map-app");
+ resumeOwnerTracking=trackingWanted;trackingWanted=false;stopWatch();clearTimeout(initialMapTimer);
+ mapRoot.hidden=true;mapRoot.inert=true;
+ const shell=document.getElementById("operator-workspace");shell.hidden=false;shell.inert=false;
+ shell.textContent="Loading operator demo workspace…";
+ save(OPERATOR_SESSION,{mode:"demo",role:"operator"});
+ try{
+  const mod=await import("./operator.mjs");
+  operatorCleanup=mod.openOperatorWorkspace(shell,{read,save,exit:()=>{
+   operatorCleanup?.();operatorCleanup=null;shell.hidden=true;shell.inert=true;shell.replaceChildren();
+   save(OPERATOR_SESSION,null);mapRoot.hidden=false;mapRoot.inert=false;launchOnboarding();
+  }});
+ }catch(err){shell.replaceChildren(e("p","The operator workspace could not load. Please try again."));const back=e("button","Return to login");back.onclick=()=>{save(OPERATOR_SESSION,null);shell.hidden=true;shell.inert=true;mapRoot.hidden=false;mapRoot.inert=false;launchOnboarding();};shell.append(back);}
+}
 function launchOnboarding(edit=false){
- beginOnboarding({initial:profile,read,save,finish:applyVehicle,toast,edit,onOperator:()=>{}});
+ beginOnboarding({initial:profile,read,save,finish:applyVehicle,toast,edit,onOperator:launchOperator});
 }
 const onboarding=read("cf-onboarding-v2",null);
-if(!profile||!onboarding?.completed)launchOnboarding();
+if(read(OPERATOR_SESSION,null)?.role==="operator"&&read(OPERATOR_SESSION,null)?.mode==="demo")launchOperator();
+else if(!profile||!onboarding?.completed)launchOnboarding();
 else startInitialLocation();
 setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot)renderDetails();}
  if(selectedCare){const previous=document.querySelector(".care-hours");if(previous){const next=renderHours(selectedCare);const week=next.querySelector("details");if(week)week.open=!!previous.querySelector("details")?.open;previous.replaceWith(next);}}

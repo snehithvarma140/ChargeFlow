@@ -1,5 +1,5 @@
 import {normalizeStation,distanceKm} from "./ev.mjs";
-import {mergeExtra} from "./extra-stations.mjs";
+import {mergeExtra,addedStations} from "./extra-stations.mjs";
 import {readFile} from "node:fs/promises";
 import {gunzipSync} from "node:zlib";
 const snapshot=JSON.parse(gunzipSync(await readFile(new URL("../data/bee-stations.json.gz",import.meta.url))).toString("utf8"));
@@ -25,4 +25,14 @@ export async function getStations(lat,lon,radius=15000) {
  }
  if(cached)return {...cached.result,cached:true,stale:true};
  throw Error("Public map service temporarily unavailable for this location. Try a supported Andhra Pradesh city.");
+}
+
+// Public directory only. Never returns account, operator billing, bookings or live telemetry.
+export function operatorDirectory(){
+ const stations=[...snapshot.stations.filter(s=>s.state==="Andhra Pradesh"),...addedStations].map(s=>({
+  id:s.id,name:s.name,operator:s.operator||"Unknown",lat:s.lat,lon:s.lon,address:s.address,
+  district:s.district||"",city:s.city||"",connectors:s.connectors||[],source:s.source,sourceUrl:s.sourceUrl,
+  sourceDataAsOf:s.sourceDataAsOf||null,deploymentStatus:s.deploymentStatus||"listed_not_live_verified",status:"unknown"
+ }));
+ return {stations,source:snapshot.source+" + public operator listings",sourceUrl:snapshot.sourceUrl,dataAsOf:snapshot.dataAsOf,coverage:"Andhra Pradesh directory locations, not verified live",occupancy:"Unknown — no operator connection"};
 }

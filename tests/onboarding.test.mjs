@@ -61,3 +61,22 @@ test('model cards select vehicle by click; search and brand changes preserve sel
   assert.deepEqual(result,{type:'car',brand:'Tata',model:'Nexon EV'});assert.equal(box.hidden,true);assert.equal(map.inert,false);
  }finally{globalThis.document=prior;}
 });
+
+test('operator login enters dedicated demo without completing owner vehicle profile',async()=>{
+ const {beginOnboarding}=await import('../public/onboarding.mjs');
+ class N {
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.value='';}
+  append(...x){this.children.push(...x);}prepend(...x){this.children.unshift(...x);}replaceChildren(...x){this.children=x;}setAttribute(k,v){this.attrs[k]=v;}addEventListener(){}
+  query(fn){return fn(this)?this:this.children.map(n=>n.query(fn)).find(Boolean);}
+ }
+ const box=new N('section'),map=new N('main'),old=globalThis.document,saved={};let enters=0,owner=0;
+ globalThis.document={createElement:t=>new N(t),getElementById:()=>box,querySelector:()=>map};
+ try{
+  beginOnboarding({read:(_,d)=>d,save:(k,v)=>{saved[k]=v;},finish:()=>owner++,onOperator:()=>enters++});
+  box.query(n=>n.tag==='button'&&n.textContent?.startsWith('Start')).onclick();
+  const role=box.query(n=>n.attrs['aria-label']==='Vehicle type');role.value='operator';role.onchange();
+  box.query(n=>n.tag==='button'&&n.textContent==='Continue with Google').onclick();
+  assert.equal(enters,1);assert.equal(owner,0);assert.equal(box.hidden,true);
+  assert.deepEqual(saved['cf-onboarding-v2'],{mode:'demo',completed:false,workspace:'operator'});
+ }finally{globalThis.document=old;}
+});
