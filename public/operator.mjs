@@ -1,6 +1,7 @@
 // The operator role is a device-local demonstration, not authenticated operator access.
 // Real directory records are read only. No owner data, real control, or private operator API is used.
 import {companyIdentity,companyMatches} from "./operator-company.mjs";
+import {loadClientModule} from "./module-loader.mjs";
 const STATE_PREFIX="cf-operator-company-v2:";
 export const operatorStateKey=company=>STATE_PREFIX+company.key;
 export const OPERATOR_MODULES=Object.freeze([
@@ -140,10 +141,10 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
   const host=el("div",null,"op-module-host");host.append(el("p","Loading module…","op-muted"));body.append(host);
   try{
    let mod,renderer;
-   if(["bookings","statistics"].includes(section)){mod=await import("./operator-operations.mjs");renderer=mod.renderOperatorOperations;}
-   else if(section==="facilities"){mod=await import("./operator-business.mjs");renderer=mod.renderOperatorBusiness;}
-   else if(section==="demand"){mod=await import("./operator-demand.mjs");renderer=mod.renderOperatorDemand;}
-   else{mod=await import("./operator-service.mjs");renderer=mod.renderOperatorService;}
+   if(["bookings","statistics"].includes(section)){mod=await loadClientModule("operator-operations.mjs",{baseUrl:import.meta.url});renderer=mod.renderOperatorOperations;}
+   else if(section==="facilities"){mod=await loadClientModule("operator-business.mjs",{baseUrl:import.meta.url});renderer=mod.renderOperatorBusiness;}
+   else if(section==="demand"){mod=await loadClientModule("operator-demand.mjs",{baseUrl:import.meta.url});renderer=mod.renderOperatorDemand;}
+   else{mod=await loadClientModule("operator-service.mjs",{baseUrl:import.meta.url});renderer=mod.renderOperatorService;}
    if(!active||token!==generation)return;host.replaceChildren();const dispose=renderer(host,ctx(),section);if(typeof dispose==="function")viewCleanup=dispose;
    if(section==="profile")appendFeatureBlocks(body);
   }catch(err){if(token===generation){host.replaceChildren(el("p","This module was unable to load. Try again.","op-muted"),btn("Retry module",render));console.warn("Operator demo module:",err.message);}}

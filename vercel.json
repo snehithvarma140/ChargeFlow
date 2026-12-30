@@ -150,6 +150,25 @@
           "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-fKhQCHtCQl7N/kBMjXT0vY5X8nXJN93X5eE1IZ6PQ04=' 'sha256-e4Vte6sG4iAmGTo3IWOrQPb+3Mo/MJynSEDxQw3dXl4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self' blob:"
         }
       ]
+    },
+    {
+      "source": "/build-version.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/assets/cf-:version([a-f0-9]{16})/:asset([a-z0-9-]+\\.mjs)",
+      "destination": "/api/recover-module?asset=:asset"
+    },
+    {
+      "source": "/assets/cf-:version([a-f0-9]{16})/:asset(operator[a-z0-9-]*\\.css)",
+      "destination": "/api/recover-module?asset=:asset"
     }
   ]
 }

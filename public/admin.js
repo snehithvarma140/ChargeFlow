@@ -2,9 +2,15 @@ const $=id=>document.getElementById(id);
 const show=(id,yes)=>$(id).hidden=!yes;
 const n=x=>Number(x)||0;
 const format=x=>n(x).toLocaleString('en-IN');
-function state(which){show('loading',which==='loading');show('login',which==='login');show('dashboard',which==='dashboard');show('logout',which==='dashboard');}
+let requestEpoch=0,signingOut=false;
+function clearStats(){
+ for(const key of ['active','browser','app','installs','searches','routes','bookings'])$(key).textContent='—';
+ $('chart').replaceChildren();$('chart-labels').replaceChildren();$('dashboard-message').textContent='';
+}
+function state(which){if(which==='login')clearStats();show('loading',which==='loading');show('login',which==='login');show('dashboard',which==='dashboard');show('logout',which==='dashboard');}
 async function auth(action){
  const email=$('email').value.trim(),password=$('password').value;
+ if(action==='logout'){signingOut=true;requestEpoch++;}
  if(action!=='logout'&&!$('login-form').reportValidity())return;
  const buttons=[...document.querySelectorAll('#login-form button'),$('logout')];
  buttons.forEach(b=>b.disabled=true);$('login-message').textContent='';
@@ -15,8 +21,8 @@ async function auth(action){
   $('password').value='';
   if(action==='logout'){state('login');return;}
   await load();
- }catch(e){$('login-message').textContent=e.message;if(action==='logout'){state('login');}}
- finally{buttons.forEach(b=>b.disabled=false);}
+ }catch(e){if(action==='logout'){$('dashboard-message').textContent='Sign-out could not be confirmed. Please retry when connected.';}else $('login-message').textContent=e.message;}
+ finally{if(action==='logout')$('refresh').disabled=false;signingOut=false;buttons.forEach(b=>b.disabled=false);}
 }
 function render(data){
  const days=data.days||[],today=days.find(x=>x.day===data.today)||{};
@@ -32,13 +38,15 @@ function render(data){
  const labels=$('chart-labels');labels.replaceChildren();for(const d of [days[0],days.at(-1)])if(d){const e=document.createElement('span');e.textContent=d.day;labels.append(e);}
 }
 async function load(){
+ if(signingOut)return;const epoch=++requestEpoch;
  $('refresh').disabled=true;
  try{
   const r=await fetch('/api/admin-stats?days='+$('range').value,{credentials:'same-origin',cache:'no-store'});
+  if(epoch!==requestEpoch||signingOut)return;
   if(r.status===401){state('login');return;}
-  const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to load data');
+  const d=await r.json();if(epoch!==requestEpoch||signingOut)return;if(!r.ok)throw Error(d.error||'Unable to load data');
   render(d);state('dashboard');$('dashboard-message').textContent='Updated '+new Date().toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata'});
- }catch(e){const logged=!$('dashboard').hidden;if(!logged)state('login');$(logged?'dashboard-message':'login-message').textContent=e.message;}
- finally{$('refresh').disabled=false;}
+ }catch(e){if(epoch!==requestEpoch||signingOut)return;const logged=!$('dashboard').hidden;if(!logged)state('login');$(logged?'dashboard-message':'login-message').textContent=e.message;}
+ finally{if(epoch===requestEpoch)$('refresh').disabled=false;}
 }
 $('login-form').addEventListener('submit',e=>{e.preventDefault();auth('login');});$('logout').onclick=()=>auth('logout');$('refresh').onclick=load;$('range').onchange=load;load();

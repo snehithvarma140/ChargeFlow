@@ -176,3 +176,6 @@ html[data-theme="light"] .hours-state.open{color:#075d38;background:#daf5e4;bord
 html[data-theme="light"] .hours-state.closed{color:#895007;background:#fff1da;border-color:#cba463}
 html[data-theme="light"] .appointment-form input,html[data-theme="light"] .appointment-form select{background:#fff;color:var(--text)}
 @media(max-width:360px){.care-tools{gap:1px}.care-tools button{font-size:10px;padding-inline:3px}.care-vehicle{max-width:76px}}
+
+/* Appears only if the current web/PWA document is older than the deployed build. */
+#cf-update-available{position:fixed;z-index:1900;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:calc(100vw - 36px);background:#166c46;color:white;border:1px solid #a9f5c2;border-radius:999px;padding:12px 20px;font:600 14px system-ui,sans-serif;box-shadow:0 6px 24px #123b3050;cursor:pointer}#cf-update-available:focus-visible{outline:3px solid #9affb5;outline-offset:3px}

@@ -1,4 +1,5 @@
 import {beginOnboarding} from "./onboarding.mjs";
+import {loadClientModule} from "./module-loader.mjs";
 import {companyIdentity} from "./operator-company.mjs";
 import { CITIES, distanceKm, nextAlternative, priorityTileLayer } from "./ev.mjs";
 import { VEHICLES, validProfile, nearbyCare, mergeCare, WRENCH_SVG } from "./care.mjs";
@@ -427,22 +428,22 @@ function applyVehicle(candidate,mode){
  else{if(!window.chargeflowInitialPosition)window.chargeflowStartPosition?.();startInitialLocation();}
 }
 const OPERATOR_SESSION="cf-operator-session-v1";
-let operatorCleanup=null,resumeOwnerTracking=false;
+let operatorCleanup=null,resumeOwnerTracking=false,operatorActive=false;
 async function launchOperator(companyName){
  const company=companyIdentity(companyName);if(!company){save(OPERATOR_SESSION,null);launchOnboarding();return;}
- const mapRoot=document.querySelector(".map-app");
+ operatorActive=true;const mapRoot=document.querySelector(".map-app");
  resumeOwnerTracking=trackingWanted;trackingWanted=false;stopWatch();clearTimeout(initialMapTimer);
  mapRoot.hidden=true;mapRoot.inert=true;
  const shell=document.getElementById("operator-workspace");shell.hidden=false;shell.inert=false;
  shell.textContent="Loading operator demo workspace…";
  save(OPERATOR_SESSION,{mode:"demo",role:"operator",company:company.name});
  try{
-  const mod=await import("./operator.mjs");
+  const mod=await loadClientModule("operator.mjs",{baseUrl:import.meta.url});
   operatorCleanup=mod.openOperatorWorkspace(shell,{read,save,companyName:company.name,exit:()=>{
    operatorCleanup?.();operatorCleanup=null;shell.hidden=true;shell.inert=true;shell.replaceChildren();
-   save(OPERATOR_SESSION,null);mapRoot.hidden=false;mapRoot.inert=false;launchOnboarding();
+   save(OPERATOR_SESSION,null);operatorActive=false;mapRoot.hidden=false;mapRoot.inert=false;launchOnboarding();
   }});
- }catch(err){shell.replaceChildren(e("p","The operator workspace could not load. Please try again."));const back=e("button","Return to login");back.onclick=()=>{save(OPERATOR_SESSION,null);shell.hidden=true;shell.inert=true;mapRoot.hidden=false;mapRoot.inert=false;launchOnboarding();};shell.append(back);}
+ }catch(err){shell.replaceChildren(e("p","The operator workspace could not load. Please try again."));const back=e("button","Return to login");back.onclick=()=>{save(OPERATOR_SESSION,null);operatorActive=false;shell.hidden=true;shell.inert=true;mapRoot.hidden=false;mapRoot.inert=false;launchOnboarding();};shell.append(back);}
 }
 function launchOnboarding(edit=false){
  beginOnboarding({initial:profile,read,save,finish:applyVehicle,toast,edit,onOperator:launchOperator});
@@ -504,7 +505,7 @@ async function renderMenu(token){
  viewContent.append(e("p","EV NETWORK","evflow-kicker"),e("h1","Your EV, beyond the map.","evflow-title"),e("p","One place to plan, charge, maintain and get help for your electric vehicle.","evflow-intro"));
  const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charge timers and sample receipts.","▤"),featureBlock("facilities","Facilities","Explore the Voltran hub amenity demo while charging.","▧"),featureBlock("care","EV Care","Service, battery care, parts, safety and parking.","✚"),featureBlock("explore","Explore EVs","Buy, second-hand, rent, sell and explore parts.","◇"));if(profile&&["car","bike","auto"].includes(profile.type))grid.append(featureBlock("commercial","Commercial Drivers","Charging breaks, earnings and running costs.","◷"));viewContent.append(grid);
  const visual=e("section");viewContent.append(visual);
- const module=await import("./vehicle-visual.mjs");if(token!==viewSequence)return;
+ const module=await loadClientModule("vehicle-visual.mjs",{baseUrl:import.meta.url});if(token!==viewSequence)return;
  const cleanVehicle=module.renderVehicleVisual(visual,profile,{mode:"features"});
  const story=e("section");viewContent.append(story);
  const cleanStory=module.renderFeatureStory?.(story,profile,{openFeature:showFeature});
@@ -512,7 +513,7 @@ async function renderMenu(token){
  viewContent.append(e("p","Networkwide live availability, real reservations, vehicle connections and payments require operator and OEM integrations.","evflow-secondary-note"));
 }
 async function showFeature(name,meta={}){
- if(!featureNames[name])return;
+ if(!featureNames[name]||operatorActive)return;
  const first=view.hidden;const trigger=document.activeElement;
  if(first){lastTrigger=trigger;const r=trigger?.getBoundingClientRect();view.style.setProperty("--reveal-x",((r?.left??20)+(r?.width??40)/2)+"px");view.style.setProperty("--reveal-y",((r?.top??20)+(r?.height??40)/2)+"px");}
  clearView();const token=++viewSequence;activeView=name;featureMeta=meta;
@@ -522,16 +523,16 @@ async function showFeature(name,meta={}){
   if(name==="features"){await renderMenu(token);return;}
   viewContent.append(e("p","Loading "+featureNames[name]+"…","evflow-loading"));
   let module,renderer;
-  if(name==="profile"){module=await import("./profile.mjs");renderer=module.renderProfile;}
-  else if(name==="trip"){module=await import("./trip.mjs");renderer=module.renderTrip;}
-  else if(name==="assistance"){module=await import("./assistance.mjs");renderer=module.renderAssistance;}
-  else if(name==="care"){module=await import("./owner-care.mjs");renderer=module.renderOwnerCare;}
-  else if(name==="explore"||name==="market-management"){module=await import("./explore.mjs");renderer=name==="explore"?module.renderExplore:module.renderMarketManagement;}
-  else if(name==="charging-plan"){module=await import("./charging-plan.mjs");renderer=module.renderChargingPlan;}
-  else if(name==="commercial"){module=await import("./commercial.mjs");renderer=module.renderCommercialDrivers;}
-  else{module=await import("./journey.mjs");renderer={bookings:module.renderBookings,facilities:module.renderFacilities,commercial:module.renderCommercial,experience:module.renderExperience}[name];}
+  if(name==="profile"){module=await loadClientModule("profile.mjs",{baseUrl:import.meta.url});renderer=module.renderProfile;}
+  else if(name==="trip"){module=await loadClientModule("trip.mjs",{baseUrl:import.meta.url});renderer=module.renderTrip;}
+  else if(name==="assistance"){module=await loadClientModule("assistance.mjs",{baseUrl:import.meta.url});renderer=module.renderAssistance;}
+  else if(name==="care"){module=await loadClientModule("owner-care.mjs",{baseUrl:import.meta.url});renderer=module.renderOwnerCare;}
+  else if(name==="explore"||name==="market-management"){module=await loadClientModule("explore.mjs",{baseUrl:import.meta.url});renderer=name==="explore"?module.renderExplore:module.renderMarketManagement;}
+  else if(name==="charging-plan"){module=await loadClientModule("charging-plan.mjs",{baseUrl:import.meta.url});renderer=module.renderChargingPlan;}
+  else if(name==="commercial"){module=await loadClientModule("commercial.mjs",{baseUrl:import.meta.url});renderer=module.renderCommercialDrivers;}
+  else{module=await loadClientModule("journey.mjs",{baseUrl:import.meta.url});renderer={bookings:module.renderBookings,facilities:module.renderFacilities,commercial:module.renderCommercial,experience:module.renderExperience}[name];}
   if(token!==viewSequence)return;viewContent.replaceChildren();viewCleanup=renderer?.(viewContent,ctx,meta);
- }catch(err){if(token===viewSequence){viewContent.replaceChildren(e("p","This feature could not load. Return to the map and try again.","evflow-empty"));console.warn("Feature unavailable",err.message);}}
+ }catch(err){if(token===viewSequence){viewContent.replaceChildren(e("p","This feature could not load. Retry or reload EVFlow to pick up its latest version. Your saved profile and bookings stay on this device.","evflow-empty"));const retry=e("button","Retry feature","btn primary wide");retry.onclick=()=>showFeature(name,meta);const refresh=e("button","Reload EVFlow","btn clear wide");refresh.onclick=()=>window.location.reload();viewContent.append(retry,refresh);console.warn("Feature unavailable",err.message);}}
 }
 $("assist-open").onclick=()=>showFeature("assistance");$("profile-open").onclick=()=>showFeature("profile");$("features-open").onclick=()=>showFeature("features");
 $("evflow-close").onclick=closeView;$("evflow-back").onclick=()=>viewReturn?showFeature(viewReturn):closeView();
