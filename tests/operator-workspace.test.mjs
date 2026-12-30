@@ -1,40 +1,75 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {OPERATOR_MODULES,directoryFilter,densityCells,normalizeOperatorState} from "../public/operator.mjs";
+import {OPERATOR_MODULES,directoryFilter,densityCells,normalizeOperatorState,operatorStateKey} from "../public/operator.mjs";
+import {companyIdentity,companyMatches} from "../public/operator-company.mjs";
 import {operatorDirectory} from "../src/stations.mjs";
 import handler from "../api/operator-directory.js";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-test("exactly eight numbered operator modules, separate map/profile; no owner menus expose operator entry",()=>{
- assert.deepEqual(OPERATOR_MODULES.map(m=>m[0]),["points","bookings","offers","statistics","subscriptions","facilities","demand","service"]);
- const onboard=read("public/onboarding.mjs"),app=read("public/app.js"),html=read("public/index.html");
- assert.match(onboard,/if\(type==='operator'\)\{operator\(\);return;\}/);
- assert.match(onboard,/completed:false,workspace:'operator'/);
- assert.match(app,/onOperator:launchOperator/);assert.match(app,/role==="operator"&&read\(OPERATOR_SESSION,null\)\?\.mode==="demo"/);
+test("four numbered modules; profile precedes features; no separate points, offers, plans or service",()=>{
+ assert.deepEqual(OPERATOR_MODULES.map(m=>m[0]),["bookings","statistics","facilities","demand"]);
+ const onboard=read("public/onboarding.mjs"),app=read("public/app.js"),html=read("public/index.html"),ops=read("public/operator.mjs");
+ assert.match(onboard,/Enter your company name/);assert.match(onboard,/operator\(company\)/);assert.match(onboard,/completed:false,workspace:'operator'/);
+ assert.match(app,/onOperator:launchOperator/);assert.match(app,/operatorSession\?\.role==="operator"&&operatorSession\?\.mode==="demo"&&companyIdentity\(operatorSession.company\)/);
  assert.match(app,/mapRoot\.hidden=true;mapRoot\.inert=true/);assert.match(app,/trackingWanted=false;stopWatch/);
  assert.match(html,/id="operator-workspace" class="operator-workspace" hidden inert/);
+ assert.match(ops,/navItem\("profile".*?navItem\("features".*?navItem\("map"/);
+ assert.doesNotMatch(ops,/op-shortcuts|providerSel|Show other brands|All providers/);
+ assert.match(ops,/renderFeatures\(\)/);assert.match(ops,/root.dataset.appearance/);assert.match(ops,/\+new URLSearchParams\(\{company:company.name\}\)/);
  const ownerMenu=app.slice(app.indexOf("async function renderMenu"),app.indexOf("async function showFeature"));
  assert.doesNotMatch(ownerMenu,/featureBlock\("operator"|launchOperator/);
 });
-test("AP directory contains 791 public locations, unknown status, no real customer or operator controls",()=>{
- const data=operatorDirectory();assert.equal(data.stations.length,791);
- assert.equal(new Set(data.stations.map(x=>x.id)).size,791);
- assert.ok(data.stations.every(x=>x.status==="unknown"&&x.sourceUrl&&Number.isFinite(x.lat)&&Number.isFinite(x.lon)));
- assert.equal(directoryFilter(data.stations,"Ather").length,85);
- assert.ok(data.stations.every(s=>!s.phone&&!s.revenue&&!s.booking&&!s.user));
- assert.ok(directoryFilter(data.stations,"RenEV").length===2);
- assert.ok(directoryFilter(data.stations,"All providers","Kakinada").length>0);
- const cells=densityCells(data.stations);assert.equal(cells.reduce((sum,x)=>sum+x.count,0),791);assert.ok(cells.length>1);
+test("company matching is exact, normalized, case insensitive and rejects all-company queries",()=>{
+ assert.equal(companyIdentity(" TATA power ").key,"tatapower");assert.equal(companyIdentity("Ather Energy").key,"ather");
+ assert.ok(companyMatches({operator:"Tata Power"},"tatapower"));assert.equal(companyMatches({operator:"Ather"},"Tata Power"),false);
+ for(const company of ["","All providers","All companies","all","<script>","constructor",null])assert.equal(companyIdentity(company),null);
+ assert.equal(companyIdentity("Example EV Company").key,"exampleevcompany");
 });
-test("operator directory is GET-only with public metadata; no user submission",()=>{
+test("company directory never returns other companies and supports unknown/new companies",()=>{
+ const data=operatorDirectory("Tata Power");assert.equal(data.stations.length,37);
+ assert.equal(new Set(data.stations.map(x=>x.operator)).size,1);assert.equal(data.stations[0].operator,"Tata Power");
+ assert.ok(data.stations.every(x=>x.status==="unknown"&&x.sourceUrl&&Number.isFinite(x.lat)&&Number.isFinite(x.lon)&&!x.phone&&!x.revenue&&!x.booking&&!x.user));
+ assert.equal(operatorDirectory("Ather").stations.length,85);assert.equal(operatorDirectory("RenEV").stations.length,2);
+ assert.equal(operatorDirectory("New EV Company").stations.length,0);assert.throws(()=>operatorDirectory("All providers"));
+ assert.equal(directoryFilter([...data.stations,...operatorDirectory("Ather").stations],"Tata Power").length,37);
+ const cells=densityCells(data.stations);assert.equal(cells.reduce((sum,x)=>sum+x.count,0),37);
+});
+test("company API requires a company and is GET only; no data on invalid/all request",()=>{
  let status,body;const headers={};const res={status:s=>{status=s;return res},json:x=>{body=x;return res},setHeader:(k,v)=>{headers[k]=v}};
  handler({method:"POST"},res);assert.equal(status,405);
- handler({method:"GET"},res);assert.equal(status,200);assert.equal(body.stations.length,791);assert.match(headers["Cache-Control"],/public/);
+ handler({method:"GET"},res);assert.equal(status,400);assert.equal(body.stations,undefined);
+ handler({method:"GET",query:{company:"All providers"}},res);assert.equal(status,400);
+ handler({method:"GET",query:{company:"RenEV"}},res);assert.equal(status,200);assert.equal(body.stations.length,2);assert.ok(body.stations.every(s=>s.operator==="RenEV"));assert.match(headers["Cache-Control"],/no-store/);
 });
-test("operator local record starts separately, persistence is provider-scoped",()=>{
- assert.deepEqual(normalizeOperatorState(null),{providers:{},provider:"All providers"});
- assert.deepEqual(normalizeOperatorState({provider:"Tata Power",providers:{"Tata Power":{example:1}}}),{providers:{"Tata Power":{example:1}},provider:"Tata Power"});
- const s=read("public/operator.mjs");assert.match(s,/cf-operator-demo-workspace-v1/);
- assert.doesNotMatch(s,/cf-owner-v1|cf-demo-bookings-v1|admin-stats|api\/telemetry/);
- assert.match(s,/\[provider\]:\{\.\.\.prior,\.\.\.patch\}/);assert.match(s,/save\(STATE_KEY,null\);exit\(\)/);
+test("operator local state is isolated by company identity, no owner records",()=>{
+ assert.deepEqual(normalizeOperatorState(null),{});assert.deepEqual(normalizeOperatorState({appearance:"light"}),{appearance:"light"});
+ assert.notEqual(operatorStateKey(companyIdentity("Tata Power")),operatorStateKey(companyIdentity("Ather")));
+ assert.equal(operatorStateKey(companyIdentity("Ather")),operatorStateKey(companyIdentity("Ather Energy")));
+ const s=read("public/operator.mjs");assert.doesNotMatch(s,/cf-owner-v1|cf-demo-bookings-v1|admin-stats|api\/telemetry/);
+ assert.match(s,/const STATE_KEY=operatorStateKey\(company\)/);assert.match(s,/save\(STATE_KEY,null\);exit\(\)/);
+});
+test("workspace entry filters an unrelated response row, changes theme and opens four feature cards",async()=>{
+ const {openOperatorWorkspace}=await import("../public/operator.mjs");
+ class N {
+  constructor(tag){this.tag=tag;this.tagName=tag;this.children=[];this.attrs={};this.dataset={};this.style={};this.textContent="";this.value="";this.classList={add:()=>{}};}
+  append(...x){this.children.push(...x);}replaceChildren(...x){this.children=x;}setAttribute(k,v){this.attrs[k]=v;}
+  get firstChild(){return this.children[0];}
+  all(fn){return [...(fn(this)?[this]:[]),...this.children.flatMap(n=>n.all?.(fn)||[])];}
+ }
+ const original={document:globalThis.document,window:globalThis.window,fetch:globalThis.fetch};
+ const root=new N("main"),head=new N("head"),writes=[],own=operatorDirectory("RenEV").stations,other=operatorDirectory("Ather").stations[0];let url="";
+ globalThis.document={createElement:t=>new N(t),querySelectorAll:()=>[],head};
+ globalThis.window={confirm:()=>true};globalThis.fetch=async q=>{url=q;return {ok:true,json:async()=>({stations:[...own,other],company:"RenEV",dataAsOf:"2025-10-26"})}};
+ let cleanup;
+ try{
+  cleanup=openOperatorWorkspace(root,{read:()=>null,save:(k,v)=>{writes.push([k,v]);return true;},companyName:"RenEV",exit:()=>{}});
+  await new Promise(r=>setImmediate(r));assert.equal(url,"/api/operator-directory?company=RenEV");
+  assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
+  assert.ok(!root.all(n=>n.textContent.includes("Ather")).length);
+  const theme=root.all(n=>n.attrs["aria-label"]==="Operator appearance")[0];theme.value="light";theme.onchange();
+  assert.equal(root.dataset.appearance,"light");assert.equal(writes.at(-1)[0],operatorStateKey(companyIdentity("RenEV")));
+  const features=root.all(n=>n.dataset.section==="features")[0];features.onclick();
+  assert.equal(root.all(n=>n.className==="op-feature-card").length,4);
+  assert.ok(root.all(n=>n.textContent==="Bookings").length);
+ }finally{cleanup?.();Object.assign(globalThis,original);}
 });

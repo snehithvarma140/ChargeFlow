@@ -53,7 +53,7 @@ function updateWorkspace(ctx,next){ctx.update({serviceWorkspace:{...(ctx.state?.
 function getProfile(ctx){
  const bag=ctx.state?.operatorProfile,key=providerKey(ctx.provider);
  const own=bag&&Object.hasOwn(bag,key)?bag[key]:null;
- return own||{displayName:clean(ctx.provider,100)+' · Demo workspace',region:'Andhra Pradesh / Telangana',role:'Demo operator manager',description:'Sample workspace for exploring operator operations.'};
+ return {managerLabel:clean(own?.managerLabel,70)||'Demo operator manager'};
 }
 function updateProfile(ctx,next){ctx.update({operatorProfile:{...(ctx.state?.operatorProfile||{}),[providerKey(ctx.provider)]:next}});}
 function stats(items){const row=el('div',null,'opsvc-stats');for(const [label,val,state] of items){const x=el('div',null,'opsvc-stat');x.append(el('small',label),el('strong',val,state));row.append(x);}return row;}
@@ -118,26 +118,41 @@ function renderService(root,ctx){
  const add=el('details',null,'opsvc-details');add.append(el('summary','Add demo service'),serviceEditor(null,next=>updateWorkspace(ctx,{...data,services:[...services,next]}),'Add sample service'));
  catalog.append(serviceRows,add);wrap.append(catalog);
 }
+// Use only the chosen provider's public directory records for profile totals.
+export function profileDirectorySummary(provider,stations){
+ const company=clean(provider,150);
+ if(!company||company==='All providers')return {company:null,stationCount:0,connectorCount:0};
+ const listed=array(stations).filter(s=>clean(s?.operator,150)===company);
+ const connectorCount=listed.reduce((total,s)=>total+array(s.connectors).reduce((sum,c)=>{
+  if(!c||typeof c!=='object')return sum;
+  const n=Number(c.count);
+  return sum+(Number.isInteger(n)&&n>0?n:(c.type?1:0));
+ },0),0);
+ return {company,stationCount:listed.length,connectorCount};
+}
 function renderProfile(root,ctx){
  const wrap=el('section',null,'opsvc');root.append(wrap);
- const profile=getProfile(ctx),data=workspace(ctx),stations=array(ctx.stations);
- wrap.append(sectionHeader('Operator profile','Manage the local display details of this operator workspace.'));
+ const profile=getProfile(ctx),summary=profileDirectorySummary(ctx.provider,ctx.stations);
+ const company=summary.company||'No company selected';
+ wrap.append(sectionHeader('Operator profile','Your company-scoped operator workspace. Explore features after reviewing your profile.'));
  const hero=card();hero.classList.add('opsvc-profile-card');
- const initials=clean(profile.displayName,100).split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'EV';
- const avatar=el('div',initials,'opsvc-avatar');const info=el('div');info.append(el('h2',profile.displayName||clean(ctx.provider,100)),el('p',profile.role||'Demo manager'),el('p',profile.region||'Region not entered'),badge('UNVERIFIED DEMO PROFILE','caution'));hero.append(avatar,info);wrap.append(hero);
- wrap.append(stats([['Selected network',clean(ctx.provider,60)||'Demo'],['Listed stations',stations.length],['Demo services',data.services.length],['Demo appointments',data.appointments.length]]));
- const account=card(heading('Workspace details','Edit non-sensitive labels, not a verified company account or login identity.'));
- const form=el('form',null,'opsvc-form');
- const name=input('text',profile.displayName);name.required=true;name.maxLength=100;
- const role=input('text',profile.role);role.required=true;role.maxLength=70;
- const region=input('text',profile.region);region.required=true;region.maxLength=100;
- const description=el('textarea');description.rows=3;description.maxLength=240;description.value=profile.description||'';
+ const initials=company.split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'EV';
+ const avatar=el('div',initials,'opsvc-avatar'),info=el('div');
+ info.append(el('h2',company),el('p',profile.managerLabel),badge('SELECTED COMPANY · READ-ONLY'),badge('UNVERIFIED DEMO PROFILE','caution'));hero.append(avatar,info);wrap.append(hero);
+ if(summary.company){
+  wrap.append(stats([['Listed stations',summary.stationCount,'green'],['Listed connector references',summary.connectorCount,'green']]));
+  wrap.append(el('p','These totals are from this company’s public charging directory only. Connector references do not establish live availability or operational access.','opsvc-muted'));
+ }else wrap.append(card(heading('No company scope','Choose your own operator company during onboarding to view its listed stations and connectors. Other companies are not included.')));
+ const features=card(heading('Operator features','Continue to the charging-network management tools available in this local demonstration.'),actions(btn('Explore features',()=>ctx.navigate?.('features'),'primary')));
+ wrap.append(features);
+ const account=card(heading('Local manager label','You may personalise the display label for this local workspace. The company selected at onboarding cannot be changed here.'));
+ const form=el('form',null,'opsvc-form'),manager=input('text',profile.managerLabel);manager.required=true;manager.maxLength=70;
  const submit=el('button','Save local profile','opsvc-btn primary');submit.type='submit';
  const status=el('p',null,'opsvc-form-status');status.setAttribute('role','status');
- form.append(field('Workspace display name',name),field('Demo role title',role),field('Operating region (label only)',region),field('Workspace description',description),actions(submit),status);
- form.onsubmit=e=>{e.preventDefault();const next={displayName:clean(name.value,100),role:clean(role.value,70),region:clean(region.value,100),description:clean(description.value,240)};if(!next.displayName||!next.role||!next.region){status.textContent='Enter the three required labels.';return;}updateProfile(ctx,next);};
+ form.append(field('Manager display label (fictional or non-sensitive)',manager),actions(submit),status);
+ form.onsubmit=e=>{e.preventDefault();const managerLabel=clean(manager.value,70);if(!managerLabel){status.textContent='Enter a display label.';return;}updateProfile(ctx,{managerLabel});};
  account.append(form);wrap.append(account);
- wrap.append(card(heading('Access and account status','Choosing an operator in this demo does not establish company affiliation, verified identity, station ownership, credentials or operational permissions.'),el('p','All editable records are kept locally. No bank details, identity documents, staff credentials or actual customer data are requested.'),actions(btn('Service management',()=>ctx.navigate?.('service')),btn('Sign out / return to start',()=>ctx.signOut?.(),'primary'))));
+ wrap.append(card(heading('Access and account status','This is an operator demo, not verified company access. Selecting a company does not grant ownership or station-control permission.'),el('p','No bank details, credentials or actual customer data are requested. Your profile label stays on this device.'),actions(btn('Sign out / return to start',()=>ctx.signOut?.(),'primary'))));
 }
 export function renderOperatorService(root,ctx,section='service'){
  if(section==='profile')return renderProfile(root,ctx);

@@ -1,5 +1,6 @@
 /** Operator workspace demonstration. Public directory data never implies control,
  * partnership, telemetry, real customer reservations or revenue. */
+import {renderOperatorBusiness} from './operator-business.mjs';
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=String(text);if(cls)n.className=cls;return n;};
 const hash=s=>[...String(s)].reduce((a,c)=>(Math.imul(a,31)+c.charCodeAt(0))>>>0,17);
 const validId=s=>typeof s==='string'&&s.length>0&&s.length<300;
@@ -27,9 +28,9 @@ export function listChargerPoints(stations){
 export function seedOperatorBookings(stations,now=Date.now()){
  const date=new Date(now).toISOString().slice(0,10);
  return (stations||[]).filter(s=>validId(s?.id)).slice(0,8).flatMap((s,index)=>{
-   const h=hash(s.id),code=h.toString(36).toUpperCase(),base={stationId:s.id,tariff:defaultTariff.energy,date,energy:8+h%33};
-   return [{...base,id:'DEMO-'+code+'A',slot:(9+index%7)+':00',status:statuses[index%4]},
-    {...base,id:'DEMO-'+code+'B',slot:(10+index%7)+':30',status:'completed',energy:4+(h%25)}];
+   const h=hash(s.id),code=h.toString(36).toUpperCase(),pointId=listChargerPoints([s])[0]?.examples[0]?.id||null,base={stationId:s.id,pointId,tariff:defaultTariff.energy,date,energy:8+h%33};
+   return [{...base,id:'DEMO-'+code+'A',slot:String(9+index%7).padStart(2,'0')+':00',status:statuses[h%3]},
+    {...base,id:'DEMO-'+code+'B',slot:String(10+index%7).padStart(2,'0')+':30',status:'completed',energy:4+(h%25)}];
  });
 }
 export function bookingRows(stations,ops={},now=Date.now()){
@@ -41,6 +42,7 @@ export function bookingRows(stations,ops={},now=Date.now()){
  // retain their IDs and state across filters. Explicitly demo-only.
  return seeded.filter(b=>ids.has(b.stationId)&&statuses.includes(b.status)&&validId(b.id)).map(b=>{
    const override=ops.bookingUpdates?.[b.id];
+   b={...b,slot:String(b.slot||'').padStart(5,'0'),pointId:b.pointId||listChargerPoints(stations.filter(s=>s.id===b.stationId))[0]?.examples[0]?.id||null};
    return override&&statuses.includes(override.status)?{...b,...override,id:b.id,stationId:b.stationId}:b;
  });
 }
@@ -70,15 +72,21 @@ export function validateOperatorTariff(energy,idle){
 export function operatorMonthly(stations,month,rows=[],now=Date.now()){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('Select a valid month.');
  const count=(stations||[]).length,seed=hash((stations||[]).map(s=>s.id).sort().join('|')+'|'+month);
- if(!count)return {weeks:[0,0,0,0],energy:0,sessions:0,revenue:0,avgTicket:0,utilization:0};
- const weeks=Array.from({length:4},(_,i)=>Math.round(count*(18+((seed>>>i*5)%23))));
- const syntheticSessions=weeks.reduce((a,b)=>a+b,0);
+ const daysInMonth=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),0)).getUTCDate();
+ const unit=13+seed%8;
+ const daily=Array.from({length:daysInMonth},(_,i)=>{const sessions=count*(2+hash(seed+'-'+(i+1))%7);return {day:i+1,sessions,energy:sessions*unit,revenue:round(sessions*unit*defaultTariff.energy)};});
  const currentMonth=new Date(now).toISOString().slice(0,7);
- const realDemo=month===currentMonth?summarizeOperatorBookings(rows):summarizeOperatorBookings([]);
- const sessions=syntheticSessions+realDemo.completed,energy=Math.round(syntheticSessions*(13+seed%8)+realDemo.energy);
- const revenue=round((syntheticSessions*(13+seed%8))*defaultTariff.energy+realDemo.total);
- if(month===currentMonth)weeks[3]+=realDemo.completed;
- return {weeks,energy,sessions,revenue,avgTicket:sessions?Math.round(revenue/sessions):0,utilization:Math.min(100,22+seed%40)};
+ let added=0;
+ if(count&&month===currentMonth)for(const b of rows.filter(x=>x.status==='completed')){
+   if(b.date&&!b.date.startsWith(month))continue;
+   const d=Math.max(1,Math.min(daysInMonth,Number(b.date?.slice(-2))||new Date(now).getUTCDate()));
+   daily[d-1].sessions++;daily[d-1].energy+=Number(b.energy)||0;daily[d-1].revenue=round(daily[d-1].revenue+invoiceAmount(b));added++;
+ }
+ const groups=[daily.slice(0,7),daily.slice(7,14),daily.slice(14,21),daily.slice(21)];
+ const sum=(arr,key)=>arr.reduce((n,x)=>n+x[key],0);
+ const weeks=groups.map(g=>sum(g,'sessions')),sessions=sum(daily,'sessions'),energy=round(sum(daily,'energy')),revenue=round(sum(daily,'revenue'));
+ const peak=daily.reduce((best,d)=>d.sessions>best.sessions?d:best,daily[0]);
+ return {weeks,daily,periods:groups.map(g=>({sessions:sum(g,'sessions'),energy:round(sum(g,'energy')),revenue:round(sum(g,'revenue'))})),energy,sessions,revenue,avgTicket:sessions?Math.round(revenue/sessions):0,utilization:count?Math.min(100,22+seed%40):0,added,peakDay:peak.day};
 }
 function btn(text,fn,secondary=false){const b=node('button',text,secondary?'opx-button opx-secondary':'opx-button');b.type='button';b.onclick=fn;return b;}
 function metric(label,value,description){const d=node('div',null,'opx-metric');d.append(node('span',label),node('strong',value),node('small',description));return d;}
@@ -91,36 +99,73 @@ function persist(ctx,ops,patch){
  const operations={...ops,...patch};
  if(ctx.update)ctx.update({operations});else{ctx.saveState?.({...ctx.state,operations});ctx.rerender?.();}
 }
-function points(root,ctx,stations){
- const rows=listChargerPoints(stations);
- const listed=rows.reduce((n,s)=>n+s.knownCount,0),examples=rows.flatMap(r=>r.examples);
- root.append(metrics([['Public directory sites',rows.length,'Selected provider / map area'],['Specified connector count',listed,'Only source-provided counts'],['Demo active points',examples.filter(x=>x.status==='charging').length,'Illustrative, not connected'],['Demo offline points',examples.filter(x=>x.status==='offline').length,'Illustrative, not detected']]));
- const block=panel('Station point visualization','Status lights below are generated examples. Real availability is unknown; no charger connection or remote controls are active.');
- const legend=node('div',null,'opx-legend');for(const s of states)legend.append(pill(s));block.append(legend);root.append(block);
- if(!rows.length)return empty(block);
- const select=node('select');select.setAttribute('aria-label','Filter visual stations');const all=node('option','All listed sites');all.value='';select.append(all);
- for(const {station} of rows){const o=node('option',station.name||station.id);o.value=station.id;select.append(o);}
- const grid=node('div',null,'opx-grid');let limit=12;
- const more=btn('Show more listed sites',()=>{limit+=12;draw();},true);
- const draw=()=>{grid.replaceChildren();const filtered=rows.filter(r=>!select.value||select.value===r.station.id);
-   for(const r of filtered.slice(0,limit)){
-    const card=node('article',null,'opx-site');card.append(node('h4',r.station.name||r.station.id),node('p',r.station.address||r.station.city||'Public listing','opx-note'),node('small','Actual status: unknown'));
-    const p=node('div',null,'opx-point-grid');
-    for(const ex of r.examples) {const t=node('div',null,'opx-point');t.append(node('span','ϟ','opx-point-icon'),node('strong',ex.type),node('small',ex.power),pill(ex.status));p.append(t);}
-    if(!r.examples.length)p.append(node('p','Connector details not available in this public record.'));
-    if(r.unquantified)card.append(node('p','Connector quantity unspecified: one visual sample per listed type.','opx-note'));
-    card.append(p);
-    if(r.station.sourceUrl&&/^https:\/\//.test(r.station.sourceUrl)){const a=node('a','Public source');a.href=r.station.sourceUrl;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}
-    grid.append(card);
-   }
-   more.hidden=filtered.length<=limit;
- };
- select.onchange=()=>{limit=12;draw();};block.append(select,grid,more);draw();
+export function stationPointSnapshot(station,bookings=[]){
+ const pointData=listChargerPoints([station])[0];
+ if(!pointData)return [];
+ return pointData.examples.map((point,i)=>{
+   const related=bookings.filter(b=>b.stationId===station.id&&(b.pointId===point.id||(!b.pointId&&i===0)));
+   const active=related.find(b=>b.status==='charging'),reserved=related.find(b=>b.status==='confirmed');
+   const queue=related.filter(b=>b.status==='pending');
+   const status=active?'charging':reserved?'reserved':queue.length?'available':i>0&&hash(point.id)%5===0?'offline':'available';
+   return {...point,status,condition:status==='offline'?'Demo maintenance required':'Demo healthy',bookings:related,queue,active,reserved};
+ });
+}
+const SVG='http://www.w3.org/2000/svg';
+function chargerGraphic(status){
+ const svg=document.createElementNS(SVG,'svg');svg.setAttribute('viewBox','0 0 200 156');svg.setAttribute('aria-hidden','true');svg.classList.add('opx-charger-svg','opx-charger-'+status);
+ function shape(tag,attrs){const e=document.createElementNS(SVG,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);svg.append(e);return e;}
+ shape('path',{d:'M8 136 H192',stroke:'#38516b','stroke-width':'2'});
+ shape('path',{d:'M35 138 V25 H88 V138',fill:'#263e55',stroke:'#6e8aa2','stroke-width':'2'});
+ shape('rect',{x:'40',y:'30',width:'43',height:'96',rx:'9',fill:'#182638',stroke:'#93aac1','stroke-width':'2'});
+ const power=status==='offline'?'#ff9a9b':status==='reserved'?'#ffcc76':'#77f6ad';
+ shape('rect',{x:'48',y:'43',width:'27',height:'25',rx:'4',fill:'#0b1725',stroke:power,'stroke-width':'1.8'});
+ shape('path',{d:'M62 47 55 58 H62 L59 66 69 54 H63 Z',fill:power});
+ shape('circle',{cx:'62',cy:'82',r:'3',fill:power,class:'opx-light'});
+ shape('path',{d:'M82 76 C114 82 91 133 123 133 H151 V92',fill:'none',stroke:'#07131e','stroke-width':'8','stroke-linecap':'round'});
+ shape('path',{d:'M82 76 C114 82 91 133 123 133 H151 V92',fill:'none',stroke:power,'stroke-width':'3','stroke-linecap':'round',class:'opx-cable'});
+ shape('rect',{x:'146',y:'77',width:'10',height:'18',rx:'2',fill:'#b4c5d5',stroke:'#23384c'});
+ shape('rect',{x:'113',y:'34',width:'74',height:'23',rx:'6',fill:'#0b1725',stroke:'#55748a'});
+ shape('rect',{x:'187',y:'41',width:'4',height:'9',rx:'1',fill:'#55748a'});
+ shape('rect',{x:'117',y:'38',width:status==='charging'?'49':status==='available'?'66':'22',height:'15',rx:'3',fill:power,class:'opx-energy-fill'});
+ return svg;
+}
+function chargerVisual(root,ctx,stations,ops,station,rows){
+ const block=panel('Charging bays · Live-style demo','Select a station and inspect its connector bays, booked/free slots and queue. All lights and condition values are simulated; actual availability, safety and condition are unknown.');
+ root.append(block);
+ const select=node('select');select.setAttribute('aria-label','Booking station');
+ for(const s of stations){const o=node('option',s.name||s.id);o.value=s.id;select.append(o);}
+ select.value=station.id;select.onchange=()=>persist(ctx,ops,{stationId:select.value,pointId:null});
+ block.append(select,node('p',station.address||station.city||'Public listing','opx-note'));
+ const snapshots=stationPointSnapshot(station,rows);
+ const selected=snapshots.find(p=>p.id===ops.pointId)||snapshots[0];
+ const legend=node('div',null,'opx-legend');for(const s of states)legend.append(pill(s));block.append(legend);
+ const grid=node('div',null,'opx-bay-grid');
+ for(const [i,point] of snapshots.entries()){
+   const card=node('button',null,'opx-bay'+(point===selected?' opx-bay-selected':''));card.type='button';card.setAttribute('aria-pressed',String(point===selected));card.onclick=()=>persist(ctx,ops,{pointId:point.id});
+   card.append(node('span','Bay '+String(i+1).padStart(2,'0'),'opx-bay-label'),chargerGraphic(point.status),node('strong',point.type),node('small',point.power),pill(point.status),node('small',point.condition));grid.append(card);
+ }
+ if(!snapshots.length){block.append(node('p','Connector specification unavailable in the public directory. Bookings below are station-level examples only.','opx-note'));return;}
+ block.append(grid);
+ const detail=node('section',null,'opx-bay-detail');
+ detail.append(node('h4','Selected bay · '+selected.type),node('p',selected.condition+' · '+(selected.active?'Charging in progress':selected.reserved?'Booking confirmed':selected.status==='offline'?'No demo slots offered while offline':'Free in the illustrative schedule'),'opx-note'));
+ const slots=node('div',null,'opx-slots');
+ const booked=selected.bookings.filter(b=>['confirmed','charging'].includes(b.status));
+ const times=[...new Set(['09:00','10:00','11:00','12:00',...booked.map(b=>b.slot)])].sort((a,b)=>parseFloat(a.replace(':','.'))-parseFloat(b.replace(':','.')));
+ for(const time of times){
+    const match=booked.find(b=>b.slot===time);
+    const status=selected.status==='offline'?'offline':match?(match.status==='charging'?'charging':'reserved'):'available';
+    const card=node('div',null,'opx-slot');card.append(node('strong',time),pill(status));slots.append(card);
+ }
+ const line=node('p',selected.queue.length?selected.queue.length+' awaiting confirmation: '+selected.queue.map(b=>b.id+' · '+b.slot).join(', '):'No pending requests in this bay.','opx-note');
+ detail.append(node('h4','Sample daily slots'),slots,node('h4','Waiting queue'),line);block.append(detail);
 }
 function bookings(root,ctx,stations,ops,money){
- const rows=bookingRows(stations,ops);const summary=summarizeOperatorBookings(rows);
+ const station=stations.find(s=>s.id===ops.stationId)||stations[0];
+ const scoped=station?[station]:[];
+ const rows=bookingRows(scoped,ops);const summary=summarizeOperatorBookings(rows);
  root.append(metrics([['Queued / booked',summary.queue,'Sample reservations'],['Charging',summary.active,'Sample sessions'],['Completed invoices',summary.completed,'Demo invoices only'],['Invoice total',money(summary.total),'No real transactions']]));
- if(!stations.length)return empty(root);
+ if(!station){empty(root);renderOperatorBusiness(root,ctx,'subscriptions');return;}
+ chargerVisual(root,ctx,stations,ops,station,rows);
  const tariff=ops.tariff||defaultTariff;
  const t=panel('Tariff draft','Edit illustrative charging rates. Changes affect new confirmations only; earlier confirmed sessions and completed invoices retain their rate. No published prices are changed.');
  const form=node('form',null,'opx-form');
@@ -139,30 +184,46 @@ function bookings(root,ctx,stations,ops,money){
    const card=node('article',null,'opx-booking');const main=node('div');main.append(node('strong',b.id+' · '+stationMap.get(b.stationId)),node('small',b.date+' · '+b.slot+' · '+b.energy+' kWh illustrative · '+money(b.tariff)+'/kWh'));
    const actions=node('div',null,'opx-actions');actions.append(pill(b.status));
    const next={pending:[['Confirm','confirmed'],['Cancel','cancelled']],confirmed:[['Start demo','charging'],['Cancel','cancelled']],charging:[['Complete demo','completed']]}[b.status]||[];
-   for(const [label,status] of next)actions.append(btn(label,()=>persist(ctx,ops,{seedBookings:[...(ops.seedBookings||[]),...seedOperatorBookings(stations).filter(b=>!(ops.seedBookings||[]).some(x=>x.id===b.id))],bookingUpdates:{...(ops.bookingUpdates||{}),[b.id]:transitionOperatorBooking(b,status,tariff.energy)}}),status==='cancelled'));
+   for(const [label,status] of next)actions.append(btn(label,()=>persist(ctx,ops,{seedBookings:[...(ops.seedBookings||[]),...seedOperatorBookings(scoped).filter(b=>!(ops.seedBookings||[]).some(x=>x.id===b.id))],bookingUpdates:{...(ops.bookingUpdates||{}),[b.id]:transitionOperatorBooking(b,status,tariff.energy)}}),status==='cancelled'));
    if(b.status==='completed')actions.append(node('strong',money(invoiceAmount(b))+' · demo invoice'));
    card.append(main,actions);list.append(card);
   }
   if(!list.children.length)list.append(node('p','No demo reservations in this status.','opx-note'));
  }
  filter.onchange=draw;block.append(filter,list);draw();
+ renderOperatorBusiness(root,ctx,'subscriptions');
 }
+export function previousOperatorMonth(month){const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-2,1));return d.toISOString().slice(0,7);}
 function statistics(root,ctx,stations,ops,money){
  const now=new Date();const current=now.toISOString().slice(0,7);
  const month=/^\d{4}-(0[1-9]|1[0-2])$/.test(ops.month||'')?ops.month:current;
- const control=panel('Monthly performance','Explore an illustrative monthly history based on selected listed sites, plus locally completed sample bookings for the current month. These are not operator-reported figures.');
+ const control=panel('Monthly performance','Illustrative reporting for this provider only, including locally completed sample bookings for the current month. All history and comparisons are generated examples, not operator-reported figures.');
  const label=node('label','Report month','opx-month'),input=node('input');input.type='month';input.value=month;input.max=current;label.append(input);input.onchange=()=>{if(input.value&&input.value<=current)persist(ctx,ops,{month:input.value});};control.append(label);root.append(control);
- const s=operatorMonthly(stations,month,bookingRows(stations,ops));
- root.append(metrics([['Illustrative sessions',s.sessions,month],['Illustrative energy',s.energy.toLocaleString('en-IN')+' kWh','Sample total'],['Illustrative revenue',money(s.revenue),'No actual revenue'],['Sample avg. invoice',money(s.avgTicket),'Energy-based estimate']]));
- const chart=panel('Sessions by period of month','Synthetic sessions, not observed demand or station utilization.');const bars=node('div',null,'opx-bars');
- const max=Math.max(1,...s.weeks);
- s.weeks.forEach((v,i)=>{const cell=node('div',null,'opx-bar');const fill=node('div',null,'opx-bar-fill');fill.style.height=(v/max*100)+'%';const track=node('div',null,'opx-bar-track');track.append(fill);cell.append(node('strong',v),track,node('small','Period '+(i+1)));bars.append(cell);});
- chart.append(bars);root.append(chart);
+ const rows=bookingRows(stations,ops),s=operatorMonthly(stations,month,rows),prev=operatorMonthly(stations,previousOperatorMonth(month),rows);
+ function trend(a,b){if(!b)return 'No sample baseline';const v=Math.round((a-b)/b*100);return (v>=0?'+':'')+v+'% vs prior sample month';}
+ root.append(metrics([['Sample sessions',s.sessions.toLocaleString('en-IN'),trend(s.sessions,prev.sessions)],['Sample energy',s.energy.toLocaleString('en-IN')+' kWh',trend(s.energy,prev.energy)],['Sample revenue',money(s.revenue),trend(s.revenue,prev.revenue)],['Sample avg. invoice',money(s.avgTicket),trend(s.avgTicket,prev.avgTicket)],['Listed locations',stations.length,'Public directory records only'],['Local demo completions',s.added,'Included in selected month']]));
+ const chart=panel('Monthly activity trend','Choose daily or weekly periods and switch the chart between session count, energy and invoice revenue. Figures are synthetic.');
+ const row=node('div',null,'opx-actions'),period=node('select'),measure=node('select');period.setAttribute('aria-label','Chart grouping');measure.setAttribute('aria-label','Chart measure');
+ for(const [value,text] of [['weekly','Weekly periods'],['daily','Daily']]){const o=node('option',text);o.value=value;period.append(o);}
+ for(const [value,text] of [['sessions','Sessions'],['energy','Energy (kWh)'],['revenue','Revenue (₹)']]){const o=node('option',text);o.value=value;measure.append(o);}
+ row.append(period,measure);const bars=node('div',null,'opx-bars');const note=node('p','','opx-note');note.setAttribute('aria-live','polite');
+ const fmt=(v,k)=>k==='revenue'?money(v):v.toLocaleString('en-IN')+(k==='energy'?' kWh':'');
+ function draw(){bars.replaceChildren();const daily=period.value==='daily',k=measure.value,items=daily?s.daily:s.periods,prior=daily?prev.daily:prev.periods;
+   bars.classList.toggle('opx-bars-daily',daily);const max=Math.max(1,...items.map(d=>d[k]),...prior.map(d=>d[k]));
+   items.forEach((d,i)=>{const old=prior[i]?.[k]||0,cell=node('div',null,'opx-bar'),track=node('div',null,'opx-bar-track'),fill=node('div',null,'opx-bar-fill'),past=node('div',null,'opx-bar-past');
+    const label=daily?String(d.day):['1–7','8–14','15–21','22–end'][i];fill.style.height=(d[k]/max*100)+'%';past.style.height=(old/max*100)+'%';track.append(past,fill);cell.title=label+': '+fmt(d[k],k)+' · prior: '+fmt(old,k);cell.append(node('strong',daily?'':fmt(d[k],k)),track,node('small',label));bars.append(cell);
+   });
+   note.textContent='Green: '+month+' · blue: '+previousOperatorMonth(month)+' · peak sample session day: '+(s.sessions?s.peakDay:'—')+'.';
+ }
+ period.onchange=draw;measure.onchange=draw;chart.append(row,bars,note);root.append(chart);draw();
+ const table=panel('Weekly breakdown','Sample total sessions, energy delivered and invoice revenue for each period.');
+ const tableEl=node('table',null,'opx-stat-table'),thead=node('thead'),tr=node('tr');for(const h of ['Days','Sessions','Energy','Revenue'])tr.append(node('th',h));thead.append(tr);tableEl.append(thead);
+ const body=node('tbody');s.periods.forEach((p,i)=>{const r=node('tr');for(const v of [['1–7','8–14','15–21','22–end'][i],String(p.sessions),fmt(p.energy,'energy'),fmt(p.revenue,'revenue')])r.append(node('td',v));body.append(r);});tableEl.append(body);table.append(tableEl);root.append(table);
  if(!stations.length)empty(root);
 }
 export function renderOperatorOperations(root,ctx,section){
  const stations=Array.isArray(ctx.stations)?ctx.stations:[],ops=getOperatorOps(ctx.state,ctx.provider),money=ctx.money||rupee;
  const wrap=node('div',null,'opx-workspace');wrap.append(node('p','DEMO WORKSPACE · Public station listings only. No operator account, live charger control, real billing or customer data.','opx-disclaimer'));
- if(section==='points')points(wrap,ctx,stations);else if(section==='bookings')bookings(wrap,ctx,stations,ops,money);else if(section==='statistics')statistics(wrap,ctx,stations,ops,money);else return;
+ if(section==='bookings')bookings(wrap,ctx,stations,ops,money);else if(section==='statistics')statistics(wrap,ctx,stations,ops,money);else return;
  root.append(wrap);
 }

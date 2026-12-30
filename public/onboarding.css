@@ -38,3 +38,5 @@
 }
 
 .onboard-model-card{cursor:pointer}.onboard-model-card:focus-visible{outline:3px solid #227a50;outline-offset:3px}.onboard-model-footer .onboard-primary:disabled{opacity:.5;cursor:not-allowed}
+
+.onboard-company-field[hidden]{display:none!important}.onboard-company-field input{width:100%;min-height:54px;padding:12px 16px;border:1px solid #8bc7a67a;border-radius:13px;background:#123d31;color:#e2f8ec;font:inherit;font-size:16px}.onboard-company-field input::placeholder{color:#b9cfc2}.onboard-company-error{color:#ffd0a5}

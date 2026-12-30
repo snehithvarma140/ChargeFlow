@@ -1,4 +1,4 @@
-/** Operator demand lab. Only the public directory is observed data. Demand,
+/** Operator demand lab. Only the signed-in company’s listed stations are observed directory data. Demand,
  * votes, energy and revenue are an explicitly illustrative planning exercise. */
 export const DEMAND_ZONES=Object.freeze([
  {id:"rjy",city:"Rajahmundry",area:"Morampudi / NH16",lat:17.001,lon:81.805,votes:86,mix:[28,23,36,13],chargers:[38,44,18],radius:4000},
@@ -41,14 +41,16 @@ export function renderOperatorDemand(root,ctx){
  add("h1","Demand & requests",null,head);
  add("p","Explore example EV demand around Andhra Pradesh cities and draft expansion proposals. Vote figures and mixes are simulated, not live feedback or forecasts.","od-muted",head);
  const ribbon=add("div",null,"od-warning",wrapper);
- add("strong","DEMO SCENARIO",null,ribbon);add("span","Public station-directory locations are separate from the example demand data. No private customer locations are shown.",null,ribbon);
+ add("strong","DEMO SCENARIO",null,ribbon);add("span","Only your company’s listed stations are counted, separately from the simulated demand examples. No other company data or private customer locations are shown.",null,ribbon);
  const overview=add("div",null,"od-kpis",wrapper);
- const selectedStations=Array.isArray(ctx.stations)?ctx.stations:[],allStations=Array.isArray(ctx.allStations)?ctx.allStations:[];
+ // Use only the signed-in company’s station list, never the global directory.
+ const companyStations=Array.isArray(ctx.stations)?ctx.stations:[];
  const kpi=(label,value,note)=>{const card=add("article",null,"od-card od-kpi",overview);add("span",label,"od-muted",card);add("strong",String(value),null,card);add("small",note,"od-muted",card);};
  kpi("Example demand votes",DEMAND_ZONES.reduce((sum,z)=>sum+z.votes,0),"Illustrative only");
- kpi("AP directory locations",allStations.length,"Public records; not live status");
- kpi("Selected network locations",selectedStations.length,"Current directory filter");
+ kpi("Your company’s listed stations",companyStations.length,"Company directory records; not live status");
+ kpi("Example zones near your stations",DEMAND_ZONES.filter(z=>directoryCount(z,companyStations)>0).length,"Within each example zone’s stated radius");
  kpi("Example planning cities",DEMAND_ZONES.length,"Not a verified demand ranking");
+ if(!companyStations.length)add("p","No stations are listed for your company yet. You can still explore the simulated planning zones and save private proposals.","od-muted",wrapper);
  const controls=add("div",null,"od-controls",wrapper);
  const label=add("label","Vehicle demand filter",null,controls);const filter=add("select",null,null,label);filter.setAttribute("aria-label","Vehicle demand filter");
  ["All vehicle types",...VEHICLE_TYPES].forEach((v,i)=>{const option=add("option",v,null,filter);option.value=String(i-1);});filter.value="-1";
@@ -63,7 +65,7 @@ export function renderOperatorDemand(root,ctx){
  let current=DEMAND_ZONES[0],map=null,layer=null,observer=null,disposed=false,selectedType=-1;
  const value=z=>selectedType===-1?z.votes:Math.round(z.votes*z.mix[selectedType]/100);
  const color=z=>value(z)>(selectedType<0?85:30)?"#ff695c":value(z)>(selectedType<0?50:15)?"#e9b949":"#20c997";
- const countText=z=>directoryCount(z,allStations)+" directory records within "+(z.radius/1000)+" km";
+ const countText=z=>directoryCount(z,companyStations)+" of your company’s listed stations within "+(z.radius/1000)+" km";
  function bars(values,labels,parent){
   for(let i=0;i<labels.length;i++){const line=add("div",null,"od-bar-line",parent);const row=add("div",null,"od-bar-label",line);add("span",labels[i],null,row);add("strong",values[i]+"%",null,row);const track=add("div",null,"od-bar-track",line);const fill=add("div",null,"od-bar-fill",track);fill.style.width=values[i]+"%";}
  }
@@ -75,7 +77,7 @@ export function renderOperatorDemand(root,ctx){
   add("h3","Requested charging mix (illustrative)",null,details);bars(current.chargers,CHARGER_TYPES,details);
   add("h3","Expansion checks",null,details);
   const check=add("ul",null,"od-checks",details);
-  ["Validate real driver demand and queue duration","Measure available grid power, site access and permissions","Check nearby connector types, uptime and utilisation","Collect capital, maintenance, electricity and land cost quotations"].forEach(s=>add("li",s,null,check));
+  ["Validate real driver demand and queue duration","Measure available grid power, site access and permissions","Review your company’s connectors, uptime and utilisation","Collect capital, maintenance, electricity and land cost quotations"].forEach(s=>add("li",s,null,check));
   add("h3","Gross revenue scenario",null,details);
   add("p","Change assumptions below. This is arithmetic only, not an expected revenue, profitability or feasibility result.","od-muted",details);
   const fields=add("div",null,"od-fields",details);

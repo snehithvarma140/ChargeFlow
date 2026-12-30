@@ -1,3 +1,4 @@
+import {companyIdentity} from "./operator-company.mjs";
 import {brandsFor,modelsFor,catalogImage} from './vehicle-catalog.mjs';
 const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt!=null)n.textContent=txt;if(cls)n.className=cls;return n;};
 const button=(text,fn,cls='onboard-primary')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
@@ -21,7 +22,7 @@ export function beginOnboarding({initial,read,save,finish,onOperator,toast,edit=
   if(!model.trim()||!brand.trim())return;
   save(PREF,{mode,completed:true});save(PENDING,null);dismiss();finish({type,brand,model},mode);
  }
- function operator(){save(PREF,{mode:'demo',completed:false,workspace:'operator'});save(PENDING,null);dismiss();onOperator?.();}
+ function operator(company){save(PREF,{mode:'demo',completed:false,workspace:'operator'});save(PENDING,null);dismiss();onOperator?.(company.name);}
  function render(){
   box.replaceChildren();
   box.dataset.stage=stage;
@@ -46,9 +47,13 @@ export function beginOnboarding({initial,read,save,finish,onOperator,toast,edit=
    const typeSelect=el('select');typeSelect.setAttribute('aria-label','Vehicle type');
    for(const [value,label] of modes){const option=el('option',label);option.value=value;typeSelect.append(option);}
    typeSelect.value=modes.some(m=>m[0]===type)?type:'car';type=typeSelect.value;
-   typeSelect.onchange=()=>{type=typeSelect.value;brand=brandsFor(type)[0]||'';model='';};
-   typeField.append(typeSelect);panel.append(typeField);
-   const sign=button('Continue with Google',()=>{mode='demo';save(PENDING,null);if(type==='operator'){operator();return;}stage='models';brand=brandsFor(type).includes(brand)?brand:brandsFor(type)[0];render();},'onboard-google');const g=el('span','G','onboard-google-g');sign.prepend(g);
+   const companyField=el('label',null,'onboard-select-field onboard-company-field');companyField.hidden=type!=='operator';
+   companyField.append(el('span','Enter your company name'));
+   const companyInput=el('input');companyInput.type='text';companyInput.placeholder='e.g. Tata Power';companyInput.maxLength=80;companyInput.autocomplete='organization';companyInput.setAttribute('aria-label','Company name');companyInput.required=type==='operator';companyField.append(companyInput);
+   const companyError=el('p','','onboard-auth-state onboard-company-error');companyError.setAttribute('role','status');companyField.append(companyError);
+   typeSelect.onchange=()=>{type=typeSelect.value;brand=brandsFor(type)[0]||'';model='';companyField.hidden=type!=='operator';companyInput.required=type==='operator';companyError.textContent='';};
+   typeField.append(typeSelect);panel.append(typeField,companyField);
+   const sign=button('Continue with Google',()=>{mode='demo';save(PENDING,null);if(type==='operator'){const company=companyIdentity(companyInput.value);if(!company){companyError.textContent='Please enter your company name.';companyInput.focus?.();return;}operator(company);return;}stage='models';brand=brandsFor(type).includes(brand)?brand:brandsFor(type)[0];render();},'onboard-google');const g=el('span','G','onboard-google-g');sign.prepend(g);
    const status=el('p','Demo sign-in only · no Google account data is accessed or authenticated.','onboard-auth-state');
    panel.append(sign,status,button('← Back to introduction',()=>{stage='welcome';render();},'onboard-text'));
    layout.append(hero,panel);shell.append(layout);return;

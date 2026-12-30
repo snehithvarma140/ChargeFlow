@@ -18,3 +18,22 @@
 .opbiz-record-header{justify-content:space-between}
 .opbiz-pill{font-size:.67rem;font-weight:bold;letter-spacing:.07em;border:1px solid #647780;border-radius:20px;padding:.3rem .5rem;color:#cadae0}
 .opbiz-pill.active{border-color:#4a9e83;color:#a3efc8;background:#15382f}
+
+/* Operator bright theme preserves contrast for forms, demo labels and status. */
+#operator-workspace[data-appearance="light"] .opbiz{color:#14332d}
+#operator-workspace[data-appearance="light"] .opbiz-muted,
+#operator-workspace[data-appearance="light"] .opbiz-empty{color:#455e63}
+#operator-workspace[data-appearance="light"] .opbiz-banner{background:#e6f6ef;border-color:#91c4ae;color:#18543e}
+#operator-workspace[data-appearance="light"] .opbiz-card{background:#fff;border-color:#bfdbd0;box-shadow:0 4px 14px #204e3b0a}
+#operator-workspace[data-appearance="light"] .opbiz-field{color:#284e44}
+#operator-workspace[data-appearance="light"] .opbiz-field input,
+#operator-workspace[data-appearance="light"] .opbiz-field select{color:#173d34;background:#f7fbf9;border-color:#769b8e;color-scheme:light}
+#operator-workspace[data-appearance="light"] .opbiz-button{background:#137653;color:#fff;border-color:#137653}
+#operator-workspace[data-appearance="light"] .opbiz-secondary{color:#36594d;background:#fff;border-color:#769b8e}
+#operator-workspace[data-appearance="light"] .opbiz button:focus-visible,
+#operator-workspace[data-appearance="light"] .opbiz input:focus-visible,
+#operator-workspace[data-appearance="light"] .opbiz select:focus-visible{outline-color:#147650}
+#operator-workspace[data-appearance="light"] .opbiz-error{color:#9a292e}
+#operator-workspace[data-appearance="light"] .opbiz-record{color:#14332d;background:#f3f9f6;border-color:#bfdbd0}
+#operator-workspace[data-appearance="light"] .opbiz-pill{color:#36594d;border-color:#769b8e;background:#fff}
+#operator-workspace[data-appearance="light"] .opbiz-pill.active{color:#18543e;border-color:#79ae98;background:#d9f2e6}

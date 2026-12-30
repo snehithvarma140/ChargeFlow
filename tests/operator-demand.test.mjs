@@ -30,11 +30,15 @@ test('demand entry point works without Leaflet, changes filter, saves local draf
   all(f){return [...(f(this)?[this]:[]),...this.children.flatMap(x=>x.all(f))];}
   one(f){return this.all(f)[0];}
  }
- const root=new El('div'),state={},ctx={el:(...args)=>new El(...args),state,stations:[],allStations:[],update:p=>Object.assign(state,p),rerender:()=>{}};
+ const root=new El('div'),state={},ctx={el:(...args)=>new El(...args),state,stations:[],allStations:[{name:'Unrelated operator site',lat:DEMAND_ZONES[0].lat,lon:DEMAND_ZONES[0].lon}],update:p=>Object.assign(state,p),rerender:()=>{}};
  const cleanup=renderOperatorDemand(root,ctx);
  assert.equal(root.all(n=>n.className==='od-location').length,7);
  assert.match(root.one(n=>n.className==='od-map').textContent,/unavailable/);
  assert.ok(root.one(n=>n.textContent==='DEMO SCENARIO'));
+ assert.ok(root.one(n=>n.textContent?.startsWith('No stations are listed for your company')));
+ assert.ok(root.one(n=>n.textContent?.startsWith('0 of your company’s listed stations within ')));
+ assert.ok(!root.one(n=>n.textContent?.includes('Unrelated operator site')));
+ assert.ok(!root.one(n=>n.textContent==='AP directory locations'));
  const filter=root.one(n=>n.attrs['aria-label']==='Vehicle demand filter');filter.value='2';filter.onchange();
  assert.equal(root.all(n=>n.className==='od-location').length,7);
  const details=root.one(n=>n.className==='od-detail');

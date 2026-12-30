@@ -23,3 +23,44 @@ test('monthly example data is deterministic by period and selected site and neve
  const now=Date.UTC(2026,11,30),x=operatorMonthly([a],'2026-12',[],now);assert.deepEqual(x,operatorMonthly([a],'2026-12',[],now));assert.notDeepEqual(x,operatorMonthly([a,b],'2026-12',[],now));assert.equal(x.weeks.reduce((s,v)=>s+v,0),x.sessions);assert.equal(operatorMonthly([],'2026-12',[],now).revenue,0);assert.throws(()=>operatorMonthly([a],'2026-99',[],now));
  const completed={status:'completed',energy:10,tariff:20};const y=operatorMonthly([a],'2026-12',[completed],now);assert.equal(y.revenue-x.revenue,200);
 });
+
+import {stationPointSnapshot,previousOperatorMonth,renderOperatorOperations} from '../public/operator-operations.mjs';
+test('bay display follows reservation state instead of random occupancy lights',()=>{
+ const point=listChargerPoints([a])[0].examples[0];
+ const pending={id:'demo-a',stationId:a.id,pointId:point.id,status:'pending',slot:'09:00',energy:10,tariff:18};
+ let snapshot=stationPointSnapshot(a,[pending])[0];
+ assert.equal(snapshot.status,'available');assert.equal(snapshot.queue.length,1);
+ const confirmed={...pending,...transitionOperatorBooking(pending,'confirmed')};
+ snapshot=stationPointSnapshot(a,[confirmed])[0];assert.equal(snapshot.status,'reserved');assert.equal(snapshot.queue.length,0);
+ const charging={...confirmed,...transitionOperatorBooking(confirmed,'charging')};
+ assert.equal(stationPointSnapshot(a,[charging])[0].status,'charging');
+ const complete={...charging,...transitionOperatorBooking(charging,'completed')};
+ assert.equal(stationPointSnapshot(a,[complete])[0].status,'available');
+ assert.equal(a.status,'unknown');
+});
+test('daily series and weekly breakdown reconcile with all selected-month totals',()=>{
+ const now=Date.UTC(2026,11,30);
+ const x=operatorMonthly([a],'2026-12',[{date:'2026-12-02',status:'completed',energy:10,tariff:20}],now);
+ assert.equal(x.daily.length,31);
+ assert.equal(x.daily.reduce((sum,d)=>sum+d.sessions,0),x.sessions);
+ assert.equal(x.periods.reduce((sum,d)=>sum+d.energy,0),x.energy);
+ assert.equal(x.periods.reduce((sum,d)=>sum+d.revenue,0),x.revenue);
+ assert.equal(x.added,1);assert.equal(previousOperatorMonth('2026-01'),'2025-12');
+ assert.equal(operatorMonthly([a],'2024-02',[],now).daily.length,29);
+});
+test('booking entry renders animated SVG bays, slots, queue and nested subscription drafts; statistics entry renders chart and table',()=>{
+ class Elem {constructor(tag){this.tagName=tag;this.children=[];this.textContent='';this.style={};this.value='';this.classList={add(){},toggle(){}};}
+ append(...els){this.children.push(...els);if(this.tagName==='select'&&!this.value)this.value=els[0]?.value||'';}
+ setAttribute(){}replaceChildren(...els){this.children=els;}}
+ const prior=globalThis.document;
+ globalThis.document={createElement:tag=>new Elem(tag),createElementNS:(_ns,tag)=>new Elem(tag)};
+ try{
+   const state={},ctx={stations:[a,b],state,provider:'Example',update:p=>Object.assign(state,p)};
+   const flatten=n=>[n,...n.children.flatMap(flatten)];
+   const root=new Elem('root');renderOperatorOperations(root,ctx,'bookings');let nodes=flatten(root);
+   assert.ok(nodes.some(n=>n.tagName==='svg'));assert.ok(nodes.some(n=>n.textContent.includes('Sample daily slots')));assert.ok(nodes.some(n=>n.textContent.includes('Waiting queue')));assert.ok(nodes.some(n=>n.textContent==='Subscription plans'));
+   const stats=new Elem('root');renderOperatorOperations(stats,ctx,'statistics');nodes=flatten(stats);
+   assert.ok(nodes.some(n=>n.tagName==='table'));assert.ok(nodes.some(n=>n.textContent==='Monthly activity trend'));
+   const removed=new Elem('root');renderOperatorOperations(removed,ctx,'points');assert.equal(removed.children.length,0);
+ }finally{globalThis.document=prior;}
+});

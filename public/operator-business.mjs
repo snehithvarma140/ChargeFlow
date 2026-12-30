@@ -124,7 +124,7 @@ export function renderOperatorBusiness(root,ctx,sectionId){
  const headings={offers:['Offers','Create discount drafts to use idle station capacity.'],subscriptions:['Subscription plans','Create monthly flexible kWh allowances for frequent drivers.'],facilities:['Facilities control & management','Organise amenity inventory and sample reservations.']};
  if(!headings[sectionId])return;
  const [title,description]=headings[sectionId],stations=(ctx.stations??[]).filter(s=>s.id!=null);
- const shell=node('div',null,'opbiz');shell.append(node('h2',title),node('p',description,'opbiz-muted'),node('p','LOCAL DEMO · Changes stay in this operator workspace and do not publish offers, activate subscriptions, confirm bookings or take payments.','opbiz-banner'));root.append(shell);
+ const shell=node('div',null,'opbiz');shell.append(node('h2',title),node('p',description,'opbiz-muted'),node('p',sectionId==='offers'?'LOCAL DEMO · Changes stay in this operator workspace and do not publish offers or take payments.':'LOCAL DEMO · Changes stay in this operator workspace and do not activate subscriptions, confirm bookings or take payments.','opbiz-banner'));root.append(shell);
  if(!stations.length){shell.append(section('No listed stations','Select a provider with listed stations before creating business drafts.'));return;}
  ({offers:renderOffers,subscriptions:renderPlans,facilities:renderFacilities}[sectionId])(shell,ctx,stations);
 }

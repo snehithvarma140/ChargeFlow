@@ -1,4 +1,5 @@
 import {beginOnboarding} from "./onboarding.mjs";
+import {companyIdentity} from "./operator-company.mjs";
 import { CITIES, distanceKm, nextAlternative, priorityTileLayer } from "./ev.mjs";
 import { VEHICLES, validProfile, nearbyCare, mergeCare, WRENCH_SVG } from "./care.mjs";
 import { DAY_NAMES, istDateKey, addDays, dailyHours, timeLabel, openingState, appointmentSlots, saveAppointment, completeDemoAppointment } from "./appointments.mjs";
@@ -427,16 +428,17 @@ function applyVehicle(candidate,mode){
 }
 const OPERATOR_SESSION="cf-operator-session-v1";
 let operatorCleanup=null,resumeOwnerTracking=false;
-async function launchOperator(){
+async function launchOperator(companyName){
+ const company=companyIdentity(companyName);if(!company){save(OPERATOR_SESSION,null);launchOnboarding();return;}
  const mapRoot=document.querySelector(".map-app");
  resumeOwnerTracking=trackingWanted;trackingWanted=false;stopWatch();clearTimeout(initialMapTimer);
  mapRoot.hidden=true;mapRoot.inert=true;
  const shell=document.getElementById("operator-workspace");shell.hidden=false;shell.inert=false;
  shell.textContent="Loading operator demo workspace…";
- save(OPERATOR_SESSION,{mode:"demo",role:"operator"});
+ save(OPERATOR_SESSION,{mode:"demo",role:"operator",company:company.name});
  try{
   const mod=await import("./operator.mjs");
-  operatorCleanup=mod.openOperatorWorkspace(shell,{read,save,exit:()=>{
+  operatorCleanup=mod.openOperatorWorkspace(shell,{read,save,companyName:company.name,exit:()=>{
    operatorCleanup?.();operatorCleanup=null;shell.hidden=true;shell.inert=true;shell.replaceChildren();
    save(OPERATOR_SESSION,null);mapRoot.hidden=false;mapRoot.inert=false;launchOnboarding();
   }});
@@ -446,7 +448,8 @@ function launchOnboarding(edit=false){
  beginOnboarding({initial:profile,read,save,finish:applyVehicle,toast,edit,onOperator:launchOperator});
 }
 const onboarding=read("cf-onboarding-v2",null);
-if(read(OPERATOR_SESSION,null)?.role==="operator"&&read(OPERATOR_SESSION,null)?.mode==="demo")launchOperator();
+const operatorSession=read(OPERATOR_SESSION,null);
+if(operatorSession?.role==="operator"&&operatorSession?.mode==="demo"&&companyIdentity(operatorSession.company))launchOperator(operatorSession.company);
 else if(!profile||!onboarding?.completed)launchOnboarding();
 else startInitialLocation();
 setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot)renderDetails();}

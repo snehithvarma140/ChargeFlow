@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {changeOperatorAppointment,cleanOperatorService,demoServiceWorkspace,renderOperatorService} from '../public/operator-service.mjs';
+import {changeOperatorAppointment,cleanOperatorService,demoServiceWorkspace,renderOperatorService,profileDirectorySummary} from '../public/operator-service.mjs';
 test('service sample records are fictional and status workflow is enforced',()=>{
  const {appointments}=demoServiceWorkspace(1000);
  assert.ok(appointments.every(a=>a.demo===true&&a.alias.startsWith('Sample')));
@@ -45,7 +45,17 @@ test('operator service and profile entry points render and update only operator 
   assert.ok(!('operatorProfile' in ctx.state));
   root.replaceChildren();renderOperatorService(root,ctx,'profile');
   assert.ok(find(root,e=>e.textContent==='Operator profile'));
+  assert.ok(!find(root,e=>e.textContent==='Service management'));
+  assert.ok(!find(root,e=>e.textContent==='Demo appointments'));
+  find(root,e=>e.tagName==='button'&&e.textContent==='Explore features').onclick();
+  assert.equal(ctx.routed,'features');
   find(root,e=>e.tagName==='button'&&e.textContent==='Sign out / return to start').onclick();
   assert.equal(ctx.signedOut,true);
  }finally{globalThis.document=old;}
+});
+
+test('operator profile totals use only the selected company public records',()=>{
+ const sample=[{operator:'A',connectors:[{type:'CCS2',count:2}]},{operator:'B',connectors:[{type:'Type 2',count:5}]},{operator:'A',connectors:[{type:'Type 2'}]}];
+ assert.deepEqual(profileDirectorySummary('A',sample),{company:'A',stationCount:2,connectorCount:3});
+ assert.deepEqual(profileDirectorySummary('All providers',sample),{company:null,stationCount:0,connectorCount:0});
 });
