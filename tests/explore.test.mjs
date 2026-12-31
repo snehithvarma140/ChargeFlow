@@ -11,7 +11,7 @@ test('private local marketplace state tolerates corrupt storage',()=>{assert.dee
 import {MARKET_PHOTOS} from '../public/marketplace-photos.mjs';
 import {existsSync,statSync} from 'node:fs';
 test('all marketplace cards use licensed or supplied reference photos (no generated fallback)',()=>{
- const all=marketSamples(),samples=all.filter(x=>!x.partReference),photos=new Set(samples.map(x=>x.photo));
+ const all=marketSamples(),samples=all.filter(x=>!x.partReference&&!x.restReference),photos=new Set(samples.map(x=>x.photo));
  const referenced=all.filter(x=>x.partReference);assert.equal(referenced.length,9);for(const item of referenced){assert.ok(item.partReference.image.startsWith('/assets/parts-references/'));assert.ok(statSync(new URL('../public'+item.partReference.image,import.meta.url)).size>1000);assert.match(item.partReference.url,/^https:\/\/(store\.elyfevspare\.com|motorkit\.in)\//);assert.equal(item.partReference.checked,'31 Dec 2026');}
  assert.ok(samples.filter(x=>x.kind==='new'&&x.type==='car').length>=20);
  assert.ok(samples.filter(x=>x.kind==='parts').length>=10);
@@ -136,4 +136,43 @@ test('Statiq supplier references give current snapshot variants and link to offi
  const config=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
  const csp=config.headers.flatMap(x=>x.headers).find(x=>x.key==='Content-Security-Policy'&&x.value.includes('tile.openstreetmap.org')).value;
  for(const p of products)assert.ok(csp.includes(p.supplier.image));
+});
+
+test('Rest Cubes is a separate Buy category with real supplier references, independent of vehicle filters',()=>{
+ class El{
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.value='';this.hidden=false;}
+  append(...children){this.children.push(...children);}replaceChildren(...children){this.children=children;}
+  setAttribute(k,v){this.attrs[k]=v;}addEventListener(k,fn){this[k]=fn;}
+  all(p){return [...(p(this)?[this]:[]),...this.children.flatMap(n=>n.all?.(p)||[])];}
+  one(p){return this.all(p)[0];}
+ }
+ const rest=filterMarket('rest'),config=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
+ const csp=config.headers.flatMap(h=>h.headers).filter(h=>h.key==='Content-Security-Policy').map(h=>h.value);
+ assert.equal(rest.length,10);
+ assert.equal(new Set(rest.map(x=>x.restReference.image)).size,10);
+ for(const item of rest){
+  assert.match(item.restReference.url,/^https:\/\/(sleepingpodsindia\.in|biduapods\.com)\//);
+  assert.match(item.restReference.image,/^https:\/\/(assets\.zyrosite\.com|biduapods\.com)\//);
+  assert.ok(csp.some(x=>x.includes(item.restReference.image)));
+  assert.ok(item.restReference.caption);assert.equal(item.restReference.checked,'31 Dec 2026');
+ }
+ assert.equal(filterMarket('rest','','','bike').length,rest.length);
+ assert.equal(filterMarket('rest','','BIDUA').length,7);
+ const old=globalThis.document;globalThis.document={createElement:t=>new El(t)};
+ try{
+  for(const profileType of ['car','bike','auto','bus']){
+   const root=new El('div');let back;
+   renderExplore(root,{getProfile:()=>({type:profileType}),read:(_,d)=>d,save:()=>{throw Error('Supplier reference must not transact');},toast(){},showFeature(){},registerBack:fn=>back=fn,pushLocalNavigation(){}});
+   const cards=()=>root.all(x=>x.className==='market-card'),control=label=>root.one(x=>x.attrs['aria-label']===label);
+   const vehicle=control('Filter by vehicle type');vehicle.value='bus';vehicle.onchange();
+   root.one(x=>x.textContent==='Rest cubes'&&x.tag==='button').click();
+   assert.equal(cards().length,10);assert.ok(vehicle.hidden&&control('Filter by example area').hidden);
+   for(const card of cards()){
+    const img=card.one(x=>x.tag==='img');assert.ok(rest.some(r=>r.restReference.image===img.src));assert.equal(img.referrerPolicy,'no-referrer');
+    const supplier=card.one(x=>x.textContent==='View supplier listing ↗');assert.ok(supplier.href.startsWith('https://'));assert.ok(!card.one(x=>x.textContent==='Save inquiry'));
+   }
+   const search=control('Search marketplace');search.value='wooden';search.oninput();assert.equal(cards().length,1);
+   search.value='';search.oninput();assert.equal(back(),true);assert.equal(cards().length,filterMarket('new','','','bus').length);assert.equal(vehicle.hidden,false);
+  }
+ }finally{globalThis.document=old;}
 });
