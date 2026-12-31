@@ -70,10 +70,10 @@ const recommendations={
  truck:[['Replacement tyres','Example tread wear','tyres','tyre'],['Dashcam','Example driver accessory','camera','dashcam'],['Charging connector','Example inlet inspection','charger','charging']]
 };
 export function partRecommendations(type='car'){return (recommendations[type]||recommendations.car).map(([title,detail,id,query],i)=>({title,detail,id,query,sampleScore:[72,83,89,94][i]}));}
-// Preserve the exact supplied reference artwork; the 94% and alerts shown are not the user's readings.
+// Preserve the supplied car cutaway pixels; the 94% shown is not the user's reading.
 function accessoryReference(){
  const figure=el('figure',null,'oc-part-reference');figure.append(el('span','DEMO ILLUSTRATION · NOT YOUR VEHICLE DATA','oc-part-reference-badge'));
- const img=el('img');img.src='/assets/parts-references/evflow-xray-reference.webp';img.alt='Supplied EV cutaway example showing labelled battery, motor, inverter and cooling, and fictional predictive, parking and service examples.';img.loading='lazy';figure.append(img,el('figcaption','Original supplied illustration. All health, parking, and service values within it are sample artwork, not live data or a diagnosis.'));return figure;
+ const img=el('img');img.src='/assets/parts-references/evflow-xray-reference.webp';img.alt='Supplied EV car cutaway showing labelled battery, motor, inverter and cooling.';img.loading='lazy';figure.append(img,el('figcaption','Supplied car cutaway. Component labels and health values are illustrative, not live readings or a diagnosis.'));return figure;
 }
 function accessoryPreview(a,vehicleType){
  const figure=el('figure',null,'oc-part-preview'),visual=el('div',null,'oc-part-art');

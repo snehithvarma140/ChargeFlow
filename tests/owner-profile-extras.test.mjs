@@ -55,3 +55,41 @@ test("curated transit anchors are actual sourced locations, limited to the curre
  assert.equal(k.length,2);assert.ok(k.every(p=>p.name.includes("Kakinada")));
  assert.deepEqual(nearbyTransitPickupPoints({lat:12.9716,lon:77.5946}),[]);
 });
+
+test("Commercial Drivers keeps map and working charging comparison without the three removed panels",async()=>{
+ const {renderCommercialDrivers}=await import("../public/commercial.mjs");
+ class Node{
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.textContent="";this.value="";this.style={};this.classList={add(){}};}
+  append(...nodes){this.children.push(...nodes);if(this.tag==="select"&&!this.value&&nodes[0]?.tag==="option")this.value=nodes[0].value;}
+  replaceChildren(...nodes){this.children=nodes;}
+  setAttribute(k,v){this.attrs[k]=v;}
+  checkValidity(){return this.value!==""&&Number.isFinite(Number(this.value))&&Number(this.value)>=Number(this.min)&&Number(this.value)<=Number(this.max);}
+  all(p){return [...(p(this)?[this]:[]),...this.children.flatMap(n=>n.all?.(p)||[])];}
+  one(p){return this.all(p)[0];}
+ }
+ const previousDocument=globalThis.document,previousLeaflet=globalThis.L;
+ globalThis.document={createElement:tag=>new Node(tag)};globalThis.L=undefined;
+ try{
+  const origin={lat:17,lon:81.8},station={name:"Known charging station",lat:17.001,lon:81.8,connectors:[{type:"CCS2"}]};
+  const section=new Node("main");let opened,feature,closed=false;
+  const clean=renderCommercialDrivers(section,{getProfile:()=>({type:"car"}),getOrigin:()=>origin,getStations:()=>[station],openStation:s=>opened=s,showFeature:id=>feature=id,closeView:()=>closed=true});
+  const headings=section.all(n=>n.tag==="h3").map(n=>n.textContent);
+  assert.deepEqual(headings,["Pickup & charging map","Find charging during your break"]);
+  const text=section.all(()=>true).map(n=>n.textContent).join(" ");
+  assert.doesNotMatch(text,/plan your working day|where could you wait|fleet/i);
+  const labels=section.all(n=>n.tag==="label");
+  assert.ok(labels.some(n=>n.textContent==="Expected waiting break (minutes)"));
+  assert.ok(labels.some(n=>n.textContent==="Charging time needed (minutes)"));
+  assert.equal(labels.length,5);
+  const btn=title=>section.one(n=>n.tag==="button"&&n.textContent===title);
+  btn("Compare charging stops").onclick();
+  assert.ok(section.one(n=>n.textContent==="Known charging station"));
+  btn("Open on map").onclick();assert.equal(opened.name,station.name);
+  btn("Open monthly charging plan").onclick();assert.equal(feature,"charging-plan");
+  btn("Find stations on map").onclick();assert.equal(closed,true);
+  labels.find(n=>n.textContent==="Expected waiting break (minutes)").children[0].value="0";
+  btn("Compare charging stops").onclick();
+  assert.ok(section.one(n=>n.textContent==="Enter a valid waiting and charging time."));
+  clean?.();
+ }finally{globalThis.document=previousDocument;globalThis.L=previousLeaflet;}
+});
