@@ -46,3 +46,22 @@
 .oc-camera-icon{font-size:36px;opacity:.7;color:var(--view-accent)}
 .oc-camera-offline strong{font-size:17px;color:inherit}
 .oc-card button:disabled{opacity:.5;cursor:not-allowed}
+/* The diagnostic cutaway uses EVFlow's original generic geometry, not live data. */
+.oc-system-figure{margin:8px 0 12px;display:grid;gap:0;overflow:hidden;border:1px solid #4b8270;border-radius:18px;background:#102522;color:#d6ffee;max-width:100%}
+.oc-system-figure img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain}
+.oc-system-figure figcaption{padding:10px 14px;text-align:center;font-size:11px;line-height:1.4;color:#b5dbcd;border-top:1px solid #497265;background:#183b31}
+.oc-system-metrics,.oc-issue-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.oc-system-metric,.oc-issue,.oc-system-link{border-radius:13px;border:1px solid var(--view-border);padding:13px;background:var(--view-card);display:grid;gap:6px;min-width:0}
+.oc-system-metric strong{font-size:clamp(13px,2vw,17px);color:var(--view-accent)}
+.oc-system-metric small,.oc-issue small,.oc-system-link small{font-size:12px;line-height:1.4;color:var(--view-muted)}
+.oc-system-links{display:grid;gap:8px;margin-top:13px}
+.oc-system-link{grid-template-columns:30px minmax(0,1fr) auto;align-items:center;text-align:left}
+.oc-system-link>span,.oc-issue-icon{font-size:23px;color:var(--view-accent)}
+.oc-system-link-copy{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.oc-system-link button{min-height:36px;padding:5px 12px}
+.oc-issue{cursor:pointer;color:inherit;font:inherit;text-align:left;grid-template-columns:28px minmax(0,1fr);align-items:start;min-height:104px}
+.oc-issue strong{align-self:center;font-size:15px}
+.oc-issue small{grid-column:1/-1}
+.oc-issue[aria-pressed=true]{border-color:var(--view-accent);background:color-mix(in srgb,var(--view-accent) 10%,var(--view-card));box-shadow:inset 0 0 0 1px var(--view-accent)}
+.oc-issue:focus-visible{outline:2px solid var(--view-accent);outline-offset:2px}
+@media(max-width:480px){.oc-system-metric,.oc-system-link,.oc-issue{padding:10px}.oc-system-link{grid-template-columns:23px minmax(0,1fr) auto}.oc-system-figure figcaption{font-size:10px;padding:8px}.oc-issue strong{font-size:13px}.oc-issue small,.oc-system-metric small{font-size:11px}}

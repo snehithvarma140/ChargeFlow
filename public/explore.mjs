@@ -277,6 +277,9 @@ export function renderExplore(container,ctx,selection={}){
  const root=make("section",null,"market-module"),body=make("div"),tabs=make("div",null,"market-tabs");
  const groups=[["buy","Buy"],["used","2nd hand"],["rent","Rent"],["sale","Sale"]];
  let tab=groups.some(([k])=>k===selection.tab)?selection.tab:"buy",buyKind="new",location="",query="",vehicle="";
+ const stack=[],scroller=container.closest?.("#evflow-view");
+ const navigate=(nextTab,nextKind=buyKind)=>{if(nextTab===tab&&nextKind===buyKind)return;stack.push({tab,buyKind,scroll:scroller?.scrollTop||0});ctx.pushLocalNavigation?.();tab=nextTab;buyKind=nextKind;update();};
+ ctx.registerBack?.(()=>{if(!stack.length)return false;const previous=stack.pop();tab=previous.tab;buyKind=previous.buyKind;update();if(scroller)scroller.scrollTop=previous.scroll;return true;});
  intro(root,"EVFLOW · MARKETPLACE","Explore EVs","Browse real vehicle and automotive component reference photos. Sample vehicle prices, rental terms and AP areas are demonstration data. Named supplier products show dated manufacturer references. Save inquiries privately.");
  const tools=make("div",null,"market-toolbar"),vehicleSelect=select("market-vehicle",[["","All vehicle types"],...TYPES],""),city=select("market-city",[["","All sample areas"],...CITIES.filter(x=>x!=="Other area"),"Online supplier"],""),search=input("market-query","","search",false);search.placeholder="Search vehicles or accessories";search.setAttribute("aria-label","Search marketplace");
  city.setAttribute("aria-label","Filter by sample area");vehicleSelect.setAttribute("aria-label","Filter by vehicle type");location=city.value;
@@ -286,16 +289,17 @@ export function renderExplore(container,ctx,selection={}){
   if(tab==="sale"){body.append(make("h2","Offer your vehicle","market-heading"),make("p","Create a local sale or rental draft. Other users cannot see it yet.","market-note"));listingForm(body,ctx,()=>ctx.showFeature("market-management"));return;}
   if(tab==="buy"){
    const toggles=make("div",null,"market-switch");
-   [["new","New EV vehicles"],["parts","Spares & accessories"]].forEach(([key,label])=>{const b=button(label,()=>{buyKind=key;update();},"market-button");b.setAttribute("aria-pressed",String(key===buyKind));toggles.append(b);});body.append(toggles);
+   [["new","New EV vehicles"],["parts","Spares & accessories"]].forEach(([key,label])=>{const b=button(label,()=>navigate(tab,key),"market-button");b.setAttribute("aria-pressed",String(key===buyKind));toggles.append(b);});body.append(toggles);
   }
   const kind=tab==="buy"?buyKind:tab;const grid=make("div",null,"market-grid");
+  if(kind==="parts"){const systems=make("figure",null,"oc-system-figure market-system-figure"),img=make("img");img.src="/assets/evflow-xray.webp";img.alt="Illustrative transparent electric SUV labelled battery pack, electric motor, inverter and cooling system.";img.loading="lazy";systems.append(img,make("figcaption","Explore essential EV systems · illustrative layout, not a vehicle-specific repair guide or health report."));body.append(systems);}
   const visible=filterMarket(kind,location,query,vehicle);
   body.append(make("p",visible.length+" catalog "+(visible.length===1?"result":"results")+" · reference photographs, not confirmed local stock or offers. "+(kind==="parts"?"Vehicle filters are example categories, not compatibility guarantees.":"") + "","market-note"));
   for(const item of visible)requestCard(item,ctx,grid);
   if(!visible.length){const empty=make("div","No sample matches. Explore all areas or change your search.","evflow-empty");empty.append(button("Show all sample results",()=>{location="";city.value="";query="";search.value="";vehicle="";vehicleSelect.value="";update();}));body.append(empty);}
   else body.append(grid);
  };
- for(const [key,label] of groups){const b=button(label,()=>{tab=key;update();},"market-tab");b.dataset.tab=key;tabs.append(b);}
+ for(const [key,label] of groups){const b=button(label,()=>navigate(key),"market-tab");b.dataset.tab=key;tabs.append(b);}
  city.onchange=()=>{location=city.value;update();};vehicleSelect.onchange=()=>{vehicle=vehicleSelect.value;update();};search.oninput=()=>{query=search.value.trim().toLowerCase();update();};
  const legal=make("a","Photo credits & licenses","market-legal");legal.href="/marketplace-photo-credits.html";legal.target="_blank";legal.rel="noopener noreferrer";root.append(tabs,tools,body,legal);container.append(root);update();
 }

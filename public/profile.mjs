@@ -1,5 +1,6 @@
 import {renderVehicleVisual,vehicleHealthDemo} from "./vehicle-visual.mjs";
 import {planTypes,CHARGING_PLAN_KEY,calculateChargingPlan} from "./charging-plan.mjs";
+import {makeWalletButton,renderWallet,currentWallet,money as walletMoney} from "./booking-extras.mjs";
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
 const money=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(n);
 const OWNER_KEY="cf-owner-v1";
@@ -66,6 +67,75 @@ function renderMonthlyChart(stats,activity){
  chart.append(graph);
  if(data.every(x=>x.amount===0))chart.append(el("p","evf-scene-note","No paid demo sessions recorded during this period."));
  stats.append(chart);
+}
+// The checkout receipt already lives inside the saved booking ledger, so
+// history and wallet always read the same payment instead of duplicating it.
+export function chargingReceipts(bookings=[],now=Date.now()){
+ const seen=new Set(),records=[];
+ for(const b of Array.isArray(bookings)?bookings:[]){
+  const r=b?.receipt;
+  if(!b||b.cancelled||b.status==="cancelled"||r?.demo!==true||typeof b.id!=="string"||!b.id||seen.has(b.id)||!Number.isFinite(r.paidAt)||r.paidAt<=0||r.paidAt>now||!Number.isFinite(r.total)||r.total<0||!Number.isFinite(r.energyKwh)||r.energyKwh<0)continue;
+  seen.add(b.id);records.push(b);
+ }
+ return records.sort((a,b)=>b.receipt.paidAt-a.receipt.paidAt);
+}
+function receiptRow(label,value){
+ const row=el("div","evflow-booking-row");row.append(el("span",null,label),el("strong",null,value));return row;
+}
+export function renderChargingReceiptHistory(stats,ctx){
+ const toggle=el("button","evf-action evf-action-primary evf-receipt-toggle","View charging receipt history");
+ toggle.type="button";toggle.setAttribute("aria-expanded","false");toggle.setAttribute("aria-controls","evf-receipt-history");
+ const history=el("div","evf-receipt-history");history.id="evf-receipt-history";history.hidden=true;
+ function draw(){
+  const receipts=chargingReceipts(ctx.read?.("cf-demo-bookings-v1",ctx.getBookings?.()??[])??[]);
+  history.replaceChildren(el("h3",null,"Charging receipt history"),el("p","evf-scene-note","Recorded demo payments saved on this device. No actual money was transferred."));
+  if(!receipts.length)history.append(el("p","evf-history-empty","No completed demo payment receipts yet. Finish a charging session and mock payment in Bookings to create your first receipt."));
+  for(const b of receipts){
+   const r=b.receipt,receipt=el("article","evflow-checkout-panel evflow-checkout-receipt evf-history-receipt"),bill=el("div","evflow-checkout-bill");
+   receipt.append(el("span","evflow-tag","✓ MOCK PAYMENT SUCCESSFUL"),el("h4",null,b.stationName||"Charging station"),el("strong","evflow-receipt-total",money(r.total)));
+   bill.append(receiptRow("Reference","DEMO-"+b.id.replace(/[^a-zA-Z0-9]/g,"").slice(-8).toUpperCase()),receiptRow("Station",b.stationName||"Charging station"),receiptRow("Charging point",b.portName||"Port"),receiptRow("Energy charged",r.energyKwh+" kWh"),receiptRow("Payment date",new Date(r.paidAt).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})+" IST"),receiptRow("Payment method",r.method==="wallet"?"EVFlow demo wallet":"Online payment · demo only"),receiptRow("Total paid (simulated)",money(r.total)));
+   receipt.append(bill);history.append(receipt);
+  }
+ }
+ toggle.onclick=()=>{const open=history.hidden;history.hidden=!open;toggle.setAttribute("aria-expanded",String(open));toggle.textContent=open?"Hide charging receipt history":"View charging receipt history";if(open)draw();};
+ stats.append(toggle,history);return {toggle,history};
+}
+export const BATTERY_LEVEL_KEY="cf-battery-level-v1";
+export function savedBatteryLevel(records,profile){
+ const key=vehicleRegistrationKey(profile);
+ const n=records?.[key];return Number.isInteger(n)&&n>=0&&n<=100?n:null;
+}
+export function storeBatteryLevel(records,profile,level){
+ if(!profile?.type||!profile?.brand||!Number.isInteger(level)||level<0||level>100)throw Error("Enter a battery level from 0 to 100%.");
+ return {...(records&&typeof records==="object"&&!Array.isArray(records)?records:{}),[vehicleRegistrationKey(profile)]:level};
+}
+export function renderCurrentBatteryLevel(intro,ctx,profile){
+ if(!profile?.type||!profile?.brand)return;
+ const saved=savedBatteryLevel(ctx.read?.(BATTERY_LEVEL_KEY,{})??{},profile);
+ const box=el("section","evf-battery-level");
+ const label=el("label",null,"Current Battery Level");label.htmlFor="evf-battery-range";
+ const value=el("output","evf-battery-value",saved===null?"—":saved+"%");value.htmlFor="evf-battery-range";
+ const icon=el("span","evf-battery-icon");icon.setAttribute("aria-hidden","true");
+ const headline=el("div","evf-battery-heading");headline.append(icon,value);
+ const slider=el("input","evf-battery-range");slider.id="evf-battery-range";slider.type="range";slider.min="0";slider.max="100";slider.step="1";slider.value=String(saved??50);
+ slider.style.setProperty("--battery-level",slider.value+"%");
+ const ends=el("div","evf-battery-ends");ends.append(el("span",null,"0%"),el("span",null,"100%"));
+ const note=el("p","evf-scene-note",saved===null?"Move the slider to record your dashboard battery percentage.":"Manually entered · saved on this device. Not a live reading.");
+ note.setAttribute("role","status");
+ slider.oninput=()=>{value.textContent=slider.value+"%";slider.style.setProperty("--battery-level",slider.value+"%");note.textContent="Manual battery percentage · release to save.";};
+ slider.onchange=()=>{try{
+  const next=storeBatteryLevel(ctx.read?.(BATTERY_LEVEL_KEY,{})??{},profile,Number(slider.value));
+  if(ctx.save?.(BATTERY_LEVEL_KEY,next)===false)throw Error("Couldn't save your battery percentage.");
+  note.textContent="Manually entered · saved on this device. Not a live reading.";
+ }catch(err){note.textContent=err.message;ctx.toast?.(err.message);}};
+ box.append(label,headline,slider,ends,note);intro.append(box);return {slider,value,note};
+}
+export function createProfileWallet(ctx){
+ const panel=el("section","evf-profile-wallet");panel.hidden=true;panel.id="evf-profile-wallet";
+ const refresh=()=>{panel.replaceChildren(renderWallet(ctx,refresh));button.querySelector("strong").textContent=walletMoney(currentWallet(ctx).balance);};
+ const button=makeWalletButton(ctx,()=>{panel.hidden=!panel.hidden;button.setAttribute("aria-expanded",String(!panel.hidden));if(!panel.hidden)refresh();});
+ button.setAttribute("aria-controls",panel.id);
+ return {button,panel};
 }
 export function classifyVisit(a,now=Date.now()){
  if(a?.demo===true&&Number.isFinite(a.completedAt)&&a.completedAt>=a.from&&a.completedAt<=now)return "completed";
@@ -210,8 +280,10 @@ export function renderProfile(container,ctx){
  const title=el("h1",null,owner.name?.trim()?owner.name.trim():"My EV profile");
  introContent.append(el("span","evf-kicker","YOUR EV SPACE"),title,el("p",null,profile?profile.brand+(profile.model?" "+profile.model:"")+" · "+(typeLabels[profile.type]??"Electric vehicle"):"Select your electric vehicle"));
  const subscription=createSubscriptionPreview(ctx,profile);
- introTop.append(avatar,introContent,subscription.badge);
- intro.append(introTop,el("span","evf-demo-tag","Local profile · not connected"),subscription.preview);
+ const wallet=createProfileWallet(ctx),shortcuts=el("div","evf-profile-shortcuts");shortcuts.append(subscription.badge,wallet.button);
+ introTop.append(avatar,introContent,shortcuts);
+ intro.append(introTop,el("span","evf-demo-tag","Local profile · not connected"),subscription.preview,wallet.panel);
+ renderCurrentBatteryLevel(intro,ctx,profile);
  const form=el("form","evf-owner-form");
  function field(label,value,placeholder,max){
   const wrap=el("label","evf-field",label),input=el("input");input.type="text";input.value=typeof value==="string"?value:"";input.placeholder=placeholder;input.maxLength=max;input.autocomplete="off";wrap.append(input);form.append(wrap);return input;
@@ -234,7 +306,7 @@ export function renderProfile(container,ctx){
  };
  intro.append(form,el("p","evf-profile-privacy","Optional contact and registration details stay in this device’s browser storage, not in analytics, AI requests or a vehicle registry. They are editable and removed on sign-out. Leave them blank on shared devices."));
  page.append(intro);
- const bookings=ctx.getBookings?.()??[],spent=chargingActivity(bookings,Date.now(),profile?.type??"car");
+ const bookings=ctx.read?.("cf-demo-bookings-v1",ctx.getBookings?.()??[])??[],spent=chargingActivity(bookings,Date.now(),profile?.type??"car");
  const stats=el("section","evf-stat-section");
  stats.append(el("span","evf-kicker","MY CHARGING"),el("h2",null,"Charging activity"),el("span","evf-demo-tag",spent.sample?"Illustrative example · no payments recorded":"Your recorded demo activity"));
  if(spent.sample)stats.append(el("p","evf-scene-note","The amounts, paid sessions and energy below are fictional examples. They will be replaced by your own recorded demo receipts after your first completed demo payment."));
@@ -244,12 +316,13 @@ export function renderProfile(container,ctx){
  }
  stats.append(grid,el("p","evf-scene-note","No real charges or energy readings are shown without an authorized provider. A reservation is not a payment."));
  renderMonthlyChart(stats,spent);
+ renderChargingReceiptHistory(stats,ctx);
  page.append(stats);
  renderChargingPlanCTA(page,ctx,profile);
  cleanScene=renderVehicleVisual(page,profile,{mode:"profile"});
  const health=el("section","evf-health-section");
  const heading=el("div","evf-health-head");heading.append(el("div",null),el("span","evf-demo-tag","Simulated"));heading.firstChild.append(el("span","evf-kicker","SYSTEMS"),el("h2",null,"Vehicle condition"));
- health.append(heading,el("p","evf-health-summary","Example battery state of health: 94%. Example state of charge: 64%. Not measured from your selected EV."));
+ health.append(heading,el("p","evf-health-summary","Example battery state of health: 94%. Not measured from your selected EV. Your manually entered current battery level is shown separately above."));
  const hs=el("div","evf-health-grid");
  for(const part of vehicleHealthDemo()){
   const card=el("div","evf-health-card");

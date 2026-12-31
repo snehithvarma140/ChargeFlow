@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {OPERATOR_MODULES,directoryFilter,densityCells,normalizeOperatorState,operatorStateKey,createOperatorDemoStations} from "../public/operator.mjs";
+import {OPERATOR_MODULES,directoryFilter,densityCells,normalizeOperatorState,operatorStateKey,createOperatorDemoStations,operatorHomeMetrics,operatorHomeSettings} from "../public/operator.mjs";
 import {companyIdentity,companyMatches} from "../public/operator-company.mjs";
 import {operatorDirectory} from "../src/stations.mjs";
 import handler from "../api/operator-directory.js";
@@ -51,7 +51,7 @@ test("operator local state is isolated by company identity, no owner records",()
 test("workspace entry filters an unrelated response row, changes theme and opens four feature cards",async()=>{
  const {openOperatorWorkspace}=await import("../public/operator.mjs");
  class N {
-  constructor(tag){this.tag=tag;this.tagName=tag;this.children=[];this.attrs={};this.dataset={};this.style={};this.textContent="";this.value="";this.classList={add:()=>{},remove:()=>{},toggle:()=>{}};}
+  constructor(tag){this.tag=tag;this.tagName=tag;this.children=[];this.attrs={};this.dataset={};this.style={};this.textContent="";this.value="";this.scrollTop=0;this.classList={add:()=>{},remove:()=>{},toggle:()=>{}};}
   append(...x){this.children.push(...x);if(this.tag==="select"&&!this.value&&x[0]?.tag==="option")this.value=x[0].value;}replaceChildren(...x){this.children=x;this.textContent="";}setAttribute(k,v){this.attrs[k]=v;}
   get firstChild(){return this.children[0];}
   all(fn){return [...(fn(this)?[this]:[]),...this.children.flatMap(n=>n.all?.(fn)||[])];}
@@ -59,13 +59,18 @@ test("workspace entry filters an unrelated response row, changes theme and opens
  const original={document:globalThis.document,window:globalThis.window,fetch:globalThis.fetch};
  const root=new N("main"),head=new N("head"),writes=[],own=operatorDirectory("RenEV").stations,other=operatorDirectory("Ather").stations[0];let url="";
  globalThis.document={createElement:t=>new N(t),createElementNS:(_,t)=>new N(t),querySelectorAll:()=>[],head};
- globalThis.window={confirm:()=>true};globalThis.fetch=async q=>{url=q;return {ok:true,json:async()=>({stations:[...own,other],company:"RenEV",dataAsOf:"2025-10-26"})}};
+ const entries=[null];let index=0,popListener=null;
+ const history={get state(){return entries[index];},replaceState(v){entries[index]=v;},pushState(v){entries.splice(++index,Infinity,v);},back(){this.go(-1);},go(n){index=Math.max(0,Math.min(entries.length-1,index+n));popListener?.({state:entries[index]});}};
+ globalThis.window={confirm:()=>true,history,addEventListener:(type,fn)=>{if(type==="popstate")popListener=fn;},removeEventListener:(type,fn)=>{if(type==="popstate"&&popListener===fn)popListener=null;}};globalThis.fetch=async q=>{url=q;return {ok:true,json:async()=>({stations:[...own,other],company:"RenEV",dataAsOf:"2025-10-26"})}};
  let cleanup;
  try{
   cleanup=openOperatorWorkspace(root,{read:()=>null,save:(k,v)=>{writes.push([k,v]);return true;},companyName:"RenEV",exit:()=>{}});
   await new Promise(r=>setImmediate(r));assert.equal(url,"/api/operator-directory?company=RenEV");
   assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
   assert.ok(!root.all(n=>n.textContent.includes("Ather")).length);
+  for(const label of ["Active chargers","Today's revenue","Queue wait time","Utilization rate","Charging demand heatmap","Charger status & tariffs"])assert.ok(root.all(n=>n.textContent===label).length,label);
+  const toggle=root.all(n=>n.attrs["aria-label"]==="Dynamic pricing")[0];assert.ok(toggle.checked);toggle.checked=false;toggle.onchange();assert.equal(writes.at(-1)[1].homeSettings.dynamicPricing,false);
+  const discount=root.all(n=>n.attrs["aria-label"]==="Off-peak discount percent")[0];discount.value="35";discount.oninput();discount.onchange();assert.equal(writes.at(-1)[1].homeSettings.discount,35);
   const theme=root.all(n=>n.attrs["aria-label"]==="Switch to bright mode")[0];assert.ok(theme);assert.equal(theme.textContent,"☀");theme.onclick();assert.equal(theme.attrs["aria-label"],"Switch to dark mode");assert.equal(theme.textContent,"☾");
   assert.equal(root.dataset.appearance,"light");assert.equal(writes.at(-1)[0],operatorStateKey(companyIdentity("RenEV")));theme.onclick();assert.equal(root.dataset.appearance,"dark");assert.equal(theme.attrs["aria-label"],"Switch to bright mode");
   const header=root.all(n=>n.className==="op-topbar")[0];assert.ok(!header.all(n=>n.textContent==="● DEMO MODE"||n.textContent==="Appearance").length);assert.equal(header.all(n=>n.tag==="button").length,2);
@@ -78,15 +83,15 @@ test("workspace entry filters an unrelated response row, changes theme and opens
   // than only unit-rendering each individual module in isolation.
   async function waitFor(predicate){for(let i=0;i<30&&!predicate();i++)await new Promise(r=>setTimeout(r,10));assert.ok(predicate());}
   for(const [name,marker] of [["Bookings","Sample daily slots"],["Monthly statistics","Monthly activity trend"],["Facilities control & management","LOCAL DEMO"],["Demand & requests","DEMO SCENARIO"]]){
-    const card=root.all(n=>n.className==="op-feature-card"&&n.all(x=>x.textContent===name).length)[0];assert.ok(card,name);card.onclick();
+    const card=root.all(n=>n.className==="op-feature-card"&&n.all(x=>x.textContent===name).length)[0];assert.ok(card,name);overlay.scrollTop=350;card.onclick();
     await waitFor(()=>root.all(n=>n.textContent.includes(marker)).length>0);
     assert.equal(root.all(n=>n.textContent.includes("unable to load")).length,0,name);
     assert.equal(root.all(n=>n.textContent.includes("Ather")).length,0,name);
     assert.ok(root.all(n=>n.textContent==="← Profile").length);
-    root.all(n=>n.textContent==="← Profile")[0].onclick();
-    await waitFor(()=>root.all(n=>n.className==="op-feature-card").length===4);
+    history.back();
+    await waitFor(()=>root.all(n=>n.className==="op-feature-card").length===4);assert.equal(overlay.scrollTop,350);
   }
-  root.all(n=>n.attrs["aria-label"]==="Close operator features")[0].onclick();assert.equal(overlay.hidden,true);assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
+  history.back();assert.equal(overlay.hidden,true);assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
  }finally{cleanup?.();Object.assign(globalThis,original);}
 });
 
@@ -94,4 +99,11 @@ test("fictional hubs are explicitly flagged and never masquerade as public direc
  const samples=createOperatorDemoStations("New Example EV");
  assert.equal(samples.length,3);assert.ok(samples.every(s=>s.demo===true&&s.operator==="New Example EV"&&!s.sourceUrl&&s.address.includes("Fictional")));
  assert.equal(operatorDirectory("New Example EV").stations.length,0);
+});
+
+test("network home metrics are derived from fictional company booking data and settings are bounded",()=>{
+ const stations=createOperatorDemoStations("Example EV");const m=operatorHomeMetrics(stations,{},Date.UTC(2026,11,31));
+ assert.ok(m.total>0&&m.online<=m.total&&m.queue>0&&m.revenue>0&&m.wait>0&&m.utilization<=100);
+ assert.deepEqual(operatorHomeMetrics([]),{total:0,online:0,revenue:0,queue:0,wait:0,utilization:0,grid:0});
+ assert.equal(operatorHomeSettings({discount:99}).discount,50);assert.equal(operatorHomeSettings({discount:-7}).discount,10);assert.equal(operatorHomeSettings({dynamicPricing:false}).dynamicPricing,false);
 });

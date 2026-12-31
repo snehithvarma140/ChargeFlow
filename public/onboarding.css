@@ -40,3 +40,14 @@
 .onboard-model-card{cursor:pointer}.onboard-model-card:focus-visible{outline:3px solid #227a50;outline-offset:3px}.onboard-model-footer .onboard-primary:disabled{opacity:.5;cursor:not-allowed}
 
 .onboard-company-field[hidden]{display:none!important}.onboard-company-field input{width:100%;min-height:54px;padding:12px 16px;border:1px solid #8bc7a67a;border-radius:13px;background:#123d31;color:#e2f8ec;font:inherit;font-size:16px}.onboard-company-field input::placeholder{color:#b9cfc2}.onboard-company-error{color:#ffd0a5}
+
+/* Direct sign-in with the vehicle-category cards from the owner's reference. */
+.onboard-category-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.onboard-category{position:relative;min-width:0;min-height:92px;border-radius:12px;background:#f0faf4;color:#36594c;border:1px solid #a0bcb0;gap:6px;padding:13px 4px 8px}
+.onboard-category .onboard-category-icon{display:block;width:42px;height:35px;color:inherit}
+.onboard-category-icon svg{width:100%;height:100%}
+.onboard-category strong{font-size:12px;white-space:nowrap}
+.onboard-category .onboard-category-check{position:absolute;right:5px;top:5px;border-radius:50%;width:15px;height:15px;background:#087957;color:white;display:none;font-size:11px;line-height:15px;text-align:center}
+.onboard-category[aria-pressed=true]{background:#d9f6e8;border:2px solid #087957;color:#0b684a;box-shadow:0 0 0 2px #b7e8cd35}
+.onboard-category[aria-pressed=true] .onboard-category-check{display:block;color:#fff}
+@media(max-width:720px){.onboard-category-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.onboard-category{min-height:75px;padding:10px 3px 7px}.onboard-category .onboard-category-icon{width:34px;height:28px}.onboard-category strong{font-size:11px}.onboard-category[data-type=operator]{grid-column:span 4;min-height:49px;flex-direction:row;justify-content:center;padding:6px}.onboard-category[data-type=operator] .onboard-category-icon{width:28px;height:22px}}

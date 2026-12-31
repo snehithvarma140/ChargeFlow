@@ -155,3 +155,32 @@ html[data-theme="light"] .evf-visit-tag{color:#76501d}html[data-theme="light"] .
 html[data-theme="light"] .evf-subscription-tag{color:#705019}
 @media(max-width:550px){.evf-profile-top{gap:9px;align-items:flex-start}.evf-profile-intro-copy{flex:1}.evf-gold-badge{flex-direction:column;gap:4px;padding:6px 5px;min-width:69px;border-radius:12px;text-align:center}.evf-gold-symbol{width:36px;height:36px;border-radius:9px}.evf-gold-symbol svg{width:34px;height:34px}.evf-gold-copy{gap:3px;white-space:normal}.evf-gold-copy strong{font-size:10px}.evf-gold-copy small{font-size:8px}.evf-subscription-preview{padding:13px}}
 @media(max-width:360px){.evf-profile-avatar{width:42px;height:42px;font-size:21px}.evf-profile-intro-copy h1{font-size:25px}.evf-profile-intro-copy p{font-size:12px}.evf-gold-badge{min-width:60px}}
+
+/* Owner-only account shortcuts and manually entered charge percentage. */
+.evf-profile-shortcuts{display:flex;align-items:center;gap:9px;flex:none;margin-left:auto}
+.evf-profile-shortcuts .evf-gold-badge{margin-left:0}
+.evf-profile-shortcuts .evflow-wallet-trigger{height:66px;border-color:var(--evf-border);color:var(--evf-accent);background:var(--evf-card)}
+.evf-profile-shortcuts .evflow-wallet-trigger small{color:var(--evf-note)}
+.evf-profile-wallet{margin-top:16px}
+.evf-profile-wallet[hidden],.evf-receipt-history[hidden]{display:none}
+.evf-battery-level{display:grid;gap:6px;margin:17px 0 0;border:1px solid var(--evf-border);background:var(--evf-card);padding:15px;border-radius:15px}
+.evf-battery-level>label{font-size:14px;font-weight:750}.evf-battery-heading{display:flex;align-items:center;gap:9px}
+.evf-battery-value{font-weight:850;font-size:22px;color:var(--evf-accent);font-variant-numeric:tabular-nums}
+.evf-battery-icon{position:relative;width:22px;height:13px;border:2px solid var(--evf-accent);border-radius:3px}
+.evf-battery-icon::before{content:"";position:absolute;right:-5px;top:3px;height:5px;width:3px;background:var(--evf-accent);border-radius:1px}
+.evf-battery-icon::after{content:"";position:absolute;inset:2px;background:var(--evf-accent);border-radius:1px}
+.evf-battery-range{width:100%;height:32px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer;touch-action:pan-x}
+.evf-battery-range::-webkit-slider-runnable-track{height:7px;border-radius:20px;background:linear-gradient(90deg,#15946b 0%,#15946b var(--battery-level),#90a8a5 var(--battery-level),#90a8a5 100%)}
+.evf-battery-range::-moz-range-track{height:7px;border-radius:20px;background:linear-gradient(90deg,#15946b 0%,#15946b var(--battery-level),#90a8a5 var(--battery-level),#90a8a5 100%)}
+.evf-battery-range::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7.5px;border-radius:50%;border:3px solid #fff;background:#14946a;box-shadow:0 2px 7px #0a654156}
+.evf-battery-range::-moz-range-thumb{width:18px;height:18px;border-radius:50%;border:3px solid #fff;background:#14946a;box-shadow:0 2px 7px #0a654156}
+.evf-battery-range:focus-visible{outline:2px solid var(--evf-accent);outline-offset:3px;border-radius:8px}
+.evf-battery-ends{display:flex;justify-content:space-between;color:var(--evf-note);font-size:11px}
+.evf-battery-level .evf-scene-note{margin:0}
+.evf-receipt-toggle{margin-top:16px}
+.evf-receipt-history{display:grid;gap:12px;margin-top:16px}
+.evf-receipt-history h3,.evf-receipt-history h4{margin:0}
+.evf-history-empty{padding:14px;border-radius:12px;background:var(--evf-card);color:var(--evf-note);font-size:13px}
+.evf-history-receipt{min-width:0;margin:0;background:var(--evf-card);border-color:var(--evf-border)}
+.evf-history-receipt .evflow-booking-row strong{overflow-wrap:anywhere}
+@media(max-width:650px){.evf-profile-top{flex-wrap:wrap}.evf-profile-intro-copy{flex:1;min-width:0}.evf-profile-shortcuts{width:100%;justify-content:flex-end}.evf-profile-shortcuts .evf-gold-badge{flex-direction:row;gap:6px;padding:8px;min-width:0;min-height:54px;text-align:left}.evf-profile-shortcuts .evf-gold-copy strong{font-size:12px}.evf-profile-shortcuts .evf-gold-copy small{font-size:9px}.evf-profile-shortcuts .evflow-wallet-trigger{height:54px}}

@@ -7,6 +7,11 @@ const defaults = {
  auto:{dailyKm:110,days:26,efficiency:12,homeShare:35,swapShare:20,homeTariff:7,publicTariff:16,swapTariff:20,budget:3500,allowance:100,planFee:1300}
 };
 export function defaultChargingPlan(type){return {...(defaults[type]??defaults.car)};}
+export function normalizePlanArea(text){
+ const name=String(text??"").trim().replace(/\s+/g," ");
+ if(name.length>80||/[\p{Cc}]/u.test(name))throw Error("Enter an area name of up to 80 characters.");
+ return name;
+}
 const range=(n,min,max)=>typeof n==="number"&&Number.isFinite(n)&&n>=min&&n<=max;
 export function calculateChargingPlan(p){
  if(!p || !range(p.dailyKm,1,1000)||!range(p.days,1,31)||!Number.isInteger(p.days)
@@ -41,7 +46,15 @@ export function renderChargingPlan(container,ctx){
  let initial=defaultChargingPlan(type);
  try{calculateChargingPlan(stored[type]);initial={...stored[type]};}catch{}
  const details=section("Your monthly driving","Edit these assumptions to reflect your own usage. The default rates and allowance are illustrative, not provider offers.");
- const form=node("form",null,"evop-form");const grid=node("div",null,"evop-fields");form.append(grid);
+ const form=node("form",null,"evop-form");
+ const areaWrap=node("label","City / operating area","evflow-field"),area=node("input");
+ area.type="text";area.maxLength=80;area.autocomplete="off";area.placeholder="e.g. Rajanagaram, Rajahmundry or Kakinada";
+ const origin=ctx.getOrigin?.();
+ try{area.value=normalizePlanArea(initial.area??(origin?.area||(!origin?.actual&&origin?.name)||""));}catch{area.value="";}
+ areaWrap.append(area);form.append(areaWrap);
+ const areaNote=node("p","Enter any city or area by name. Rates are still your own planning estimates, not a live tariff for that location.","evop-note");
+ form.append(areaNote);
+ const grid=node("div",null,"evop-fields");form.append(grid);
  const fields={};const specs=[
   ["dailyKm","Distance per workday (km)",1,1000,1],["days","Working days per month",1,31,1],
   ["efficiency","Efficiency (km/kWh, including losses)",.5,100,.1],["budget","Monthly energy budget (₹)",0,1e7,1],
@@ -53,11 +66,11 @@ export function renderChargingPlan(container,ctx){
  for(const [key,label,min,max,step] of specs){const [w,i]=field(label,initial[key],min,max,step);fields[key]=i;grid.append(w);}
  const result=node("section",null,"evop-results");result.setAttribute("aria-live","polite");
  const message=node("p",null,"evop-status");
- const current=()=>Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.value.trim()===""?NaN:Number(i.value)]));
+ const current=()=>({...Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.value.trim()===""?NaN:Number(i.value)])),area:normalizePlanArea(area.value)});
  let last;
  function update(){
   try{
-   last=calculateChargingPlan(current());
+   const input=current();last=calculateChargingPlan(input);
    const v=last;
    const metrics=node("div",null,"evop-metrics");
    metrics.append(metric("Monthly distance",number(v.monthlyKm)+" km"),metric("Energy needed",number(v.totalEnergy)+" kWh"),metric("Without a plan",money(v.baseCost),"Pay per use"),metric("Sample plan",money(v.planCost),"Allowance + other charging"));
@@ -66,7 +79,7 @@ export function renderChargingPlan(container,ctx){
    const breakdown=node("p","Home "+number(v.homeEnergy)+" kWh · Public "+number(v.publicEnergy)+" kWh · Swap "+number(v.swapEnergy)+" kWh","evop-note");
    const decision=node("div",null,"evop-recommendation");
    decision.append(node("small",v.preferPlan?"SAMPLE PLAN SAVINGS":"PAY AS YOU GO"),node("strong",v.preferPlan?money(v.savings)+" estimated monthly saving":"Keep the lower-cost option"),node("p",v.preferPlan?"The example allowance is cheaper under these assumptions.":"This sample subscription would not save money with your present usage."));
-   result.replaceChildren(node("h3","Monthly energy forecast"),metrics,mix,breakdown,
+   result.replaceChildren(node("h3","Monthly energy forecast"+(input.area?" · "+input.area:"")),metrics,mix,breakdown,
      node("p","Allowance used: "+number(v.covered)+" kWh · Unused: "+number(v.unused)+" kWh · Overage: "+number(v.overage)+" kWh"),decision,
      node("p",v.remainingBudget>=0?money(v.remainingBudget)+" remaining in your monthly budget (estimated).":money(-v.remainingBudget)+" above your monthly budget (estimated).","evop-note"));
    message.textContent="";

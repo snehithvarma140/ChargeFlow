@@ -118,6 +118,11 @@ for(const [kind,id] of [["charge","show-charging"],["service","show-service"],["
   renderResults();
  };
 }
+function setCareLayers(kind){
+ layerVisibility.charge=false;layerVisibility.service=true;layerVisibility.repair=kind!=='electrical';
+ for(const [key,id] of [["charge","show-charging"],["service","show-service"],["repair","show-repair"]])$(id).setAttribute("aria-pressed",String(layerVisibility[key]));
+ $("station-search").value="";renderResults();
+}
 function recomputeCare(){
  careNearby=profile?nearbyCare(mergeCare(careSnapshot,communityCare),origin,profile):[];
  if(selectedCare){const fresh=careNearby.find(p=>p.id===selectedCare.id);if(fresh){selectedCare=fresh;const d=document.querySelector(".detail-distance");if(d)d.textContent=careDistance(fresh);}else closePanel();}
@@ -458,11 +463,60 @@ setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot
 },60000);
 
 // EVFlow fullscreen navigation, lazy feature modules and device-local records.
-let activeView=null,viewSequence=0,viewCleanup=null,viewReturn=null,featureMeta=null,lastTrigger=null;
+let activeView=null,lastTrigger=null;
+const ownerNavId=globalThis.crypto?.randomUUID?.()||String(Date.now());
+const viewFrames=[];
+let navigationReturning=false;
+const ownerState=()=>({...(history.state||{}),evflowOwner:{id:ownerNavId,depth:viewFrames.length,local:viewFrames.at(-1)?.localDepth||0}});
+function syncOwnerBase(){if(history.state?.evflowOwner?.id!==ownerNavId||history.state?.evflowOwner?.depth!==0)history.replaceState({...history.state,evflowOwner:{id:ownerNavId,depth:0}},'');}
+
 const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",care:"EV Care",commercial:"Commercial Drivers",explore:"Explore EVs","market-management":"Rent & sale management","charging-plan":"Charging plan",experience:"Experience rankings",news:"EV News"};
 const view=$("evflow-view"),viewContent=$("evflow-content"),mapApp=document.querySelector(".map-app");
-function clearView(){try{viewCleanup?.();}catch{}viewCleanup=null;viewContent.replaceChildren();}
-function closeView(){++viewSequence;clearView();activeView=null;view.hidden=true;mapApp.inert=false;lastTrigger?.focus();map?.invalidateSize({pan:false});}
+function disposeFrame(frame){if(!frame)return;frame.disposed=true;try{frame.cleanup?.();}catch{}frame.node.remove();}
+// Retain each previous feature's actual DOM, inputs and scroll offset until it
+// is popped. Detached pages cannot be interacted with and have unique IDs
+// when mounted. Their cleanup runs when discarded or returning to the map.
+function captureFrame(){const frame=viewFrames.at(-1);if(frame){frame.scroll=view.scrollTop;frame.focus=document.activeElement;}}
+function presentFrame(frame,{animate=false,restore=false}={}){
+ activeView=frame?.name??null;
+ if(!frame){viewContent.replaceChildren();view.hidden=true;mapApp.inert=false;lastTrigger?.focus({preventScroll:true});map?.invalidateSize({pan:false});return;}
+ const parent=viewFrames.at(-2);$("evflow-back").textContent=parent?"← "+featureNames[parent.name]:"← Map";
+ view.setAttribute("aria-label",featureNames[frame.name]);mapApp.inert=true;view.hidden=false;
+ viewContent.replaceChildren(frame.node);view.classList.remove("opening");
+ if(animate){void view.offsetWidth;view.classList.add("opening");}
+ view.scrollTop=restore?frame.scroll:0;
+ if(restore&&frame.focus?.isConnected)frame.focus.focus?.({preventScroll:true});else viewContent.focus({preventScroll:true});
+ if(restore){const y=frame.scroll;requestAnimationFrame(()=>{if(viewFrames.at(-1)===frame){view.scrollTop=y;}});}
+}
+function restoreDepth(depth){
+ const n=Math.max(0,Math.min(viewFrames.length,depth));
+ while(viewFrames.length>n)disposeFrame(viewFrames.pop());
+ presentFrame(viewFrames.at(-1),{restore:true});
+}
+function closeView(){
+ const depth=viewFrames.length;if(!depth)return;
+ const count=viewFrames.reduce((n,f)=>n+1+(f.localDepth||0),0);
+ restoreDepth(0);if(history.state?.evflowOwner?.id===ownerNavId&&history.state.evflowOwner.depth===depth){navigationReturning=true;history.go(-count);}
+}
+function backView(){
+ const frame=viewFrames.at(-1);if(!frame)return;
+ const depth=viewFrames.length;
+ if(history.state?.evflowOwner?.id===ownerNavId&&history.state.evflowOwner.depth===depth)history.back();
+ else restoreDepth(depth-1);
+}
+window.addEventListener("popstate",event=>{
+ if(operatorActive)return;
+ if(navigationReturning){navigationReturning=false;return;}
+ const state=event.state?.evflowOwner;
+ if(viewFrames.length){
+  const frame=viewFrames.at(-1);
+  if(state?.id===ownerNavId&&state.depth===viewFrames.length&&(state.local||0)<frame.localDepth){
+   const next=state.local||0;while(frame.localDepth>next){frame.localDepth--;frame.onLocalBack?.();}return;
+  }
+  restoreDepth(state?.id===ownerNavId?state.depth:0);
+ }
+
+});
 function showRoute(route){closeView();closePanel();following=false;if(!map||!route?.geometry)return;L.geoJSON(route.geometry,{style:{color:"#69cfff",weight:5,opacity:.95}}).addTo(routeLayer);if(routeLayer.getLayers().length)map.fitBounds(routeLayer.getLayers()[0].getBounds(),{paddingTopLeft:[55,180],paddingBottomRight:[40,60]});}
 function openStationFromView(station){closeView();if(!station||!Number.isFinite(station.lat)||!Number.isFinite(station.lon))return;openStation({...station,distanceKm:distanceKm(origin,station)});}
 function changeBooking(old,next){
@@ -494,35 +548,42 @@ function completeAppointment(a){
   appointments=next;toast("Demo visit recorded as completed. No workshop confirmation is implied.");return true;
  }catch(err){toast(err.message);return false;}
 }
-const ctx={getAppointments:()=>{const records=read("cf-care-appointments-v1",[]);return Array.isArray(records)?records:[];},completeAppointment,getProfile:()=>profile,getOrigin:()=>({...origin}),getStations:()=>positions.slice(),getCare:()=>careNearby.slice(),getBookings:()=>bookings.slice(),getReviews:()=>({...reviews}),read,save,toast,closeView,showFeature,openStation:openStationFromView,openCare:p=>{closeView();openCare(p);},showRoute,changeBooking,openAppointments:showMyAppointments,
+const ctx={getAppointments:()=>{const records=read("cf-care-appointments-v1",[]);return Array.isArray(records)?records:[];},completeAppointment,getProfile:()=>profile,getOrigin:()=>({...origin}),getStations:()=>positions.slice(),getCare:()=>careNearby.slice(),getBookings:()=>bookings.slice(),getReviews:()=>({...reviews}),read,save,toast,closeView,showFeature,openStation:openStationFromView,openCare:p=>{closeView();setCareLayers(p?.kind==='service'?'electrical':'basic');openCare(p);},openCareMap:kind=>{closeView();closePanel();setCareLayers(kind);},showRoute,changeBooking,openAppointments:showMyAppointments,
  editVehicle:()=>{closeView();launchOnboarding(true);},signOut:async()=>{
   if(!window.confirm("Sign out on this device? Your saved local demo records will be cleared."))return;
-  for(const key of ["cf-owner-v1","cf-vehicle-v1","cf-demo-bookings-v1","cf-care-appointments-v1","cf-reviews-v1","cf-facility-visits-v1","cf-completion-alert-v1","cf-onboarding-v2","cf-onboarding-pending-v2","cf-owner-care-v1","cf-parking-v1","cf-marketplace-v1","cf-demo-wallet-topups-v1","cf-demo-swaps-v1","cf-charging-plan-v1","cf-partnership-drafts-v1"]){try{localStorage.removeItem(key);}catch{toast("Storage unavailable; clear browser data manually.");return;}}
+  for(const key of ["cf-owner-v1","cf-vehicle-v1","cf-demo-bookings-v1","cf-care-appointments-v1","cf-reviews-v1","cf-facility-visits-v1","cf-completion-alert-v1","cf-onboarding-v2","cf-onboarding-pending-v2","cf-owner-care-v1","cf-parking-v1","cf-marketplace-v1","cf-demo-wallet-topups-v1","cf-demo-swaps-v1","cf-charging-plan-v1","cf-partnership-drafts-v1","cf-battery-level-v1"]){try{localStorage.removeItem(key);}catch{toast("Storage unavailable; clear browser data manually.");return;}}
   profile=null;bookings=[];appointments=[];reviews={};import("./trip.mjs").then(m=>m.clearTrip()).catch(()=>{});updateVehicleLabel();closeView();closePanel();recomputeCare();launchOnboarding();
  }};
 function featureBlock(name,title,desc,icon){const b=e("button",null,"evflow-feature");b.type="button";const i=e("i",icon);i.setAttribute("aria-hidden","true");b.append(i,e("strong",title),e("small",desc),e("b","↗"));b.onclick=()=>showFeature(name);return b;}
-async function renderMenu(token){
+async function renderMenu(frame){
+ const viewContent=frame.node;
  viewContent.append(e("p","EV NETWORK","evflow-kicker"),e("h1","Your EV, beyond the map.","evflow-title"),e("p","One place to plan, charge, maintain and get help for your electric vehicle.","evflow-intro"));
  const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charge timers and sample receipts.","▤"),featureBlock("facilities","Facilities","Explore the Voltran hub amenity demo while charging.","▧"),featureBlock("care","EV Care","Service, battery care, parts, safety and parking.","✚"),featureBlock("explore","Explore EVs","Buy, second-hand, rent, sell and explore parts.","◇"));if(profile&&["car","bike","auto"].includes(profile.type))grid.append(featureBlock("commercial","Commercial Drivers","Charging breaks, earnings and running costs.","◷"));viewContent.append(grid);
  const visual=e("section");viewContent.append(visual);
- const module=await loadClientModule("vehicle-visual.mjs",{baseUrl:import.meta.url});if(token!==viewSequence)return;
+ const module=await loadClientModule("vehicle-visual.mjs",{baseUrl:import.meta.url});if(frame.disposed)return;
  const cleanVehicle=module.renderVehicleVisual(visual,profile,{mode:"features"});
  const newsPreview=e("section");viewContent.append(newsPreview);
  const story=e("section");viewContent.append(story);
  const cleanStory=module.renderFeatureStory?.(story,profile,{openFeature:showFeature});
- viewCleanup=()=>{cleanVehicle?.();if(typeof cleanStory==="function")cleanStory();};
- try{const news=await loadClientModule("news.mjs",{baseUrl:import.meta.url});if(token!==viewSequence)return;news.renderNewsPreview(newsPreview,{showFeature});}catch{if(token!==viewSequence)return;const open=e("button","Explore EV News →","ev-news-action");open.type="button";open.onclick=()=>showFeature("news");newsPreview.append(open);}
+ frame.cleanup=()=>{cleanVehicle?.();if(typeof cleanStory==="function")cleanStory();};
+ try{const news=await loadClientModule("news.mjs",{baseUrl:import.meta.url});if(frame.disposed)return;news.renderNewsPreview(newsPreview,{showFeature});}catch{if(frame.disposed)return;const open=e("button","Explore EV News →","ev-news-action");open.type="button";open.onclick=()=>showFeature("news");newsPreview.append(open);}
  viewContent.append(e("p","Networkwide live availability, real reservations, vehicle connections and payments require operator and OEM integrations.","evflow-secondary-note"));
 }
 async function showFeature(name,meta={}){
  if(!featureNames[name]||operatorActive)return;
- const first=view.hidden;const trigger=document.activeElement;
- if(first){lastTrigger=trigger;const r=trigger?.getBoundingClientRect();view.style.setProperty("--reveal-x",((r?.left??20)+(r?.width??40)/2)+"px");view.style.setProperty("--reveal-y",((r?.top??20)+(r?.height??40)/2)+"px");}
- clearView();const token=++viewSequence;activeView=name;featureMeta=meta;
- viewReturn=name==="features"||name==="profile"||name==="assistance"?null:(["charging-plan","market-management"].includes(name)?"profile":"features");
- $("evflow-back").textContent=viewReturn==="profile"?"← Profile":viewReturn?"← Features":"← Map";view.setAttribute("aria-label",featureNames[name]);mapApp.inert=true;view.hidden=false;view.scrollTop=0;view.classList.remove("opening");if(first){void view.offsetWidth;view.classList.add("opening");}viewContent.focus({preventScroll:true});
+ if(navigationReturning)return;
+ const first=!viewFrames.length;const trigger=document.activeElement;
+ if(first){syncOwnerBase();lastTrigger=trigger;const r=trigger?.getBoundingClientRect();view.style.setProperty("--reveal-x",((r?.left??20)+(r?.width??40)/2)+"px");view.style.setProperty("--reveal-y",((r?.top??20)+(r?.height??40)/2)+"px");}
+ captureFrame();
+ const current=viewFrames.at(-1),same=current?.name===name;
+ const frame={name,meta,node:e("div",null,"evflow-page"),scroll:same?current.scroll:0,localDepth:same?current.localDepth:0,cleanup:null,disposed:false};
+ if(same)disposeFrame(viewFrames.pop());
+ viewFrames.push(frame);
+ if(same)history.replaceState(ownerState(),'');else history.pushState(ownerState(),'');
+ presentFrame(frame,{animate:first,restore:same});
+ const viewContent=frame.node;
  try{
-  if(name==="features"){await renderMenu(token);return;}
+  if(name==="features"){await renderMenu(frame);return;}
   viewContent.append(e("p","Loading "+featureNames[name]+"…","evflow-loading"));
   let module,renderer;
   if(name==="profile"){module=await loadClientModule("profile.mjs",{baseUrl:import.meta.url});renderer=module.renderProfile;}
@@ -534,11 +595,15 @@ async function showFeature(name,meta={}){
   else if(name==="charging-plan"){module=await loadClientModule("charging-plan.mjs",{baseUrl:import.meta.url});renderer=module.renderChargingPlan;}
   else if(name==="commercial"){module=await loadClientModule("commercial.mjs",{baseUrl:import.meta.url});renderer=module.renderCommercialDrivers;}
   else{module=await loadClientModule("journey.mjs",{baseUrl:import.meta.url});renderer={bookings:module.renderBookings,facilities:module.renderFacilities,commercial:module.renderCommercial,experience:module.renderExperience}[name];}
-  if(token!==viewSequence)return;viewContent.replaceChildren();viewCleanup=renderer?.(viewContent,ctx,meta);
- }catch(err){if(token===viewSequence){viewContent.replaceChildren(e("p","This feature could not load. Retry or reload EVFlow to pick up its latest version. Your saved profile and bookings stay on this device.","evflow-empty"));const retry=e("button","Retry feature","btn primary wide");retry.onclick=()=>showFeature(name,meta);const refresh=e("button","Reload EVFlow","btn clear wide");refresh.onclick=()=>window.location.reload();viewContent.append(retry,refresh);console.warn("Feature unavailable",err.message);}}
+  if(frame.disposed)return;viewContent.replaceChildren();frame.cleanup=renderer?.(viewContent,{...ctx,registerBack:fn=>{frame.onLocalBack=fn;},pushLocalNavigation:()=>{
+   if(frame.disposed||viewFrames.at(-1)!==frame)return;
+   frame.localDepth++;history.pushState(ownerState(),'');
+  }},meta);
+  if(same&&viewFrames.at(-1)===frame)view.scrollTop=frame.scroll;
+ }catch(err){if(!frame.disposed){viewContent.replaceChildren(e("p","This feature could not load. Retry or reload EVFlow to pick up its latest version. Your saved profile and bookings stay on this device.","evflow-empty"));const retry=e("button","Retry feature","btn primary wide");retry.onclick=()=>showFeature(name,meta);const refresh=e("button","Reload EVFlow","btn clear wide");refresh.onclick=()=>window.location.reload();viewContent.append(retry,refresh);console.warn("Feature unavailable",err.message);}}
 }
 $("assist-open").onclick=()=>showFeature("assistance");$("profile-open").onclick=()=>showFeature("profile");$("features-open").onclick=()=>showFeature("features");
-$("evflow-close").onclick=closeView;$("evflow-back").onclick=()=>viewReturn?showFeature(viewReturn):closeView();
-view.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();viewReturn?showFeature(viewReturn):closeView();}if(ev.key==="Tab"){const all=[...view.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex='0']")].filter(x=>x.offsetWidth||x.offsetHeight);if(!all.length)return;if(ev.shiftKey&&document.activeElement===all[0]){ev.preventDefault();all.at(-1).focus();}else if(!ev.shiftKey&&document.activeElement===all.at(-1)){ev.preventDefault();all[0].focus();}}});
+$("evflow-close").onclick=closeView;$("evflow-back").onclick=backView;
+view.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();backView();}if(ev.key==="Tab"){const all=[...view.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex='0']")].filter(x=>x.offsetWidth||x.offsetHeight);if(!all.length)return;if(ev.shiftKey&&document.activeElement===all[0]){ev.preventDefault();all.at(-1).focus();}else if(!ev.shiftKey&&document.activeElement===all.at(-1)){ev.preventDefault();all[0].focus();}}});
 // Refresh local profile history after managing an appointment in the native dialog.
 $("appointments-dialog").addEventListener("close",()=>{if(activeView==="profile"){const y=view.scrollTop;showFeature("profile").then(()=>{if(activeView==="profile")view.scrollTop=y;});}});

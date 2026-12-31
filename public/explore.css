@@ -69,3 +69,4 @@ html[data-theme=light] .market-tab[aria-pressed=true],html[data-theme=light] .ma
 
 .market-variants .market-button{font-size:12px;padding:7px 10px;min-height:39px}
 .market-supplier-link{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;line-height:1.3}
+.market-system-figure{max-width:800px;margin:16px auto 12px}

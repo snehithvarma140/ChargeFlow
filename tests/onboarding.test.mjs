@@ -20,15 +20,14 @@ test('owner onboarding and floating assistance do not expose operator privileges
  assert.match(app,/featureBlock\("care"/);assert.match(app,/featureBlock\("explore"/);assert.match(app,/renderCommercialDrivers/);assert.doesNotMatch(app,/featureBlock\("assistance"/);
  assert.match(html,/id="map"/);
 });
-test('welcome is viewport-contained; type and brand use dropdowns, models use clickable image cards',()=>{
+test('fresh users land directly on Google sign-in; category cards, dropdown brand and clickable models',()=>{
  const html=readFileSync(new URL('../public/onboarding.mjs',import.meta.url),'utf8'),css=readFileSync(new URL('../public/onboarding.css',import.meta.url),'utf8');
  assert.match(html,/box.dataset.stage=stage/);
- assert.match(html,/onboard-primary onboard-start/);
- assert.match(html,/typeSelect.setAttribute\('aria-label','Vehicle type'\)/);
+ assert.match(html,/stage=edit\?'models':'login'/);
+ assert.doesNotMatch(html,/Start  →|Back to introduction|stage==='welcome'/);
+ assert.match(html,/onboard-category-grid/);assert.match(css,/onboard-category\[aria-pressed=true\]/);
  assert.match(html,/bs.setAttribute\('aria-label','Vehicle brand'\)/);
  assert.match(html,/onboard-model-grid/);assert.match(html,/b.dataset.model=name/);assert.match(html,/model=name;cm.value=''/);assert.match(html,/aria-pressed/);assert.doesNotMatch(html,/modelSelect/);
- assert.match(css,/data-stage=welcome\]\{overflow:hidden\}/);
- assert.match(css,/height:100dvh/);
 });
 
 test('model cards select vehicle by click; search and brand changes preserve selection behavior', async()=>{
@@ -73,8 +72,8 @@ test('operator login enters dedicated demo without completing owner vehicle prof
  globalThis.document={createElement:t=>new N(t),getElementById:()=>box,querySelector:()=>map};
  try{
   beginOnboarding({read:(_,d)=>d,save:(k,v)=>{saved[k]=v;},finish:()=>owner++,onOperator:name=>{enters++;companyEntered=name;}});
-  box.query(n=>n.tag==='button'&&n.textContent?.startsWith('Start')).onclick();
-  const role=box.query(n=>n.attrs['aria-label']==='Vehicle type');role.value='operator';role.onchange();
+  assert.equal(box.dataset.stage,'login');
+  const role=box.query(n=>n.dataset.type==='operator');role.onclick();assert.equal(role.attrs['aria-pressed'],'true');
   const sign=box.query(n=>n.tag==='button'&&n.textContent==='Continue with Google');sign.onclick();assert.equal(enters,0);
   const company=box.query(n=>n.attrs['aria-label']==='Company name');company.value='Tata Power';sign.onclick();
   assert.equal(companyEntered,'Tata Power');assert.equal(enters,1);assert.equal(owner,0);assert.equal(box.hidden,true);

@@ -52,8 +52,8 @@ test('Explore EVs entry point displays same all-type catalog irrespective of own
  const previous=globalThis.document;globalThis.document={createElement:t=>new El(t)};
  try{
   for(const profileType of ['car','bike','auto','bus']){
-   const container=new El('div');
-   renderExplore(container,{getProfile:()=>({type:profileType}),read:(_,d)=>d,save:()=>true,toast:()=>{},showFeature:()=>{}});
+   const container=new El('div');let back,localDepth=0;
+   renderExplore(container,{getProfile:()=>({type:profileType}),read:(_,d)=>d,save:()=>true,toast:()=>{},showFeature:()=>{},registerBack:fn=>back=fn,pushLocalNavigation:()=>localDepth++});
    const cards=()=>container.all(n=>n.className==='market-card');
    const tab=name=>container.one(n=>n.dataset.tab===name);
    assert.equal(cards().length,filterMarket('new').length,profileType);
@@ -65,7 +65,10 @@ test('Explore EVs entry point displays same all-type catalog irrespective of own
    container.one(n=>n.textContent==='Spares & accessories').click();
    assert.equal(cards().length,filterMarket('parts').length);
    assert.match(cards()[0].one(n=>n.tag==='h3').textContent,/wallbox/i);
+   assert.ok(container.one(n=>n.tag==='img'&&n.src==='/assets/evflow-xray.webp'));
    vehicle.value='bike';vehicle.onchange();assert.equal(cards().length,filterMarket('parts','','','bike').length);
+   assert.equal(localDepth,4);assert.equal(back(),true);assert.equal(cards().length,filterMarket('new','','','bike').length);assert.equal(back(),true);assert.equal(cards().length,filterMarket('rent','','','bike').length);
+   assert.equal(back(),true);assert.equal(cards().length,filterMarket('used','','','bike').length);assert.equal(back(),true);assert.equal(cards().length,filterMarket('new','','','bike').length);assert.equal(back(),false);
   }
  }finally{globalThis.document=previous;}
 });
