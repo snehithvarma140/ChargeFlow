@@ -95,7 +95,8 @@ export function renderChargingReceiptHistory(stats,ctx){
   for(const b of receipts){
    const r=b.receipt,receipt=el("article","evflow-checkout-panel evflow-checkout-receipt evf-history-receipt"),bill=el("div","evflow-checkout-bill");
    receipt.append(el("span","evflow-tag","✓ MOCK PAYMENT SUCCESSFUL"),el("h4",null,b.stationName||"Charging station"),el("strong","evflow-receipt-total",money(r.total)));
-   bill.append(receiptRow("Reference","DEMO-"+b.id.replace(/[^a-zA-Z0-9]/g,"").slice(-8).toUpperCase()),receiptRow("Station",b.stationName||"Charging station"),receiptRow("Charging point",b.portName||"Port"),receiptRow("Energy charged",r.energyKwh+" kWh"),receiptRow("Payment date",new Date(r.paidAt).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})+" IST"),receiptRow("Payment method",r.method==="wallet"?"EVFlow demo wallet":"Online payment · demo only"),receiptRow("Total paid (simulated)",money(r.total)));
+   bill.append(receiptRow("Reference","DEMO-"+b.id.replace(/[^a-zA-Z0-9]/g,"").slice(-8).toUpperCase()),receiptRow("Station",b.stationName||"Charging station"),receiptRow("Charging point",b.portName||"Port"),receiptRow("Energy charged",r.energyKwh+" kWh"),receiptRow("Payment date",new Date(r.paidAt).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})+" IST"),receiptRow("Payment method",r.method==="no-charge"?"No payment needed":r.method==="wallet"?"EVFlow demo wallet":"Online payment · demo only"),receiptRow("Total paid (simulated)",money(r.total)));
+   if(r.stoppedEarly)bill.append(receiptRow("Session outcome","Stopped early"));
    receipt.append(bill);history.append(receipt);
   }
  }

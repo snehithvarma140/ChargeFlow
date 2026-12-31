@@ -1,5 +1,5 @@
 import {renderFacilityShowcase} from "./facility-showcase.mjs";
-import {bookingState,createSession,commercialSuggestions,rankByExperience,reviewScore} from "./flow-tools.mjs";
+import {bookingState,createSession,sessionConsumption,stopDemoSession,commercialSuggestions,rankByExperience,reviewScore} from "./flow-tools.mjs";
 import {makeWalletButton,renderWallet,renderSwaps,currentWallet,performWalletPayment,performOnlinePayment,withBookingLock} from "./booking-extras.mjs";
 const e=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
 const action=(text,fn,primary=false)=>{const b=e("button",text,primary?"evflow-primary":"evflow-secondary");b.type="button";b.onclick=fn;return b;};
@@ -40,7 +40,7 @@ export function renderBookings(container,ctx,selection={}){
   const bks=getBookings().slice().sort((a,b)=>(b.id===selection.reservationId)-(a.id===selection.reservationId)||b.from-a.from);if(!bks.length){const preview=card(e("span","DEMO WALKTHROUGH","evflow-tag"),e("h3","Your charging journey"),demoSteps("reserved"),e("p","Start by selecting a green charging point on the map and reserving a sample slot. The booking confirmation, charging timer, demo payment and receipt will appear here."));container.append(preview);}
   container.append(group(action("Find chargers on map",ctx.closeView,true)));
   for(const b of bks){
-   const state=bookingState(b);const labels={reserved:"✓ DEMO SLOT CONFIRMED",charging:"⚡ DEMO CHARGING",completed:"✓ DEMO CHARGING COMPLETE",paid:"✓ DEMO PAYMENT COMPLETE",expired:"DEMO SLOT EXPIRED"};
+   const state=bookingState(b);const stopped=b.session?.stoppedEarly===true;const labels={reserved:"✓ DEMO SLOT CONFIRMED",charging:"⚡ DEMO CHARGING",completed:stopped?"■ CHARGING STOPPED EARLY":"✓ DEMO CHARGING COMPLETE",paid:"✓ DEMO PAYMENT COMPLETE",expired:"DEMO SLOT EXPIRED"};
    const c=card(e("span",labels[state],"evflow-tag"),e("h3",b.stationName||"Charging station"));c.classList.add("evflow-booking-card");
    const details=e("div",null,"evflow-booking-details");
    details.append(bookingRow("Charging point",b.portName||"Port"),bookingRow("Reserved for",fmt(b.from)+" – "+clockTime(b.to)+" IST"));
@@ -56,24 +56,40 @@ export function renderBookings(container,ctx,selection={}){
     const timer=e("div",null,"evflow-charge-timer");timer.append(countdown,e("small","Time remaining · simulated"));
     const p=e("progress");p.setAttribute("aria-label","Demo charging progress");p.dataset.booking=b.id;p.max=Math.max(1,b.session.endAt-b.session.startedAt);p.value=Math.max(0,Math.min(p.max,Date.now()-b.session.startedAt));
     const energy=e("span","0.0 / "+b.session.energyKwh+" kWh","evflow-charge-energy");energy.dataset.booking=b.id;
-    charging.append(top,timer,p,energy,e("p","When this demo charge completes, payment will become available. No electricity or money is transferred."));
-    charging.append(group(action("Finish simulation now",()=>{const now=Date.now();if(!ctx.changeBooking(b,{...b,session:{...b.session,endAt:now}}))return;ctx.toast("Demo charge completed. You can now preview payment.");render();})));c.append(charging);
+    const accrued=e("strong",money(sessionConsumption(b).total),"evflow-charge-accrued");accrued.dataset.booking=b.id;
+    const cost=e("div",null,"evflow-booking-row");cost.append(e("span","Amount used so far · simulated"),accrued);
+    charging.append(top,timer,p,energy,cost,e("p","Need to leave early? Stop the demo session any time and pay only for the simulated energy delivered. No physical charger is controlled."));
+    const stop=action("Stop charging & review payment",async()=>{
+     if(processing.has(b.id))return;
+     const stoppedAt=Date.now();processing.add(b.id);stop.disabled=true;
+     try{await withBookingLock(()=>{
+      const latest=getBookings().find(row=>row.id===b.id);
+      if(!latest||latest.session?.startedAt!==b.session.startedAt)throw Error("This session is no longer active.");
+      const ended=stopDemoSession(latest,stoppedAt);
+      if(!ctx.changeBooking(latest,ended))throw Error("Stop could not be saved. Please retry.");
+     });ctx.toast("Demo charging stopped. Review your usage-based bill.");}
+     catch(err){ctx.toast(err.message);}finally{processing.delete(b.id);render();}
+    });stop.classList.add("evflow-stop-charge");charging.append(group(stop));c.append(charging);
    }else if(state==="completed"){
     const pay=e("section",null,"evflow-demo-payment evflow-checkout-panel");
-    pay.append(e("span","✓ CHARGING COMPLETE","evflow-tag"),e("h3","Demo payment"),e("p","Charging simulation has finished. Review the sample bill and complete a mock online payment."));
-    const bill=e("div",null,"evflow-checkout-bill");bill.append(bookingRow("Energy charged",b.session.energyKwh+" kWh"),bookingRow("Charging tariff",money(b.tariff)+"/kWh"),bookingRow("Payment method","Online payment · demo only"),bookingRow("Total amount",money(b.session.estimatedTotal)));
+    pay.append(e("span",stopped?"■ STOPPED EARLY":"✓ CHARGING COMPLETE","evflow-tag"),e("h3","Demo payment"),e("p",stopped?"Charging stopped. Only simulated energy delivered before stopping is billed.":"Charging simulation has finished. Review the sample bill and complete a mock online payment."));
+    const bill=e("div",null,"evflow-checkout-bill");bill.append(bookingRow("Energy charged",b.session.energyKwh+" kWh"),bookingRow("Charging tariff",money(b.tariff)+"/kWh"),bookingRow("Payment method",b.session.estimatedTotal===0?"No payment needed":"Online payment · demo only"),bookingRow("Total amount",money(b.session.estimatedTotal)));
+    if(stopped){bill.append(bookingRow("Charging time",demoTimeLeft(Math.floor((b.session.endAt-b.session.startedAt)/1000))),bookingRow("Original target",b.session.plannedEnergyKwh+" kWh"),bookingRow("Amount not charged",money(Math.max(0,b.session.plannedTotal-b.session.estimatedTotal))));}
     const payDemo=async method=>{if(processing.has(b.id))return;processing.add(b.id);for(const control of paymentButtons.querySelectorAll("button"))control.disabled=true;try{await withBookingLock(()=>method==="wallet"?performWalletPayment(ctx,b):performOnlinePayment(ctx,b));ctx.toast("Demo payment complete. Your sample receipt is ready.");}catch(err){ctx.toast(err.message);}finally{processing.delete(b.id);render();}};
     const balance=currentWallet(ctx).balance;
     const walletPayment=action("Pay from demo wallet ("+money(balance)+")",()=>payDemo("wallet"));
     walletPayment.disabled=Math.round(balance*100)<Math.round(b.session.estimatedTotal*100);
-    const paymentButtons=group(action("Pay sample amount",()=>payDemo("online"),true),walletPayment);
-    if(walletPayment.disabled)paymentButtons.append(action("Add demo funds",()=>{walletOpen=true;render();container.querySelector(".evflow-wallet-trigger")?.scrollIntoView({block:"center",behavior:"smooth"});}));
+    const zero=b.session.estimatedTotal===0;
+    const paymentButtons=group(action(zero?"Save zero-cost receipt":"Pay sample amount",()=>payDemo("online"),true));
+    if(!zero)paymentButtons.append(walletPayment);
+    if(!zero&&walletPayment.disabled)paymentButtons.append(action("Add demo funds",()=>{walletOpen=true;render();container.querySelector(".evflow-wallet-trigger")?.scrollIntoView({block:"center",behavior:"smooth"});}));
     pay.append(bill,e("strong",money(b.session.estimatedTotal)),e("p","No actual money moves. No UPI ID, bank or card details are needed."),paymentButtons);c.append(pay);
    }else if(state==="paid"){
     const receipt=e("section",null,"evflow-checkout-panel evflow-checkout-receipt");
     receipt.append(e("span","✓ MOCK PAYMENT SUCCESSFUL","evflow-tag"),e("h3","Demo payment receipt"),e("strong",money(b.receipt.total),"evflow-receipt-total"));
     const bill=e("div",null,"evflow-checkout-bill");
-    bill.append(bookingRow("Reference","DEMO-"+String(b.id||"LOCAL").replace(/[^a-zA-Z0-9]/g,"").slice(-8).toUpperCase()),bookingRow("Station",b.stationName||"Charging station"),bookingRow("Charging point",b.portName||"Port"),bookingRow("Energy charged",b.receipt.energyKwh+" kWh"),bookingRow("Payment date",fmt(b.receipt.paidAt)+" IST"),bookingRow("Payment method",b.receipt.method==="wallet"?"EVFlow demo wallet":"Online payment · demo only"),bookingRow("Total paid (simulated)",money(b.receipt.total)));
+    bill.append(bookingRow("Reference","DEMO-"+String(b.id||"LOCAL").replace(/[^a-zA-Z0-9]/g,"").slice(-8).toUpperCase()),bookingRow("Station",b.stationName||"Charging station"),bookingRow("Charging point",b.portName||"Port"),bookingRow("Energy charged",b.receipt.energyKwh+" kWh"),bookingRow("Payment date",fmt(b.receipt.paidAt)+" IST"),bookingRow("Payment method",b.receipt.method==="no-charge"?"No payment needed":b.receipt.method==="wallet"?"EVFlow demo wallet":"Online payment · demo only"),bookingRow("Total paid (simulated)",money(b.receipt.total)));
+    if(b.receipt.stoppedEarly)bill.append(bookingRow("Session outcome","Stopped early"),bookingRow("Charging time",demoTimeLeft(Math.floor(b.receipt.elapsedMs/1000))));
     receipt.append(bill,e("p","Sample receipt saved on this device. No actual payment was made."));c.append(receipt);
    }else c.append(e("p","Slot ended without a recorded demo charge."));
    c.append(group(action("Station facilities",()=>ctx.showFeature("facilities",{stationId:b.stationId,stationName:b.stationName}))));container.append(c);
@@ -105,7 +121,10 @@ export function renderBookings(container,ctx,selection={}){
    const pct=[...container.querySelectorAll(".evflow-charge-percent")].find(n=>n.dataset.booking===b.id);
    const energy=[...container.querySelectorAll(".evflow-charge-energy")].find(n=>n.dataset.booking===b.id);
    if(pct)pct.textContent=Math.floor(elapsed*100)+"%";
-   if(energy)energy.textContent=(elapsed*b.session.energyKwh).toFixed(1)+" / "+b.session.energyKwh+" kWh · simulated";
+   const usage=sessionConsumption(b,now);
+   if(energy)energy.textContent=usage.energyKwh.toFixed(3)+" / "+b.session.energyKwh+" kWh · simulated";
+   const accrued=[...container.querySelectorAll(".evflow-charge-accrued")].find(n=>n.dataset.booking===b.id);
+   if(accrued)accrued.textContent=money(usage.total);
   }
  }
  render();refreshCountdowns();timer=setInterval(refreshCountdowns,1000);return ()=>{disposed=true;clearInterval(timer);};

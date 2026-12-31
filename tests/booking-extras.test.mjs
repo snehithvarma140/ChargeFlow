@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {walletLedger,walletTopup,walletPayBooking,performWalletPayment,performOnlinePayment,swapProviders,swapQuote,demoSwapReservation,updateDemoSwap,WALLET_KEY} from "../public/booking-extras.mjs";
-import {createSession,bookingState,demoPay} from "../public/flow-tools.mjs";
+import {createSession,bookingState,demoPay,stopDemoSession} from "../public/flow-tools.mjs";
 const now=Date.now()-120000;
 const session=createSession({id:"charge-1",from:now,to:now+1800000,tariff:16,demo:true,stationName:"Sample charger"},12,1,now);
 test("top-ups store demo credits; wallet payment debits only via the settled booking receipt",()=>{
@@ -45,4 +45,18 @@ test("sample swapping is network/vehicle specific and requires confirmed compati
  assert.throws(()=>demoSwapReservation(swaps,auto,"indofast",2,slot,true,at,"b"),/already exists/);
  const completed=updateDemoSwap(swaps,"a","completed",at+60000);
  assert.equal(completed[0].status,"completed");assert.throws(()=>updateDemoSwap(completed,"a","completed",at+60001),/no longer active/);
+});
+
+
+test("wallet charges only the frozen early-stop bill; stale payment cannot charge twice",()=>{
+ const start=Date.now()-120000;
+ const b=createSession({id:"partial",from:start,to:start+1800000,tariff:20,demo:true},12,1,start);
+ const stopped=stopDemoSession(b,start+15000);
+ const credits=walletTopup([],[],100,start,"partial-funds");
+ const paid=walletPayBooking(b,credits,[stopped],Date.now());
+ assert.equal(paid.receipt.total,60);
+ assert.equal(paid.receipt.energyKwh,3);
+ assert.equal(paid.receipt.stoppedEarly,true);
+ assert.equal(walletLedger(credits,[paid]).balance,40);
+ assert.throws(()=>walletPayBooking(b,credits,[paid],Date.now()),/not awaiting/);
 });

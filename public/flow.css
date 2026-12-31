@@ -88,3 +88,6 @@ html[data-theme="light"] .evflow-actions .evflow-alert-enabled{background:#13764
 .evflow-checkout-receipt{border-color:#4dcc85a0}
 .evflow-checkout-receipt .evflow-receipt-total{font-size:35px;color:var(--view-accent)}
 @media(max-width:420px){.evflow-checkout-step small{font-size:10px}.evflow-booking-row strong{font-size:12px}.evflow-checkout-steps .evflow-step-circle{width:30px;height:30px}.evflow-checkout-panel{padding:13px}.evflow-booking-details,.evflow-checkout-bill{padding:4px 9px}}
+
+.evflow-stop-charge{color:#a51e2d!important;border:1px solid #cf5360!important;background:#fff0f1!important;width:100%;font-weight:800;min-height:48px}
+.evflow-charge-accrued{color:var(--view-accent);font-size:18px!important;font-variant-numeric:tabular-nums}

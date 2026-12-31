@@ -15,7 +15,7 @@ export function rankByExperience(list,reviews,origin,predicate=()=>true){
 }
 export function bookingState(b,now=Date.now()){
  if(b.receipt?.demo===true)return "paid";
- if(b.session?.endAt&&b.session.endAt<=now)return "completed";
+ if(b.session?.stoppedEarly||b.session?.endAt&&b.session.endAt<=now)return "completed";
  if(b.session?.endAt)return "charging";
  if(b.to<=now)return "expired";
  return "reserved";
@@ -26,9 +26,24 @@ export function createSession(b,energy,minutes,now){
  if(!Number.isFinite(tariff)||tariff<=0)throw Error("This older demo booking has no saved tariff. Please book a new slot.");
  return {...b,session:{startedAt:now,endAt:now+minutes*60000,energyKwh:energy,estimatedTotal:roundMoney(tariff*energy),notified:false,demo:true}};
 }
+// The demo meter advances linearly with elapsed simulation time. Production
+// billing must use authenticated charger meter readings, not this timer.
+export function sessionConsumption(b,now=Date.now()){
+ const s=b.session;
+ if(!s?.demo||!Number.isFinite(now)||!Number.isFinite(s.startedAt)||!Number.isFinite(s.endAt)||!Number.isFinite(s.energyKwh)||!Number.isFinite(b.tariff)||b.tariff<=0)throw Error("Invalid demo charging meter.");
+ if(s.stoppedEarly||now>=s.endAt)return {energyKwh:s.energyKwh,total:s.estimatedTotal};
+ const fraction=Math.max(0,Math.min(1,(now-s.startedAt)/(s.endAt-s.startedAt)));
+ const energyKwh=Math.floor(s.energyKwh*fraction*1000+1e-9)/1000;
+ return {energyKwh,total:roundMoney(energyKwh*b.tariff)};
+}
+export function stopDemoSession(b,now=Date.now()){
+ if(bookingState(b,now)!=="charging"||now<b.session.startedAt)throw Error("This demo session is no longer charging.");
+ const s=b.session,usage=sessionConsumption(b,now);
+ return {...b,session:{...s,plannedEndAt:s.endAt,plannedEnergyKwh:s.energyKwh,plannedTotal:s.estimatedTotal,endAt:now,stoppedEarly:true,energyKwh:usage.energyKwh,estimatedTotal:usage.total,notified:true}};
+}
 export function demoPay(b,now=Date.now()){
  if(bookingState(b,now)!=="completed")throw Error("Wait until the demo charging session completes.");
- return {...b,receipt:{total:b.session.estimatedTotal,paidAt:now,energyKwh:b.session.energyKwh,demo:true}};
+ return {...b,receipt:{total:b.session.estimatedTotal,paidAt:now,energyKwh:b.session.energyKwh,demo:true,...(b.session.stoppedEarly?{stoppedEarly:true,stoppedAt:b.session.endAt,elapsedMs:b.session.endAt-b.session.startedAt}:{}),...(b.session.estimatedTotal===0?{method:"no-charge"}:{})}};
 }
 export function commercialSuggestions(stations,{connector,range,minutes,hotspot,origin,vehicleType}){
  const rad=Math.PI/180;const km=(a,b)=>{const x=Math.sin((a.lat-b.lat)*rad/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((a.lon-b.lon)*rad/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,x)));};
