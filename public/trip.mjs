@@ -1,5 +1,5 @@
 import { CITIES,distanceKm } from "./ev.mjs";
-import { demoTripAssumptions, routeSchematic } from "./trip-planner.mjs";
+import { demoTripAssumptions, routeSchematic, DEFAULT_DETOUR_KM } from "./trip-planner.mjs";
 
 const el=(tag,text,cls)=>{
  const x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;return x;
@@ -98,8 +98,9 @@ function renderResult(box,plan,ctx,origin,destination){
  const stats=el("div",null,"trip-stats");
  stats.append(stat("Driving distance",km(plan.route.distanceKm)),stat("Drivetime estimate",duration(plan.route.durationMinutes)),stat("Suggested charge stops",String(plan.stops.length)));
  box.append(routeVisual(plan,origin,destination),stats);
+ if(Number.isFinite(plan.detourRangeKm))box.append(notice("Detour range: "+km(plan.detourRangeKm)+" · "+plan.totalCandidates+" listed charging point"+(plan.totalCandidates===1?"":"s")+" within this distance of the route. Actual road detours may be longer."));
  const safety="Estimated range with 20% reserve. Verify actual range, connectors and access.";
- if(plan.status==="gap")box.append(notice("Route coverage incomplete. "+(plan.stops.length?"Estimated reachable stop: "+km(plan.gap.lastReachableKm)+" along the route; "+km(plan.gap.estimatedRemainingKm)+" remains. ":"No listed stop fits the starting planning range. ")+"Find confirmed chargers or another route. "+safety,"warn"));
+ if(plan.status==="gap")box.append(notice("Route coverage incomplete. "+(plan.stops.length?"Estimated reachable stop: "+km(plan.gap.lastReachableKm)+" along the route; "+km(plan.gap.estimatedRemainingKm)+" remains. ":"No listed stop fits the starting planning range. ")+"Find confirmed chargers or another route. "+(plan.detourRangeKm<20?"You can also try a wider detour range. ":"")+safety,"warn"));
  else if(plan.status==="conditional")box.append(notice("One or more connectors are unverified. "+safety,"warn"));
  else if(plan.status==="direct")box.append(notice("No charge stop needed by this estimate. "+safety,"good"));
  else box.append(notice(safety,"good"));
@@ -144,6 +145,8 @@ export function renderTrip(container,ctx) {
  demoStats.append(stat("Remaining range",km(defaults.currentRange)),stat("Range after charge",km(defaults.chargedRange)),stat("Connector",defaults.connector));demo.append(demoStats);
  demo.append(el("p","Example charge and range at 80%. Not live readings or OEM specifications.","trip-small"));
  form.append(demo);
+ const detour=selectField(form,"Detour range (optional)","detourRangeKm",[1,3,5,8,10,15,20].map(n=>[String(n),n+" km"+(n===DEFAULT_DETOUR_KM?" (default)":"")]),String(values.detourRangeKm??DEFAULT_DETOUR_KM));
+ form.append(el("p","Maximum straight-line distance from your route to a charging station. Actual driving distance may be longer.","trip-small"));
  form.append(el("p","Route calculation sends your selected start and destination coordinates to the OSRM routing service. This plan is held in this tab, not saved to an EVFlow account.","trip-small"));
  const submit=el("button","Plan charging stops →","btn primary wide");submit.type="submit";form.append(submit);
  const result=el("div",null,"trip-results");result.setAttribute("aria-live","polite");
@@ -159,13 +162,13 @@ export function renderTrip(container,ctx) {
   if(controller)controller.abort();controller=new AbortController();const active=controller;
   submit.disabled=true;submit.textContent="Checking route and chargers…";const loader=el("div",null,"trip-plan-loader");loader.append(el("span",null,"trip-plan-spinner"),el("p","Finding the driving route and matching listed charge stops."));result.replaceChildren(loader);
   const assumptions={currentRange:defaults.currentRange,chargedRange:defaults.chargedRange,connector:defaults.connector};
-  const q=new URLSearchParams({aLat:actualOrigin.lat,aLon:actualOrigin.lon,bLat:dest.lat,bLon:dest.lon,...assumptions});
+  const q=new URLSearchParams({aLat:actualOrigin.lat,aLon:actualOrigin.lon,bLat:dest.lat,bLon:dest.lon,...assumptions,detourRangeKm:detour.value});
   try{
    const res=await fetch("/api/trip?"+q,{signal:active.signal,cache:"no-store",credentials:"same-origin"});
    const plan=await res.json();if(!res.ok)throw Error(plan.error||"Trip planning unavailable.");
    if(disposed||active!==controller)return;
    if(!plan.route||!Array.isArray(plan.stops))throw Error("Trip planning returned an incomplete result.");
-   memory={plan,assumptions,origin:actualOrigin,destination:dest,vehicle:vehicleKey(profile,model),values:{destination:destination.value,lat:latitude.value,lon:longitude.value,...assumptions}};
+   memory={plan,assumptions,origin:actualOrigin,destination:dest,vehicle:vehicleKey(profile,model),values:{destination:destination.value,lat:latitude.value,lon:longitude.value,...assumptions,detourRangeKm:detour.value}};
    renderResult(result,plan,ctx,actualOrigin,dest);
    result.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
   }catch(e){if(!disposed&&active===controller&&e.name!=="AbortError")result.replaceChildren(notice(e.message||"Trip planning unavailable. Try again.","warn"));}

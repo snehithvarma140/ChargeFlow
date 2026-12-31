@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import {addedStations} from "../src/extra-stations.mjs";
 import { routeBetween } from "./route.js";
-import { CONNECTORS, makeTripPlan } from "../public/trip-planner.mjs";
+import { CONNECTORS, makeTripPlan, validDetourRange } from "../public/trip-planner.mjs";
 
 const snapshot=JSON.parse(gunzipSync(await readFile(new URL("../data/bee-stations.json.gz",import.meta.url))).toString("utf8"));
 function numeric(q,k){if(typeof q[k]!=="string"&&typeof q[k]!=="number")return NaN;if(String(q[k]).trim()==="")return NaN;return Number(q[k]);}
@@ -13,7 +13,9 @@ export function validateTripQuery(q) {
   if(!india(origin)||!india(destination)||origin.lat===destination.lat&&origin.lon===destination.lon)throw Error("Select two different locations within India.");
   if(!Number.isFinite(currentRange)||!Number.isFinite(chargedRange)||currentRange<5||chargedRange<5||currentRange>1000||chargedRange>1000)throw Error("Enter estimated driving ranges between 5 and 1,000 km.");
   if(!CONNECTORS.includes(connector))throw Error("Select your vehicle's connector type.");
-  return {origin,destination,currentRange,chargedRange,connector};
+  const detourRangeKm=q.detourRangeKm===undefined?undefined:numeric(q,"detourRangeKm");
+  if(detourRangeKm!==undefined&&!validDetourRange(detourRangeKm))throw Error("Choose a detour range between 1 and 20 km.");
+  return {origin,destination,currentRange,chargedRange,connector,...(detourRangeKm===undefined?{}:{detourRangeKm})};
 }
 export async function planTrip(query,{router=routeBetween,stations=[...snapshot.stations,...addedStations]}={}) {
   const params=validateTripQuery(query);

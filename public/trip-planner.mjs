@@ -4,7 +4,11 @@ import { distanceKm } from "./ev.mjs";
 export const CONNECTORS = ["CCS2","Type 2","LEV AC","LEV DC","Bharat AC001","Bharat DC001","CHAdeMO","Type 1","CCS1","Domestic","Other / unknown"];
 export const RESERVE_FACTOR = .8;
 const DETOUR_FACTOR = 1.5;
-const CORRIDOR_KM = 8;
+export const DEFAULT_DETOUR_KM = 8;
+export const MAX_DETOUR_KM = 20;
+export function validDetourRange(value) {
+  return Number.isFinite(value) && value >= 1 && value <= MAX_DETOUR_KM;
+}
 const rad = deg => deg * Math.PI / 180;
 function validCoordinate(c) { return Array.isArray(c) && c.length >= 2 && Number.isFinite(c[0]) && Number.isFinite(c[1]) && Math.abs(c[0])<=180 && Math.abs(c[1])<=90; }
 function point(c) { return {lat:c[1],lon:c[0]}; }
@@ -43,7 +47,8 @@ function project(p,segment) {
   return {along:start+t*length,away:Math.hypot(px-t*bx,py-t*by)};
 }
 
-export function routeCandidates(route, stations, connector, origin) {
+export function routeCandidates(route, stations, connector, origin, detourRangeKm=DEFAULT_DETOUR_KM) {
+  if(!validDetourRange(detourRangeKm))throw Error("Choose a detour range between 1 and 20 km.");
   const {segments,travelled}=segmentsOf(route.geometry);
   const factor=route.distanceKm/travelled;
   if(!Number.isFinite(factor)||factor<=0)throw Error("Route distance unavailable.");
@@ -54,18 +59,20 @@ export function routeCandidates(route, stations, connector, origin) {
   let minLat=Infinity,maxLat=-Infinity,minLon=Infinity,maxLon=-Infinity;
   for(const x of lats){minLat=Math.min(minLat,x);maxLat=Math.max(maxLat,x);}
   for(const x of lons){minLon=Math.min(minLon,x);maxLon=Math.max(maxLon,x);}
+  const latPad=Math.max(.1,detourRangeKm/110);
+  const lonPad=Math.max(.15,detourRangeKm/(110*Math.cos(rad(Math.min(89,Math.max(Math.abs(minLat),Math.abs(maxLat))+latPad)))));
   for(const station of stations){
-    if(seen.has(station.id)||!Number.isFinite(station.lat)||!Number.isFinite(station.lon)||station.lat<minLat-.15||station.lat>maxLat+.15||station.lon<minLon-.2||station.lon>maxLon+.2)continue;
+    if(seen.has(station.id)||!Number.isFinite(station.lat)||!Number.isFinite(station.lon)||station.lat<minLat-Math.max(.15,latPad)||station.lat>maxLat+Math.max(.15,latPad)||station.lon<minLon-Math.max(.2,lonPad)||station.lon>maxLon+Math.max(.2,lonPad))continue;
     if(station.access==="private"||station.access==="no"||station.access==="customers")continue;
     const compatibility=readCompatibility(station,connector);
     if(compatibility==="no-match")continue;
     let best=null;
     for(const seg of segments){
-      if(station.lat<Math.min(seg.a.lat,seg.b.lat)-.1||station.lat>Math.max(seg.a.lat,seg.b.lat)+.1||station.lon<Math.min(seg.a.lon,seg.b.lon)-.15||station.lon>Math.max(seg.a.lon,seg.b.lon)+.15)continue;
+      if(station.lat<Math.min(seg.a.lat,seg.b.lat)-latPad||station.lat>Math.max(seg.a.lat,seg.b.lat)+latPad||station.lon<Math.min(seg.a.lon,seg.b.lon)-lonPad||station.lon>Math.max(seg.a.lon,seg.b.lon)+lonPad)continue;
       const value=project(station,seg);
       if(!best||value.away<best.away)best=value;
     }
-    if(!best||best.away>CORRIDOR_KM)continue;
+    if(!best||best.away>detourRangeKm)continue;
     seen.add(station.id);
     list.push({...station,alongKm:best.along*factor,offRouteKm:best.away,distanceKm:distanceKm(origin,station),compatibility});
   }
@@ -109,10 +116,10 @@ function bestPath(candidates, distance, currentLimit, nextLimit) {
   return {complete,stops,last:previous,endLegKm:complete?round(legDistance(chain.length>1?nodes[chain[chain.length-2]]:nodes[0],nodes.at(-1))):null};
 }
 
-export function makeTripPlan(route,stations,{origin,currentRange,chargedRange,connector}) {
+export function makeTripPlan(route,stations,{origin,currentRange,chargedRange,connector,detourRangeKm=DEFAULT_DETOUR_KM}) {
   if(!Number.isFinite(currentRange)||!Number.isFinite(chargedRange)||currentRange<=0||chargedRange<=0||!Number.isFinite(route.distanceKm)||route.distanceKm<=0||!Number.isFinite(route.durationMinutes)||route.durationMinutes<0)throw Error("Invalid route or range.");
   const currentLimit=currentRange*RESERVE_FACTOR,nextLimit=chargedRange*RESERVE_FACTOR;
-  const candidates=routeCandidates(route,stations,connector,origin);
+  const candidates=routeCandidates(route,stations,connector,origin,detourRangeKm);
   const path=bestPath(candidates,route.distanceKm,currentLimit,nextLimit);
   const travelSpeed=route.distanceKm/Math.max(1,route.durationMinutes);
   const stops=path.stops.map((s,i)=>({...s,alongKm:round(s.alongKm),offRouteKm:round(s.offRouteKm),etaMinutes:Math.round(s.estimatedTravelKm/travelSpeed+i*30)}));
@@ -123,7 +130,7 @@ export function makeTripPlan(route,stations,{origin,currentRange,chargedRange,co
   const nearbyAlternatives=candidates.filter(c=>!stops.some(s=>s.id===c.id)).map(c=>({...c,alongKm:round(c.alongKm),offRouteKm:round(c.offRouteKm)}));
   // Keep the response bounded while representing alternatives throughout the route.
   const alternatives=nearbyAlternatives.length<=24?nearbyAlternatives:Array.from({length:24},(_,i)=>nearbyAlternatives[Math.floor(i*(nearbyAlternatives.length-1)/23)]);
-  return {route,stops,candidates:alternatives,totalCandidates:candidates.length,coverage:"Selected Andhra Pradesh locations from the BEE published station list (not exhaustive; not live).",status,gap,endLegKm:path.endLegKm,currentPlanningRangeKm:round(currentLimit),postChargePlanningRangeKm:round(nextLimit)};
+  return {route,stops,candidates:alternatives,totalCandidates:candidates.length,detourRangeKm,coverage:"Selected Andhra Pradesh locations from the BEE published station list (not exhaustive; not live).",status,gap,endLegKm:path.endLegKm,currentPlanningRangeKm:round(currentLimit),postChargePlanningRangeKm:round(nextLimit)};
 }
 
 // Fictional planning inputs, never interpreted as live battery or model specifications.

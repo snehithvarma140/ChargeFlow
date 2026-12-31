@@ -74,3 +74,67 @@ test("trip form uses fixed demo assumptions; condensed result does not fetch or 
  assert.match(code,/animateMotion/);assert.match(code,/path:diagram.plannedPath/);
  assert.match(css,/prefers-reduced-motion:reduce[^\n]+trip-route-traveller\{display:none/);
 });
+
+test("optional detour range filters stations and preserves the original default",()=>{
+ const stations=[station("near",80.5,"CCS2",17.015),station("standard",80.5,"CCS2",17.05),station("wide",80.5,"CCS2",17.12),station("too far",80.5,"CCS2",17.2)];
+ assert.deepEqual(routeCandidates(route,stations,"CCS2",origin).map(s=>s.id),["near","standard"]);
+ assert.deepEqual(routeCandidates(route,stations,"CCS2",origin,3).map(s=>s.id),["near"]);
+ assert.deepEqual(routeCandidates(route,stations,"CCS2",origin,15).map(s=>s.id),["near","standard","wide"]);
+ const wideOnly=[stations[2]],ranges={...params,currentRange:120,chargedRange:120};
+ assert.equal(makeTripPlan(route,wideOnly,ranges).status,"gap");
+ const wider=makeTripPlan(route,wideOnly,{...ranges,detourRangeKm:15});
+ assert.equal(wider.stops[0].id,"wide");assert.equal(wider.detourRangeKm,15);
+ assert.equal(wider.status,"estimated");
+ assert.equal(makeTripPlan(route,wideOnly,{...params,detourRangeKm:20}).status,"gap","wider range cannot bypass battery reserve");
+ assert.equal(makeTripPlan(route,stations,ranges).detourRangeKm,8);
+});
+test("API detour setting is optional, validated, and used in the plan",async()=>{
+ for(const value of ["",0,21,"Infinity","abc",["8"]])assert.throws(()=>validateTripQuery({...query,detourRangeKm:value}),/detour range/);
+ assert.equal(validateTripQuery({...query,detourRangeKm:"3"}).detourRangeKm,3);
+ const opts={router:async()=>route,stations:[station("off",80.5,"CCS2",17.04)]};
+ assert.equal((await planTrip({...query,detourRangeKm:"3"},opts)).totalCandidates,0);
+ assert.equal((await planTrip({...query,detourRangeKm:"8"},opts)).totalCandidates,1);
+});
+test("trip form passes the selected detour range and displays it in results",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const code=readFileSync(new URL("../public/trip.mjs",import.meta.url),"utf8");
+ assert.match(code,/Detour range \(optional\)/);
+ assert.match(code,/URLSearchParams\([^\n]+detourRangeKm:detour.value/);
+ assert.match(code,/values.detourRangeKm\?\?DEFAULT_DETOUR_KM/);
+ assert.match(code,/plan.detourRangeKm/);
+});
+
+test("trip entry lets driver change detour and regenerate the route while preserving existing inputs",async()=>{
+ const {renderTrip,clearTrip}=await import("../public/trip.mjs");
+ class E{
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.textContent="";this.style={setProperty(){}};this.classList={add(){}};this.value="";}
+  append(...nodes){this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}setAttribute(k,v){this.attrs[k]=v;}
+  get firstChild(){return this.children[0];}reportValidity(){return true;}scrollIntoView(){}
+  all(){return [this,...this.children.flatMap(c=>c.all())];}
+ }
+ const old={document:globalThis.document,fetch:globalThis.fetch,matchMedia:globalThis.matchMedia};
+ const requests=[];
+ const stations=[station("Near charger",80.5,"CCS2",17.015),station("Further charger",80.5,"CCS2",17.12)];
+ globalThis.document={createElement:t=>new E(t),createElementNS:(_,t)=>new E(t)};
+ globalThis.matchMedia=()=>({matches:true});
+ globalThis.fetch=async url=>{
+  const q=Object.fromEntries(new URL(url,"https://example.test").searchParams);requests.push(q);
+  return {ok:true,json:async()=>planTrip(q,{router:async()=>route,stations})};
+ };
+ clearTrip();
+ try{
+  const root=new E("main"),ctx={getOrigin:()=>({...origin,actual:true,name:"Start"}),getProfile:()=>({type:"car",brand:"MG"})};
+  const cleanup=renderTrip(root,ctx),find=name=>root.all().find(x=>x.name===name);
+  assert.equal(find("detourRangeKm").value,"8");
+  find("destination").value="custom";find("destination").onchange();
+  find("lat").value="17";find("lon").value="81";find("detourRangeKm").value="3";
+  const form=root.all().find(x=>x.tag==="form");
+  await form.onsubmit({preventDefault(){}});
+  assert.equal(requests[0].detourRangeKm,"3");
+  assert.ok(root.all().some(x=>x.textContent.includes("Detour range: 3 km · 1 listed charging point")));
+  find("detourRangeKm").value="15";await form.onsubmit({preventDefault(){}});
+  assert.equal(requests[1].detourRangeKm,"15");assert.equal(requests[1].currentRange,requests[0].currentRange);
+  assert.ok(root.all().some(x=>x.textContent.includes("Detour range: 15 km · 2 listed charging points")));
+  cleanup();const again=renderTrip(root,ctx);assert.equal(find("detourRangeKm").value,"15");assert.equal(find("destination").value,"custom");again();
+ }finally{clearTrip();Object.assign(globalThis,old);}
+});
