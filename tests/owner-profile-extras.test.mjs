@@ -85,7 +85,7 @@ test("Commercial Drivers keeps map and working charging comparison without the t
   btn("Compare charging stops").onclick();
   assert.ok(section.one(n=>n.textContent==="Known charging station"));
   btn("Open on map").onclick();assert.equal(opened.name,station.name);
-  btn("Open monthly charging plan").onclick();assert.equal(feature,"charging-plan");
+  btn("Open charging plan").onclick();assert.equal(feature,"charging-plan");
   btn("Find stations on map").onclick();assert.equal(closed,true);
   labels.find(n=>n.textContent==="Expected waiting break (minutes)").children[0].value="0";
   btn("Compare charging stops").onclick();

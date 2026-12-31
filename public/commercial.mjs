@@ -162,7 +162,7 @@ export function renderCommercialDrivers(container,ctx){
   }
   candidates.append(node("p","Drive time is a rough estimate, not traffic or route data. Allow additional time for queue, onward journey and actual charger power.","evop-note"));
  }));
- matchActions.append(button("Find stations on map",()=>ctx.closeView?.(),true),button("Open monthly charging plan",()=>ctx.showFeature?.("charging-plan"),true));
+ matchActions.append(button("Find stations on map",()=>ctx.closeView?.(),true),button("Open charging plan",()=>ctx.showFeature?.("charging-plan"),true));
  match.append(matchFields,matchActions,candidates);container.append(match);
  return cleanMap;
 }

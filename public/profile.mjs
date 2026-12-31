@@ -195,10 +195,10 @@ function renderOwnerAdditions(page,ctx){
 function renderChargingPlanCTA(page,ctx,profile){
  if(!planTypes.includes(profile?.type))return;
  const box=el("section","evf-health-section evop-profile-extra");
- box.append(el("span","evf-kicker","DAILY DRIVING"),el("h2",null,"Charging plan"),el("p","evf-scene-note","Estimate your monthly energy allowance and reduce charging costs by planning home charging and compatible public charging around your shifts."));
+ box.append(el("span","evf-kicker","DAILY DRIVING"),el("h2",null,"Charging plan"),el("p","evf-scene-note","Plan your workday, charging breaks, estimated costs and return battery reserve."));
  const stored=ctx.read?.(CHARGING_PLAN_KEY,{})??{};
  try{const v=calculateChargingPlan(stored[profile.type]);box.append(el("strong","evop-profile-amount",money(v.selectedCost)+" / month"),el("p","evf-scene-note","Your saved estimate · not a real subscription"));}catch{}
- const c=el("button","evf-action evf-action-primary","Plan my monthly charging");c.type="button";c.onclick=()=>ctx.showFeature?.("charging-plan");box.append(c);page.append(box);
+ const c=el("button","evf-action evf-action-primary","Plan my workday");c.type="button";c.onclick=()=>ctx.showFeature?.("charging-plan");box.append(c);page.append(box);
 }
 export function normalizeOwnerPhone(text){
  const raw=String(text??"").trim();

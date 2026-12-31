@@ -63,12 +63,13 @@ test("manual battery percentage updates the 0–100 slider, survives reopening a
 test("charging plan accepts a typed operating area and reloads it without pretending rates are local verified tariffs",()=>withDOM(()=>{
  const {ctx}=data({getProfile:()=>({type:"auto"}),getOrigin:()=>({name:"Rajamahendravaram",actual:false})},{});const root=new Element("div");
  renderChargingPlan(root,ctx);
- const area=find(root,n=>n.placeholder==="e.g. Rajanagaram, Rajahmundry or Kakinada");
- assert.equal(area.value,"Rajamahendravaram");area.value="  Rajanagaram,  AP  ";find(root,n=>n.tag==="form").oninput();
+ const monthly=find(root,n=>n.className==="evwd-optional evwd-monthly");
+ const area=find(monthly,n=>n.placeholder==="e.g. Rajanagaram, Rajahmundry or Kakinada");
+ assert.equal(area.value,"Rajamahendravaram");area.value="  Rajanagaram,  AP  ";find(monthly,n=>n.tag==="form").oninput();
  assert.ok(find(root,n=>n.textContent==="Monthly energy forecast · Rajanagaram, AP"));
  find(root,n=>n.textContent==="Save plan on this device").onclick();
  const record=ctx.read(CHARGING_PLAN_KEY,{}).auto;assert.equal(record.area,"Rajanagaram, AP");assert.equal(record.dailyKm,defaultChargingPlan("auto").dailyKm);
  const reopened=new Element("div");renderChargingPlan(reopened,ctx);
- assert.equal(find(reopened,n=>n.placeholder===area.placeholder).value,"Rajanagaram, AP");
+ assert.equal(find(find(reopened,n=>n.className==="evwd-optional evwd-monthly"),n=>n.placeholder===area.placeholder).value,"Rajanagaram, AP");
  assert.equal(normalizePlanArea("రాజమహేంద్రవరం"),"రాజమహేంద్రవరం");assert.throws(()=>normalizePlanArea("x".repeat(81)));
 }));
