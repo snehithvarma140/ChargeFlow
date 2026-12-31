@@ -180,3 +180,7 @@ html[data-theme="light"] .evf-visit-cancelled{color:#526272}
 .evf-visit-form label{display:grid;gap:5px;color:var(--evf-note);font-size:12px}
 .evf-visit-form textarea{color:inherit;background:var(--evf-surface);border:1px solid var(--evf-border);border-radius:9px;min-width:0;padding:9px;resize:vertical;font:inherit}
 @media(max-width:540px){.evf-appointment-history .evf-visit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.evf-action.evf-signout-button,html[data-theme="light"] .evf-action.evf-signout-button{color:#fff;background:#c12739;border-color:#c12739}
+.evf-action.evf-signout-button:hover,html[data-theme="light"] .evf-action.evf-signout-button:hover{background:#a71d2e;border-color:#a71d2e}
+.evf-action.evf-signout-button:focus-visible{outline:3px solid #d94658;outline-offset:3px}

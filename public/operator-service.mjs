@@ -171,7 +171,7 @@ function renderProfile(root,ctx){
   activity.append(stats([['Charging sessions',sample.sessions.toLocaleString('en-IN'),'green'],['Energy consumed',sample.energy.toLocaleString('en-IN')+' kWh']]));
   wrap.append(activity);
  }
- const footer=el('div',null,'opsvc-profile-footer');footer.append(el('small','Company access is not verified. No live station control.'),actions(btn('Sign out / return to start',()=>ctx.signOut?.(),'secondary')));wrap.append(footer);
+ const footer=el('div',null,'opsvc-profile-footer');footer.append(el('small','Company access is not verified. No live station control.'),actions(btn('Sign out / return to start',()=>ctx.signOut?.(),'danger')));wrap.append(footer);
 }
 export function renderOperatorService(root,ctx,section='service'){
  if(section==='profile')return renderProfile(root,ctx);

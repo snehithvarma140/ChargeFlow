@@ -141,7 +141,7 @@ function metricGrid(items){
  return grid;
 }
 function renderPlans(root,ctx,stations){
- const key='operatorSubscriptionDrafts',rows=rowsFor(ctx,key),editArea=node('div'),list=section('Monthly energy plans','A flexible energy allowance is measured in kWh, not a count of full charges. Draft plans do not enroll users.');
+ const key='operatorSubscriptionDrafts',rows=rowsFor(ctx,key),editArea=node('div'),list=section('Subscription allowances','A flexible energy allowance is measured in kWh, not a count of full charges. Draft plans do not enroll users.');
  const active=rows.filter(r=>r.active),enrolled=active.reduce((a,r)=>a+(r.enrolled??0),0);
  root.append(metricGrid([['Active plans',String(active.length)],['Enrollments',String(enrolled)],['Monthly plan fees',price(ctx,active.reduce((a,r)=>a+(r.enrolled??0)*r.fee,0))]]));
  const maker=(old={})=>formFor(old.id?'Edit monthly plan':'Create monthly subscription draft','Set a monthly allowance, flat fee, and overage price. Unused kWh expiry and vehicle eligibility must be confirmed before launch.',[

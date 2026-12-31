@@ -212,7 +212,7 @@ function bookings(root,ctx,stations,ops,money){
  const rows=bookingRows(scoped,ops);const summary=summarizeOperatorBookings(rows);
  if(station)chargerVisual(root,ctx,stations,ops,station,rows);
  root.append(metrics([['Queued / booked',summary.queue,'Reservations'],['Charging',summary.active,'Active sessions'],['Completed invoices',summary.completed,'Settled sessions'],['Invoice total',money(summary.total),'Completed invoices']]));
- if(!station){empty(root);renderOperatorBusiness(root,ctx,'subscriptions');return;}
+ if(!station){empty(root);renderMonthlyEnergy(root,stations,ops);appendSubscriptions(root,ctx);return;}
  const tariff=ops.tariff||defaultTariff;
  const t=panel('Tariff draft','Changes apply to new confirmations only. Existing invoices retain their rate.');
  const form=node('form',null,'opx-form');
@@ -240,9 +240,46 @@ function bookings(root,ctx,stations,ops,money){
   if(!list.children.length)list.append(node('p','No reservations in this status.','opx-note'));
  }
  filter.onchange=draw;block.append(filter,list);draw();
- renderOperatorBusiness(root,ctx,'subscriptions');
+ renderMonthlyEnergy(root,stations,ops);appendSubscriptions(root,ctx);
 }
 export function previousOperatorMonth(month){const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-2,1));return d.toISOString().slice(0,7);}
+// Rolling calendar months, using the same company-scoped energy series as
+// the detailed statistics. Future months and actual meter data are not implied.
+export function monthlyEnergyHistory(stations,ops={},endMonth=new Date().toISOString().slice(0,7),now=Date.now()){
+ const current=new Date(now).toISOString().slice(0,7);
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(endMonth)||endMonth>current)throw Error('Select a valid report month.');
+ const rows=bookingRows(stations,ops,now),months=[];
+ for(let i=11;i>=0;i--){
+  const month=new Date(Date.UTC(Number(endMonth.slice(0,4)),Number(endMonth.slice(5))-1-i,1)).toISOString().slice(0,7);
+  const {energy}=operatorMonthly(stations,month,rows,now);
+  months.push({month,energy});
+ }
+ return months;
+}
+function renderMonthlyEnergy(root,stations,ops,endMonth=new Date().toISOString().slice(0,7)){
+ const months=monthlyEnergyHistory(stations,ops,endMonth),total=round(months.reduce((n,m)=>n+m.energy,0)),latest=months.at(-1);
+ const fmt=n=>Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+ const label=(m,withYear=false)=>new Date(m+'-01T12:00:00Z').toLocaleDateString('en-IN',{month:'short',...(withYear?{year:'2-digit'}:{}),timeZone:'UTC'});
+ const box=panel('Monthly energy','Energy consumed by the company network over 12 months (kWh).');
+ const summary=node('div',null,'opx-monthly-summary');
+ for(const [title,value,note] of [['Latest month',fmt(latest.energy)+' kWh',label(latest.month,true)],['12-month total',fmt(total)+' kWh',label(months[0].month,true)+' – '+label(latest.month,true)],['Monthly average',fmt(round(total/12))+' kWh','Per calendar month']]){
+  const card=node('div',null,'opx-monthly-metric');card.append(node('small',title),node('strong',value),node('span',note));summary.append(card);
+ }
+ box.append(summary);
+ const frame=node('div',null,'opx-monthly-energy-frame'),ticks=node('div',null,'opx-monthly-energy-ticks'),scroll=node('div',null,'opx-monthly-energy-scroll'),bars=node('div',null,'opx-monthly-energy-bars');scroll.append(bars);frame.append(ticks,scroll);
+ const max=Math.max(1,...months.map(m=>m.energy)),step=Math.max(1,Math.ceil(max/4)),scale=step*4;
+ for(let i=4;i>=0;i--)ticks.append(node('span',fmt(i*step)));
+ months.forEach((m,i)=>{
+  const cell=node('div',null,'opx-monthly-energy-column'+(i===11?' is-latest':'')),track=node('div',null,'opx-monthly-energy-track'),bar=node('div',null,'opx-monthly-energy-fill');
+  bar.style.height=m.energy/scale*100+'%';track.append(bar);
+  cell.setAttribute('aria-label',label(m.month,true)+': '+fmt(m.energy)+' kWh');cell.title=label(m.month,true)+': '+fmt(m.energy)+' kWh';
+  cell.append(node('strong',fmt(m.energy)),track,node('small',label(m.month,true)));bars.append(cell);
+ });
+ box.append(frame);root.append(box);
+}
+function appendSubscriptions(root,ctx){
+ const details=node('details',null,'opx-subscription-fold');details.append(node('summary','Subscription plans'));renderOperatorBusiness(details,ctx,'subscriptions');root.append(details);
+}
 export function energyStatistics(series){
  const days=series.daily||[],total=series.energy||0;
  const peak=days.reduce((best,d)=>!best||d.energy>best.energy?d:best,null);
@@ -254,6 +291,7 @@ function statistics(root,ctx,stations,ops){
  const control=node('header',null,'opx-energy-header'),title=node('div');
  title.append(node('small','ENERGY REPORT','opx-overline'),node('h3','Monthly energy consumption'),node('p','Review energy delivered across your company’s charging network.','opx-note'));
  const label=node('label','Report month','opx-month'),input=node('input');input.type='month';input.value=month;input.max=current;label.append(input);input.onchange=()=>{if(input.value&&input.value<=current)persist(ctx,ops,{month:input.value});};control.append(title,label);root.append(control);
+ renderMonthlyEnergy(root,stations,ops,month);
  const rows=bookingRows(stations,ops),s=operatorMonthly(stations,month,rows),prev=operatorMonthly(stations,previousOperatorMonth(month),rows),data=energyStatistics(s);
  const fmt=v=>Number(v).toLocaleString('en-IN',{maximumFractionDigits:2}),kwh=v=>fmt(v)+' kWh';
  const monthName=m=>new Date(m+'-01T12:00:00Z').toLocaleDateString('en-IN',{month:'short',year:'numeric',timeZone:'UTC'});

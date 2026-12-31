@@ -49,7 +49,7 @@ test('operator service and profile entry points render and update only operator 
   assert.ok(!find(root,e=>e.textContent==='Demo appointments'));
   assert.ok(!find(root,e=>e.textContent==='Explore features'));
   assert.ok(!find(root,e=>e.textContent==='Operator features'));
-  find(root,e=>e.tagName==='button'&&e.textContent==='Sign out / return to start').onclick();
+  const logout=find(root,e=>e.tagName==='button'&&e.textContent==='Sign out / return to start');assert.match(logout.className,/danger/);logout.onclick();
   assert.equal(ctx.signedOut,true);
  }finally{globalThis.document=old;}
 });

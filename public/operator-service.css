@@ -82,3 +82,7 @@
 #operator-workspace[data-appearance="light"] .opsvc-btn.secondary{background:#eef6f2;border-color:#bdcec7;color:#20563e}
 @media(max-width:720px){.opsvc-profile-layout{grid-template-columns:1fr}.opsvc-compact-profile .opsvc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.opsvc-compact-profile .opsvc-card{padding:12px}}
 @media(max-width:400px){.opsvc-compact-profile .opsvc-form{grid-template-columns:1fr}.opsvc-profile-footer{align-items:flex-start}}
+
+#operator-workspace .opsvc-btn.danger{background:#c12739;border-color:#c12739;color:#fff;min-height:44px}
+#operator-workspace .opsvc-btn.danger:hover{background:#a71d2e;border-color:#a71d2e}
+#operator-workspace .opsvc-btn.danger:focus-visible{outline-color:#c12739}
