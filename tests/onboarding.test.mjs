@@ -73,6 +73,10 @@ test('operator login enters dedicated demo without completing owner vehicle prof
  try{
   beginOnboarding({read:(_,d)=>d,save:(k,v)=>{saved[k]=v;},finish:()=>owner++,onOperator:name=>{enters++;companyEntered=name;}});
   assert.equal(box.dataset.stage,'login');
+  const options=['bike','auto','car','bus'].map(type=>box.query(n=>n.dataset.type===type));
+  assert.ok(options.every(card=>card&&card.children[0].innerHTML.includes('<svg viewBox="0 0 44 28"')&&card.children[0].innerHTML.includes('<circle')));
+  assert.equal(new Set(options.map(card=>card.children[0].innerHTML)).size,4);
+  assert.equal(options[2].attrs['aria-pressed'],'true');options[0].onclick();assert.equal(options[0].attrs['aria-pressed'],'true');assert.equal(options[2].attrs['aria-pressed'],'false');
   const role=box.query(n=>n.dataset.type==='operator');role.onclick();assert.equal(role.attrs['aria-pressed'],'true');
   const sign=box.query(n=>n.tag==='button'&&n.textContent==='Continue with Google');sign.onclick();assert.equal(enters,0);
   const company=box.query(n=>n.attrs['aria-label']==='Company name');company.value='Tata Power';sign.onclick();

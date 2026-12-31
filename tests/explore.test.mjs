@@ -10,8 +10,9 @@ test('private local marketplace state tolerates corrupt storage',()=>{assert.dee
 
 import {MARKET_PHOTOS} from '../public/marketplace-photos.mjs';
 import {existsSync,statSync} from 'node:fs';
-test('all marketplace cards use genuine licensed local photo assets (no generated fallback)',()=>{
- const samples=marketSamples(),photos=new Set(samples.map(x=>x.photo));
+test('all marketplace cards use licensed or supplied reference photos (no generated fallback)',()=>{
+ const all=marketSamples(),samples=all.filter(x=>!x.partReference),photos=new Set(samples.map(x=>x.photo));
+ const referenced=all.filter(x=>x.partReference);assert.equal(referenced.length,9);for(const item of referenced){assert.ok(item.partReference.image.startsWith('/assets/parts-references/'));assert.ok(statSync(new URL('../public'+item.partReference.image,import.meta.url)).size>1000);assert.match(item.partReference.url,/^https:\/\/(store\.elyfevspare\.com|motorkit\.in)\//);assert.equal(item.partReference.checked,'31 Dec 2026');}
  assert.ok(samples.filter(x=>x.kind==='new'&&x.type==='car').length>=20);
  assert.ok(samples.filter(x=>x.kind==='parts').length>=10);
  assert.equal(photos.size,Object.keys(MARKET_PHOTOS).length);
@@ -130,7 +131,8 @@ test('Statiq supplier references give current snapshot variants and link to offi
  assert.deepEqual(products.map(x=>x.id),['statiq-nectar','statiq-portable']);
  assert.deepEqual(products.map(x=>x.supplier.variants.map(v=>v.price)),[[35999,40999,44999],[14999,20999,18999]]);
  for(const p of products){assert.match(p.supplier.url,/^https:\/\/www\.statiq\.in\/shop\//);assert.match(p.supplier.image,/^https:\/\/d3orevttu06iqr\.cloudfront\.net\/website\/home_solutions\//);assert.equal(p.city,'Online supplier');assert.equal(p.supplier.checked,'31 Dec 2026');}
- assert.equal(filterMarket('parts','Online supplier').length,2);
+ assert.equal(filterMarket('parts','Online supplier').filter(p=>p.supplier).length,2);assert.equal(filterMarket('parts','Online supplier').filter(p=>p.partReference).length,9);
+ assert.equal(filterMarket('parts','','CY Gold 48V 1250W','auto').length,1);assert.equal(filterMarket('parts','','WP Single Push','bike').length,1);
  const config=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
  const csp=config.headers.flatMap(x=>x.headers).find(x=>x.key==='Content-Security-Policy'&&x.value.includes('tile.openstreetmap.org')).value;
  for(const p of products)assert.ok(csp.includes(p.supplier.image));

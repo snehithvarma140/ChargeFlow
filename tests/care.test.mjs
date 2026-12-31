@@ -57,3 +57,21 @@ test("invalid API input is rejected; community failure degrades cleanly",async()
  const orig=globalThis.fetch;globalThis.fetch=async()=>{throw Error("outage")};
  try{const result=await getCommunityCare(17,81.8);assert.equal(result.available,false);assert.deepEqual(result.places,[]);}finally{globalThis.fetch=orig;}
 });
+test("AP manufacturer audit corrects Kadapa, adds service centres and excludes suspect or duplicate pins",()=>{
+ const audit=data.sourceAudit;
+ assert.equal(data.places.length,audit.originalRecords+audit.newTataServiceRecords+audit.newMGServiceRecords);
+ assert.equal(audit.newTataServiceRecords,20);
+ assert.equal(audit.newMGServiceRecords,1);
+ assert.equal(audit.excludedCandidateRecords.length,5);
+ assert.ok(audit.excludedCandidateRecords.every(r=>!data.places.some(p=>p.id===r.id)));
+ const mg=data.places.find(p=>p.brand==="MG"&&p.name.includes("KADAPA"));
+ assert.deepEqual([mg.lat,mg.lon],[14.472281,78.841641]);
+ assert.match(mg.coordinateSourceUrl,/dealers\.mgmotor\.co\.in/);
+ assert.ok(nearbyCare(data.places,{lat:14.48,lon:78.83},{type:"car",brand:"MG"}).some(p=>p.id===mg.id));
+ assert.ok(!nearbyCare(data.places,{lat:15.83,lon:78.04},{type:"car",brand:"MG"}).some(p=>p.id===mg.id));
+ const updated=data.places.filter(p=>p.sourceCheckedAt==="2026-12-31");
+ assert.equal(updated.length,22);
+ assert.ok(updated.every(p=>p.kind==="service"&&p.vehicleTypes.join()==="car"&&p.address.includes("Andhra Pradesh")&&p.locationQuality));
+ assert.ok(nearbyCare(data.places,{lat:14.49,lon:78.83},{type:"car",brand:"Tata"}).some(p=>p.id==="tata-375150"));
+ assert.ok(nearbyCare(data.places,{lat:14.67,lon:77.59},{type:"car",brand:"Tata"}).some(p=>p.id==="tata-104962"));
+});

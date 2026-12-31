@@ -1,4 +1,5 @@
 import {careMatches} from './care.mjs';
+import {MARKET_PHOTOS,EV_PARTS_REFERENCES} from './marketplace-photos.mjs';
 const KEY='cf-owner-care-v1';
 const PARK='cf-parking-v1';
 export const REPAIR_ISSUES=[
@@ -47,7 +48,7 @@ export function makeParkingRecord({vehicle,label='',level='',note='',photo='',ph
  return {vehicle,label:place||'Parked vehicle',level:String(level).trim(),note:String(note).trim(),at,locationSource:pin?'gps':'manual',...(pin?{lat:coords.lat,lon:coords.lon,accuracy:typeof coords.accuracy==='number'&&Number.isFinite(coords.accuracy)&&coords.accuracy>=0?coords.accuracy:null,fixAt:Number.isFinite(coords.fixAt)?coords.fixAt:at}:{}),photo:safePhoto,photoAt:safePhoto&&Number.isFinite(photoAt)?photoAt:null};
 }
 
-export function accessoryOptions(type='car'){return ACCESSORIES.filter(a=>a.types.includes(type));}
+export function accessoryOptions(type='car'){return [...ACCESSORIES.filter(a=>a.types.includes(type)),...EV_PARTS_REFERENCES.map(p=>({id:p.id,name:p.title+' · '+(p.type==='bike'?'Scooter / bike':'E-rickshaw'),detail:p.features[0],area:p.area,condition:p.features.slice(1).join(' '),reference:p}))];}
 // Stable illustrative samples, not manufacturer specifications or sensor readings.
 export function demoBattery(profile,records){
  const type=profile?.type||'car';
@@ -69,19 +70,17 @@ const recommendations={
  truck:[['Replacement tyres','Example tread wear','tyres','tyre'],['Dashcam','Example driver accessory','camera','dashcam'],['Charging connector','Example inlet inspection','charger','charging']]
 };
 export function partRecommendations(type='car'){return (recommendations[type]||recommendations.car).map(([title,detail,id,query],i)=>({title,detail,id,query,sampleScore:[72,83,89,94][i]}));}
-const areaDrawings={
- camera:'<path d="M35 190 68 48Q80 26 118 26H522Q560 26 572 48L605 190Z" fill="#193c37" stroke="#71ad98" stroke-width="4"/><path d="M73 172 98 63H542L567 172" fill="#315a55" stroke="#9adbc7" stroke-width="2"/><path d="M320 28v30" stroke="#a0b9b3" stroke-width="8"/><rect x="254" y="58" width="132" height="37" rx="12" fill="#284441" stroke="#c3e7d7" stroke-width="2"/><path d="M320 96v14" stroke="#8df7bc" stroke-width="5"/><rect x="286" y="110" width="68" height="38" rx="9" fill="#101f20" stroke="#94ffc7" stroke-width="3"/><circle cx="320" cy="129" r="11" fill="#315852" stroke="#94ffc7" stroke-width="3"/><circle cx="320" cy="129" r="4" fill="#b5ffe1"/><path d="M40 236Q320 188 600 236" fill="none" stroke="#5d8a7d" stroke-width="8"/>',
- mats:'<path d="M147 38Q175 21 210 32L271 70H398Q433 70 448 113L492 225Q501 246 469 250H169Q143 250 137 229L108 90Q103 58 147 38Z" fill="#294641" stroke="#85b5a4" stroke-width="4"/><path d="M184 69 241 99H390Q410 99 422 125L454 219H188L150 92Z" fill="#1b312b" stroke="#8df7bc" stroke-width="4"/><path d="M183 114h218M189 133h218M196 152h218M203 171h218M210 190h218" stroke="#4e7867" stroke-width="4"/><rect x="272" y="34" width="52" height="31" rx="6" fill="#6a7d76"/><rect x="351" y="34" width="32" height="41" rx="6" fill="#6a7d76"/>',
- organiser:'<path d="M92 38h456l52 200H40Z" fill="#31524a" stroke="#84b7a5" stroke-width="5"/><path d="M136 76h367l26 125H111Z" fill="#162e28" stroke="#94c0ae" stroke-width="3"/><path d="M181 95h278l32 93H148Z" fill="#244a3c" stroke="#91f8ba" stroke-width="4"/><path d="M244 100v84M382 100v84M167 143h306" stroke="#91f8ba" stroke-width="3"/><rect x="290" y="118" width="65" height="43" rx="5" fill="#5d8871" stroke="#9fd0b7"/>',
- tyres:'<circle cx="320" cy="142" r="117" fill="#182b2a" stroke="#779e91" stroke-width="8"/><circle cx="320" cy="142" r="105" fill="none" stroke="#8df7bc" stroke-width="8" stroke-dasharray="12 5"/><circle cx="320" cy="142" r="87" fill="#2f4946" stroke="#8df7bc" stroke-width="3"/><circle cx="320" cy="142" r="59" fill="#3c6660" stroke="#b9d3cc" stroke-width="4"/><path d="M320 83v118M261 142h118M278 100l84 84M362 100l-84 84" stroke="#b4d1c8" stroke-width="5"/><circle cx="320" cy="142" r="15" fill="#16332b" stroke="#d4ffe8" stroke-width="3"/>',
- charger:'<rect x="76" y="32" width="488" height="220" rx="25" fill="#274944" stroke="#7eb8a8" stroke-width="3"/><rect x="118" y="55" width="404" height="174" rx="17" fill="#152e29" stroke="#9bd9c1" stroke-width="3"/><circle cx="237" cy="132" r="57" fill="#385a53" stroke="#b3dace" stroke-width="3"/><g fill="#122e28" stroke="#84d7b1" stroke-width="2"><circle cx="218" cy="105" r="9"/><circle cx="255" cy="105" r="9"/><circle cx="218" cy="144" r="11"/><circle cx="255" cy="144" r="11"/><circle cx="237" cy="168" r="8"/></g><path d="M480 144H381Q347 144 347 181v57" fill="none" stroke="#8df7bc" stroke-width="9"/><rect x="359" y="100" width="92" height="87" rx="19" fill="#235244" stroke="#a0ffc6" stroke-width="3"/><path d="M359 122h-26v42h26" fill="#365c53" stroke="#a0ffc6" stroke-width="3"/>'
-};
-function accessoryPreview(a){
- const figure=el('figure',null,'oc-part-preview');
- const visual=el('div',null,'oc-part-art');visual.setAttribute('role','img');visual.setAttribute('aria-label','Illustrative close-up of '+a.area+' with '+a.name);
- visual.innerHTML='<svg viewBox="0 0 640 280" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="ocpartbg"><stop stop-color="#325f53"/><stop offset="1" stop-color="#102a23"/></radialGradient><pattern id="ocpartgrid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#98d9b9" stroke-opacity=".1"/></pattern></defs><rect width="640" height="280" rx="18" fill="url(#ocpartbg)"/><rect width="640" height="280" rx="18" fill="url(#ocpartgrid)"/>'+areaDrawings[a.id]+'</svg>';
- figure.append(visual,el('figcaption',a.area+' · '+a.name+' shown in green · illustrative placement, not exact OEM fit'));
- return figure;
+// Preserve the exact supplied reference artwork; the 94% and alerts shown are not the user's readings.
+function accessoryReference(){
+ const figure=el('figure',null,'oc-part-reference');figure.append(el('span','DEMO ILLUSTRATION · NOT YOUR VEHICLE DATA','oc-part-reference-badge'));
+ const img=el('img');img.src='/assets/parts-references/evflow-xray-reference.webp';img.alt='Supplied EV cutaway example showing labelled battery, motor, inverter and cooling, and fictional predictive, parking and service examples.';img.loading='lazy';figure.append(img,el('figcaption','Original supplied illustration. All health, parking, and service values within it are sample artwork, not live data or a diagnosis.'));return figure;
+}
+function accessoryPreview(a,vehicleType){
+ const figure=el('figure',null,'oc-part-preview'),visual=el('div',null,'oc-part-art');
+ const ref=a.reference,photo=MARKET_PHOTOS[({camera:'part-dashcam',mats:'part-mats',tyres:'part-tyres',charger:vehicleType==='bike'?'part-bikecharger':'part-cable'})[a.id]];
+ if(ref||photo){const img=el('img');img.src=ref?ref.partReference.image:'/assets/marketplace/'+photo.file;img.alt=(ref?'Supplied product reference photograph: ':'Related component reference photograph: ')+a.name;img.loading='lazy';visual.append(img);}else visual.append(el('p','No verified photograph for this accessory.','oc-note'));
+ figure.append(visual);const caption=el('figcaption',a.area+' · '+(ref?'Supplied product photo; model fit not established.':photo?'Related component photo, not a model-specific fit.':'Exact vehicle fit must be confirmed.'));
+ if(ref||photo){const source=el('a',ref?'Supplier listing ↗':'Photo source ↗');source.href=ref?ref.partReference.url:photo.source;source.target='_blank';source.rel='noopener noreferrer';caption.append(source);}figure.append(caption);return figure;
 }
 function batteryDashboard(d){
  const shell=card();shell.className+=' oc-health-dashboard';
@@ -161,17 +160,17 @@ export function renderOwnerCare(container,ctx,selection={}){
   const opts=accessoryOptions(profile?.type||'car');
   const selector=sel(opts.map(a=>[a.id,a.name]));selector.value=opts[0]?.id||'';
   const preview=el('div',null,'oc-part-selection'),description=el('div',null,'oc-accessory-info');
-  const shell=card(heading('Parts & accessories','Choose the accessory you want to add and preview just that area on your '+vehicle+'.'),field('Accessory to explore',selector),preview,description);
-  const shop=()=>ctx.showFeature?.('explore',{tab:'buy',buyKind:'parts',vehicle:profile?.type||''});
-  const update=()=>{const a=opts.find(x=>x.id===selector.value);if(!a)return;preview.replaceChildren(accessoryPreview(a));description.replaceChildren(el('h3',a.name),el('p',a.detail),note('Illustration only; exact fit depends on the selected model.'),actions(button('Explore spare parts',shop,true)));};
+  const shell=card(heading('Parts & accessories','Explore vehicle components and accessories. Supplier references include scooters and e-rickshaws; these are not confirmed to fit your '+vehicle+'.'),accessoryReference(),field('Accessory to explore',selector),preview,description);
+  const shop=ref=>ctx.showFeature?.('explore',ref?{tab:'buy',buyKind:'parts',vehicle:ref.type,query:ref.title}:{tab:'buy',buyKind:'parts',vehicle:profile?.type||''});
+  const update=()=>{const a=opts.find(x=>x.id===selector.value);if(!a)return;preview.replaceChildren(accessoryPreview(a,profile?.type));description.replaceChildren(el('h3',a.name),el('p',a.detail),note(a.condition));if(a.reference){const ref=a.reference;description.append(el('span','Supplier reference · Compatibility unverified','evflow-tag'),note(Number.isFinite(ref.price)?money(ref.price)+' supplier listing snapshot (31 Dec 2026). Stock and pricing may change.':'Supplier pricing varies; confirm exact quote and minimum order.'));}description.append(actions(button('Explore spare parts',()=>shop(a.reference),true)));};
   selector.onchange=update;update();panel.append(shell);
   const rec=card(heading('Recommended for '+vehicle,'Vehicle-specific example suggestions based on your selected category. No sensor-linked diagnosis.'),el('span','Demo suggestions','evflow-tag'));
   const rows=el('div',null,'oc-recommendation-grid');
   for(const r of partRecommendations(profile?.type||'car')){
    const tile=el('section',null,'oc-recommendation'),meter=el('progress');meter.max=100;meter.value=r.sampleScore;meter.setAttribute('aria-label','Illustrative sample condition score '+r.sampleScore+'%');
-   tile.append(el('h3',r.title),el('p',r.detail),el('strong',r.sampleScore+'% sample condition'),meter,actions(button('Browse spare parts',shop,true)));rows.append(tile);
+   tile.append(el('h3',r.title),el('p',r.detail),el('strong',r.sampleScore+'% sample condition'),meter,actions(button('Browse spare parts',()=>shop(),true)));rows.append(tile);
   }
-  rec.append(rows,note('All numbers are example data; they do not establish actual part health, suitability or a need to replace anything. Confirm part specifications for your exact model.'),actions(button('Shop spares & accessories',shop,true)));panel.append(rec);
+  rec.append(rows,note('All numbers are example data; they do not establish actual part health, suitability or a need to replace anything. Confirm part specifications for your exact model.'),actions(button('Shop spares & accessories',()=>shop(),true)));panel.append(rec);
  };
  const renderCycle=()=>{
   const grid=el('div',null,'oc-three');for(const [title,icon,desc] of [['Battery buy-back','₹','Request an assessment and valuation from a qualified operator.'],['Exchange','↔','Ask whether an eligible replacement or trade-in is offered.'],['Recycling & second life','♻','Only authorised recyclers or qualified second-life integrators should assess retired batteries.']])grid.append(card(el('strong',icon,'oc-icon'),el('h3',title),el('p',desc)));

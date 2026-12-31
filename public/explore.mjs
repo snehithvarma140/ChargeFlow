@@ -3,7 +3,7 @@
 export const MARKET_KEY="cf-marketplace-v1";
 const CITIES=["Rajahmundry","Kakinada","Visakhapatnam","Vijayawada","Other area"];
 const TYPES=[["car","Car / SUV"],["bike","Bike / scooter"],["auto","Auto / e-rickshaw"],["bus","Bus"]];
-import {MARKET_PHOTOS} from "./marketplace-photos.mjs";
+import {MARKET_PHOTOS,EV_PARTS_REFERENCES} from "./marketplace-photos.mjs";
 const sample=Object.freeze([
  {id:"new-zs",kind:"new",type:"car",photo:"mg-zs",title:"MG ZS EV",city:"Rajahmundry",price:1800000,features:["Electric SUV","Dealer inquiry","Ask about battery warranty"]},
  {id:"new-comet",kind:"new",type:"car",photo:"mg-comet",title:"MG Comet EV",city:"Kakinada",price:750000,features:["Compact city EV","Dealer inquiry","Check charging options"]},
@@ -98,7 +98,7 @@ const sample=Object.freeze([
  {"id":"rent-mahindra-be6","kind":"rent","type":"car","photo":"mahindra-be6","title":"Mahindra BE 6 · rental example","city":"Rajahmundry","features":["Illustrative rental option","Confirm insurance and rental policy","Verify permits, battery charge and charging arrangements"],"hour":440,"day":3400},
  {"id":"rent-byd-seal","kind":"rent","type":"car","photo":"byd-seal","title":"BYD Seal · rental example","city":"Kakinada","features":["Illustrative rental option","Confirm insurance and rental policy","Verify permits, battery charge and charging arrangements"],"hour":460,"day":3500}
 ]);
-export const marketSamples=()=>sample.map(x=>({...x,features:[...x.features]}));
+export const marketSamples=()=>[...sample,...EV_PARTS_REFERENCES].map(x=>({...x,features:[...x.features]}));
 // Marketplace browsing deliberately does not inherit the signed-in vehicle type.
 export function filterMarket(kind,location="",query="",vehicle=""){
  return marketSamples().filter(x=>x.kind===kind&&(!location||x.city===location)&&(!vehicle||x.type===vehicle)&&(!query||[x.title,x.city,x.type,...x.features].join(" ").toLowerCase().includes(query.trim().toLowerCase())));
@@ -141,6 +141,7 @@ function currentCity(ctx){const o=ctx.getOrigin?.();const v=String(o?.name||"");
 function image(item){
  const frame=make("figure",null,"market-image"),photo=MARKET_PHOTOS[item.photo];
  const fallback=()=>{frame.replaceChildren(make("p","Reference photo unavailable","market-photo-unavailable"));};
+ if(item.partReference){const img=make("img");img.src=item.partReference.image;img.alt="Supplied product reference photo: "+item.title;img.loading="lazy";img.decoding="async";img.addEventListener("error",fallback,{once:true});const caption=make("figcaption",null,"market-image-caption"),link=make("a","Supplier reference photograph");link.href=item.partReference.url;link.target="_blank";link.rel="noopener noreferrer";caption.append(link);frame.append(img,caption);return frame;}
  if(!photo){fallback();return frame;}
  const img=make("img");img.src="/assets/marketplace/"+photo.file;img.alt="Reference photograph: "+item.title;img.loading="lazy";img.decoding="async";img.addEventListener("error",fallback,{once:true});
  const caption=make("figcaption",null,"market-image-caption"),link=make("a","Photo credit · "+photo.license);link.href=photo.source;link.target="_blank";link.rel="noopener noreferrer";link.title=photo.author+" · "+photo.license;
@@ -254,6 +255,7 @@ function requestCard(item,ctx,root,onDone){
  box.append(image(item));
  const content=make("div",null,"market-card-content");
  if(item.supplier){officialProductContent(item,content);box.append(content);root.append(box);return;}
+ if(item.partReference){const ref=item.partReference;content.append(status("SUPPLIER REFERENCE"),make("h3",item.title),make("p",ref.source+" · checked "+ref.checked,"market-location"));const feats=make("ul",null,"market-specs");for(const f of item.features)feats.append(make("li",f));content.append(feats,make("strong",Number.isFinite(item.price)?money(item.price)+" listed":"Supplier quote required","market-price"),make("small","Confirm current price, minimum order, stock, approved fit and installation with the supplier. EVFlow does not sell or reserve these parts."));const link=make("a","View supplier listing ↗","market-button market-primary market-supplier-link");link.href=ref.url;link.target="_blank";link.rel="noopener noreferrer";content.append(link);box.append(content);root.append(box);return;}
  content.append(status("REFERENCE CATALOG · DEMO"),make("h3",item.title),make("p",(TYPES.find(([key])=>key===item.type)?.[1]||"EV")+" · Example area: "+item.city,"market-location"));
  const feats=make("ul",null,"market-specs");for(const f of item.features)feats.append(make("li",f));content.append(feats);
  let estimate=()=>null;
