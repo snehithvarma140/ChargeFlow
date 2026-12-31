@@ -145,6 +145,57 @@ function image(item){
  caption.append(link);frame.append(img,caption);
  return frame;
 }
+// Store only small, re-encoded image copies with existing local drafts.
+export const LISTING_PHOTO_LIMIT=5;
+export const LISTING_PHOTO_LENGTH=120000;
+export function listingPhotos(value){
+ return (Array.isArray(value)?value:[]).filter(x=>typeof x==="string"&&x.length<=LISTING_PHOTO_LENGTH&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(x)).slice(0,LISTING_PHOTO_LIMIT);
+}
+export async function prepareListingPhoto(file){
+ if(!file||!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>12*1024*1024)throw Error("Choose a JPEG, PNG or WebP image up to 12 MB.");
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();img.src=url;await img.decode();
+  if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>50000000)throw Error("Photo dimensions are too large.");
+  const c=document.createElement("canvas"),context=c.getContext("2d");
+  for(const dimension of [960,720,540,400,280]){
+   const factor=Math.min(1,dimension/Math.max(img.naturalWidth,img.naturalHeight));
+   c.width=Math.max(1,Math.round(img.naturalWidth*factor));c.height=Math.max(1,Math.round(img.naturalHeight*factor));
+   context.fillStyle="#fff";context.fillRect(0,0,c.width,c.height);context.drawImage(img,0,0,c.width,c.height);
+   const encoded=c.toDataURL("image/jpeg",.72);
+   if(listingPhotos([encoded]).length)return encoded;
+  }
+  throw Error("Photo could not be compressed. Choose a smaller image.");
+ }finally{URL.revokeObjectURL(url);}
+}
+function listingPhotoGallery(photos,onRemove){
+ const gallery=make("div",null,"market-listing-photos");
+ for(const [index,photo] of listingPhotos(photos).entries()){
+  const tile=make("figure",null,"market-listing-photo"),img=make("img");
+  img.src=photo;img.alt="Vehicle photo "+(index+1);img.loading="lazy";img.decoding="async";tile.append(img);
+  if(onRemove){const remove=button("Remove",()=>onRemove(index),"market-photo-remove");remove.setAttribute("aria-label","Remove vehicle photo "+(index+1));tile.append(remove);}
+  gallery.append(tile);
+ }
+ return gallery;
+}
+function photoPicker(existing,submit){
+ let photos=listingPhotos(existing?.photos),processing=false;
+ const section=make("fieldset",null,"market-photo-picker"),legend=make("legend","Vehicle photos"),note=make("p","Add up to five photos of your own vehicle. JPEG, PNG or WebP, up to 12 MB each. Photos are compressed and saved privately on this device; avoid number plates or personal information if not needed.","evflow-secondary-note");
+ const gallery=make("div"),message=make("p","","market-photo-status");message.setAttribute("role","status");
+ const file=make("input");file.type="file";file.multiple=true;file.accept="image/jpeg,image/png,image/webp";file.setAttribute("aria-label","Add vehicle photos");
+ const update=()=>{gallery.replaceChildren(listingPhotoGallery(photos,index=>{photos=photos.filter((_,i)=>i!==index);message.textContent="Photo removed.";update();}));file.disabled=processing||photos.length>=LISTING_PHOTO_LIMIT;submit.disabled=processing;};
+ file.onchange=async()=>{
+  const chosen=Array.from(file.files||[]);file.value="";if(!chosen.length||processing)return;
+  processing=true;update();message.textContent="Preparing photos…";
+  const available=LISTING_PHOTO_LIMIT-photos.length,errors=[];
+  if(chosen.length>available)errors.push("Only "+available+" more photos can be added.");
+  let added=0;
+  for(const image of chosen.slice(0,available)){try{const photo=await prepareListingPhoto(image);photos.push(photo);added++;}catch(error){errors.push(error.message||"Unable to read photo.");}}
+  processing=false;message.textContent=[added?added+" photo"+(added===1?"":"s")+" ready.":"",...new Set(errors)].filter(Boolean).join(" ");update();
+ };
+ section.append(legend,note,file,gallery,message);update();
+ return {section,getPhotos:()=>photos.slice(),isProcessing:()=>processing};
+}
 function listingForm(root,ctx,onDone,existing=null){
  const p=ctx.getProfile?.()||{},form=make("form",null,"market-form");
  const mode=select("mode",[["sale","Offer vehicle for sale"],["rent","Offer vehicle for rent"]],existing?.mode||"sale");
@@ -166,12 +217,13 @@ function listingForm(root,ctx,onDone,existing=null){
  grid.append(field("Listing purpose",mode),field("Vehicle type",type),field("Brand",brand),field("Model / variant",model),field("Model year",year),field("City / area",city),field("Odometer (km)",odometer),pricing,units,field("Vehicle condition",condition),field("Battery SOH % (optional; only if independently known)",soh));
  const submit=make("button",existing?"Save draft changes":"Save local listing draft","market-button market-primary");submit.type="submit";
  const err=make("p","","market-error");err.setAttribute("role","alert");
- form.append(grid,field("Vehicle details and disclosures",details),make("p","This remains a private draft on this device. No real listing or contact details are published. Never claim battery health or warranty coverage without evidence.","evflow-secondary-note"),err,submit);
- form.onsubmit=event=>{event.preventDefault();const data=Object.fromEntries(new FormData(form));data.unit=mode.value==="rent"?unit.value:"total";const result=validateListing(data);if(!result.ok){err.textContent=result.error;return;}
-  const state=load(ctx);const next={...result.listing,id:existing?.id||uid(),updatedAt:Date.now(),createdAt:existing?.createdAt||Date.now(),status:"draft"};
+ const picker=photoPicker(existing,submit);
+ form.append(grid,field("Vehicle details and disclosures",details),picker.section,make("p","This remains a private draft on this device. No real listing or contact details are published. Never claim battery health or warranty coverage without evidence.","evflow-secondary-note"),err,submit);
+ form.onsubmit=event=>{event.preventDefault();if(picker.isProcessing())return;const data=Object.fromEntries(new FormData(form));data.unit=mode.value==="rent"?unit.value:"total";const result=validateListing(data);if(!result.ok){err.textContent=result.error;return;}
+  const state=load(ctx);const next={...result.listing,photos:picker.getPhotos(),id:existing?.id||uid(),updatedAt:Date.now(),createdAt:existing?.createdAt||Date.now(),status:"draft"};
   if(!existing&&state.listings.length>=100){err.textContent="You have 100 saved drafts. Remove a draft before adding another.";return;}
   state.listings=existing?state.listings.map(x=>x.id===existing.id?next:x):[next,...state.listings];
-  if(save(ctx,state)){ctx.toast("Vehicle listing draft saved locally.");onDone();}
+  if(save(ctx,state)){ctx.toast("Vehicle listing draft saved locally.");onDone();}else{err.textContent="Device storage is full or unavailable. Remove some photos or unused drafts and try again."; }
  };
  root.append(form);
 }
@@ -233,6 +285,7 @@ export function renderMarketManagement(container,ctx){
   content.append(button("Create new offer",()=>{content.replaceChildren();listingForm(content,ctx,draw);},"market-button market-primary"));
   if(!state.listings.length)content.append(make("div","No offers saved yet. Create a vehicle sale or rental draft.","evflow-empty"));
   for(const listing of state.listings){const card=make("article",null,"market-record");card.append(status("PRIVATE DRAFT · "+(listing.mode==="rent"?"RENT":"SALE")),make("h3",String(listing.brand||"")+" "+String(listing.model||"")),make("p",String(listing.city||"")+" · "+String(listing.year||"")+" · "+String(listing.odometer??"")+" km"),make("strong",money(listing.price)+(listing.mode==="rent"?"/"+listing.unit:"")));
+   if(listingPhotos(listing.photos).length)card.append(listingPhotoGallery(listing.photos));
    const row=make("div",null,"market-actions");row.append(button("Edit draft",()=>{content.replaceChildren();listingForm(content,ctx,draw,listing);}),button("Remove draft",()=>{if(!window.confirm("Remove this local vehicle offer?"))return;const latest=load(ctx);latest.listings=latest.listings.filter(x=>x.id!==listing.id);if(save(ctx,latest))draw();}));card.append(row);content.append(card);}
   content.append(make("h2","My saved inquiries & rental requests","market-heading"));
   if(!state.requests.length)content.append(make("div","No inquiries or rental requests saved. Browse Explore EVs to try the workflow.","evflow-empty"));

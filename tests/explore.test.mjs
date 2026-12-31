@@ -69,3 +69,48 @@ test('Explore EVs entry point displays same all-type catalog irrespective of own
   }
  }finally{globalThis.document=previous;}
 });
+
+import {listingPhotos,LISTING_PHOTO_LIMIT,LISTING_PHOTO_LENGTH,prepareListingPhoto} from '../public/explore.mjs';
+test('listing photo storage accepts only bounded JPEG data and preserves optional legacy drafts',async()=>{
+ const image='data:image/jpeg;base64,/9j/2Q==';
+ assert.deepEqual(listingPhotos(undefined),[]);
+ assert.deepEqual(listingPhotos([image,'https://example.com/photo.jpg','data:image/svg+xml;base64,AAA=','data:image/jpeg;base64,'+'A'.repeat(LISTING_PHOTO_LENGTH)]),[image]);
+ assert.equal(listingPhotos(Array(9).fill(image)).length,LISTING_PHOTO_LIMIT);
+ await assert.rejects(prepareListingPhoto({type:'image/svg+xml',size:123}),/JPEG, PNG or WebP/);
+ await assert.rejects(prepareListingPhoto({type:'image/jpeg',size:13*1024*1024}),/12 MB/);
+});
+
+import {renderMarketManagement} from '../public/explore.mjs';
+test('rent and sale management saves photo previews, retains them when editing, and supports removal',async()=>{
+ class El{
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.value='';}
+  append(...children){this.children.push(...children);}
+  replaceChildren(...children){this.children=children;}
+  get firstChild(){return {textContent:''};}
+  setAttribute(k,v){this.attrs[k]=v;}
+  addEventListener(k,fn){this[k]=fn;}
+  all(p){return [...(p(this)?[this]:[]),...this.children.flatMap(n=>n.all?.(p)||[])];}
+  one(p){return this.all(p)[0];}
+  getContext(){return {fillRect(){},drawImage(){}};}
+  toDataURL(){return 'data:image/jpeg;base64,/9j/2Q==';}
+ }
+ const old={document:globalThis.document,Image:globalThis.Image,FormData:globalThis.FormData};
+ globalThis.document={createElement:t=>new El(t)};
+ globalThis.Image=class{naturalWidth=960;naturalHeight=640;async decode(){}};
+ globalThis.FormData=class{constructor(form){this.fields=form.all(n=>n.name).map(n=>[n.name,n.value]);}*[Symbol.iterator](){yield* this.fields;}};
+ try{
+  let state={listings:[],requests:[]};
+  const ctx={getProfile:()=>({type:'car',brand:'MG',model:'ZS EV'}),read:()=>state,save:(_,s)=>(state=s,true),toast:()=>{},showFeature:()=>{}};
+  const root=new El('div'),find=t=>root.one(n=>n.textContent===t),form=()=>root.one(n=>n.tag==='form'),findName=n=>root.one(x=>x.name===n);
+  renderMarketManagement(root,ctx);find('Create new offer').click();
+  for(const [k,v] of Object.entries(valid))if(findName(k))findName(k).value=v;
+  const f=root.one(n=>n.type==='file');f.files=[new Blob(['fixture'],{type:'image/jpeg'}),new Blob(['fixture'],{type:'image/png'})];await f.onchange();
+  assert.equal(root.all(n=>n.tag==='img').length,2);
+  form().onsubmit({preventDefault(){}});assert.equal(state.listings.length,1);assert.equal(state.listings[0].photos.length,2);
+  const reloaded=new El('div');renderMarketManagement(reloaded,ctx);assert.equal(reloaded.all(n=>n.tag==='img').length,2);
+  find('Edit draft').click();assert.equal(root.all(n=>n.tag==='img').length,2);
+  root.one(n=>n.attrs['aria-label']==='Remove vehicle photo 1').click();
+  findName('mode').value='rent';findName('mode').onchange();findName('unit').value='day';
+  form().onsubmit({preventDefault(){}});assert.equal(state.listings[0].mode,'rent');assert.equal(state.listings[0].photos.length,1);assert.equal(root.all(n=>n.tag==='img').length,1);
+ }finally{Object.assign(globalThis,old);}
+});
