@@ -5,7 +5,7 @@ export const RECOVERABLE_UI_ASSETS=Object.freeze([
  "ev.mjs","booking.mjs","care.mjs","appointments.mjs","flow-tools.mjs","journey.mjs",
  "facility-showcase.mjs","profile.mjs","vehicle-visual.mjs","vehicle-model.mjs","mg-story.mjs",
  "trip.mjs","trip-planner.mjs","assistance.mjs","assist-ai.mjs","ev-chat.mjs","onboarding.mjs",
- "vehicle-catalog.mjs","booking-extras.mjs","owner-care.mjs","explore.mjs","marketplace-photos.mjs",
+ "vehicle-catalog.mjs","booking-extras.mjs","owner-care.mjs","explore.mjs","marketplace-photos.mjs","news.mjs",
  "charging-plan.mjs","commercial.mjs","operator.mjs","operator-company.mjs","operator-operations.mjs",
  "operator-business.mjs","operator-demand.mjs","operator-service.mjs","module-loader.mjs",
  "operator.css","operator-operations.css","operator-business.css","operator-demand.css","operator-service.css"

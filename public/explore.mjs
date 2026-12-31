@@ -35,6 +35,8 @@ const sample=Object.freeze([
  {"id":"new-bus-jbm","kind":"new","type":"bus","photo":"bus-jbm","title":"JBM Eco-Life e12 electric bus","city":"Kakinada","features":["Commercial electric bus reference","Fleet specification and depot charging","Contact manufacturer for a vehicle-specific quote"],"price":null},
  {"id":"new-bus-byd","kind":"new","type":"bus","photo":"bus-byd","title":"Olectra-BYD electric airport bus","city":"Visakhapatnam","features":["Commercial electric bus reference","Fleet specification and depot charging","Contact manufacturer for a vehicle-specific quote"],"price":null},
  {"id":"new-bus-switch","kind":"new","type":"bus","photo":"bus-switch","title":"Switch electric double-decker bus","city":"Vijayawada","features":["Commercial electric bus reference","Fleet specification and depot charging","Contact manufacturer for a vehicle-specific quote"],"price":null},
+ {id:"statiq-nectar",kind:"parts",type:"car",photo:"part-wallbox",title:"Statiq Nectar Home EV Charger · wallbox",city:"Online supplier",price:35999,features:["Type 2 AC · Night Black reference","7.4 / 11 / 22 kW variants","IP66 · app scheduling and monitoring","2-year manufacturer warranty (verify terms)","Professional site survey and installation required"],supplier:{url:"https://www.statiq.in/shop/nectar-home-ev-charger",specs:"https://www.statiq.in/nectar",image:"https://d3orevttu06iqr.cloudfront.net/website/home_solutions/comapreNectarimage.webp",checked:"31 Dec 2026",variants:[{label:"7.4 kW",price:35999,mrp:50000,detail:"230 V single-phase · verify vehicle and home electrical capacity."},{label:"11 kW",price:40999,mrp:65999,detail:"400 V three-phase · manufacturer listing marked out of stock at check."},{label:"22 kW",price:44999,mrp:75000,detail:"400 V three-phase · requires compatible EV and adequate supply."}]}},
+ {id:"statiq-portable",kind:"parts",type:"car",photo:"part-portable",title:"Statiq Flow Portable EV Charger",city:"Online supplier",price:14999,features:["Type 2 AC · Blaze Black reference","3.3 kW / 7.4 kW options","LED display · IP66","2-year manufacturer warranty (verify terms)","Use only a correctly rated, earthed outlet; no extension boards or unverified adapters."],supplier:{url:"https://www.statiq.in/shop/flow-portable-ev-charger",specs:"https://www.statiq.in/3.3kw",image:"https://d3orevttu06iqr.cloudfront.net/website/home_solutions/comparePortableimage.webp",checked:"31 Dec 2026",variants:[{label:"3.3 kW",price:14999,mrp:28999,detail:"6–16 A · 5 m cable · suitable rated earthed outlet required."},{label:"7.4 kW",price:20999,mrp:32999,detail:"Dedicated, correctly rated supply required; verify plug and EV compatibility."},{label:"7.4 kW industrial plug",price:18999,mrp:30000,detail:"Compatible industrial outlet required; confirm site capacity and variant."}]}},
  {"id":"buy-part-wallbox","kind":"parts","type":"car","photo":"part-wallbox","title":"Home AC wallbox charger (EVSE)","city":"Rajahmundry","features":["Home charging equipment","Check connector, electrical supply and rating","Licensed electrician installation required"],"price":null},
  {"id":"buy-part-portable","kind":"parts","type":"car","photo":"part-portable","title":"Portable AC charger (EVSE)","city":"Kakinada","features":["Portable charging equipment, international reference","Match vehicle connector and local mains rating","Manufacturer-approved equipment only"],"price":null},
  {"id":"buy-part-dccharger","kind":"parts","type":"bus","photo":"part-dccharger","title":"Commercial DC fast charger","city":"Visakhapatnam","features":["Station equipment reference","Confirm power, connector and site requirements","Professional infrastructure installation only"],"price":null},
@@ -143,6 +145,14 @@ function image(item){
  const img=make("img");img.src="/assets/marketplace/"+photo.file;img.alt="Reference photograph: "+item.title;img.loading="lazy";img.decoding="async";img.addEventListener("error",fallback,{once:true});
  const caption=make("figcaption",null,"market-image-caption"),link=make("a","Photo credit · "+photo.license);link.href=photo.source;link.target="_blank";link.rel="noopener noreferrer";link.title=photo.author+" · "+photo.license;
  caption.append(link);frame.append(img,caption);
+ if(item.supplier){
+  // Supplier-hosted reference: only these published URLs, no user data or
+  // referrer. If unavailable, keep a clearly labeled licensed category photo.
+  const local=img.src,alt=img.alt;img.removeEventListener?.("error",fallback);
+  img.alt="Manufacturer product image: "+item.title;img.referrerPolicy="no-referrer";img.src=item.supplier.image;
+  link.textContent="Product image · Statiq";link.href=item.supplier.url;link.title="Official supplier product page";
+  img.addEventListener("error",()=>{img.src=local;img.alt="Related equipment reference (not this product)";link.textContent="Related reference photo · "+photo.license;link.href=photo.source;link.title=photo.author+" · "+photo.license;img.addEventListener("error",fallback,{once:true});},{once:true});
+ }
  return frame;
 }
 // Store only small, re-encoded image copies with existing local drafts.
@@ -227,10 +237,23 @@ function listingForm(root,ctx,onDone,existing=null){
  };
  root.append(form);
 }
+function officialProductContent(item,content){
+ content.append(status("SUPPLIER REFERENCE · STATIQ"),make("h3",item.title),make("p","Online manufacturer listing · prices checked "+item.supplier.checked,"market-location"));
+ const feats=make("ul",null,"market-specs");for(const f of item.features)feats.append(make("li",f));content.append(feats);
+ const price=make("strong",null,"market-price"),detail=make("p",null,"market-location"),mrp=make("small",null,"market-location"),row=make("div",null,"market-actions market-variants");
+ row.setAttribute("aria-label","Choose charger variant");
+ const controls=[];
+ const show=index=>{const v=item.supplier.variants[index];price.textContent=money(v.price);mrp.textContent="Listed MRP: "+money(v.mrp)+" · source snapshot, not an EVFlow quote.";detail.textContent=v.detail;controls.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));};
+ item.supplier.variants.forEach((v,i)=>{const b=button(v.label,()=>show(i));controls.push(b);row.append(b);});
+ const supplier=make("a","View supplier listing ↗","market-button market-primary market-supplier-link");supplier.href=item.supplier.url;supplier.target="_blank";supplier.rel="noopener noreferrer";
+ const specs=make("a","Specifications & compatibility ↗","market-legal");specs.href=item.supplier.specs;specs.target="_blank";specs.rel="noopener noreferrer";
+ content.append(make("strong","Power variant"),row,price,mrp,detail,make("small","Confirm current pricing, availability, installation and warranty directly with the supplier. EVFlow does not sell or reserve this equipment."),supplier,specs);show(0);
+}
 function requestCard(item,ctx,root,onDone){
  const box=make("article",null,"market-card");
  box.append(image(item));
  const content=make("div",null,"market-card-content");
+ if(item.supplier){officialProductContent(item,content);box.append(content);root.append(box);return;}
  content.append(status("REFERENCE CATALOG · DEMO"),make("h3",item.title),make("p",(TYPES.find(([key])=>key===item.type)?.[1]||"EV")+" · Example area: "+item.city,"market-location"));
  const feats=make("ul",null,"market-specs");for(const f of item.features)feats.append(make("li",f));content.append(feats);
  let estimate=()=>null;
@@ -254,8 +277,8 @@ export function renderExplore(container,ctx,selection={}){
  const root=make("section",null,"market-module"),body=make("div"),tabs=make("div",null,"market-tabs");
  const groups=[["buy","Buy"],["used","2nd hand"],["rent","Rent"],["sale","Sale"]];
  let tab=groups.some(([k])=>k===selection.tab)?selection.tab:"buy",buyKind="new",location="",query="",vehicle="";
- intro(root,"EVFLOW · MARKETPLACE","Explore EVs","Browse real vehicle and automotive component reference photos. Prices, rental terms and AP example areas are demonstration data, not confirmed offers. Save inquiries privately.");
- const tools=make("div",null,"market-toolbar"),vehicleSelect=select("market-vehicle",[["","All vehicle types"],...TYPES],""),city=select("market-city",[["","All sample areas"],...CITIES.filter(x=>x!=="Other area")],""),search=input("market-query","","search",false);search.placeholder="Search vehicles or accessories";search.setAttribute("aria-label","Search marketplace");
+ intro(root,"EVFLOW · MARKETPLACE","Explore EVs","Browse real vehicle and automotive component reference photos. Sample vehicle prices, rental terms and AP areas are demonstration data. Named supplier products show dated manufacturer references. Save inquiries privately.");
+ const tools=make("div",null,"market-toolbar"),vehicleSelect=select("market-vehicle",[["","All vehicle types"],...TYPES],""),city=select("market-city",[["","All sample areas"],...CITIES.filter(x=>x!=="Other area"),"Online supplier"],""),search=input("market-query","","search",false);search.placeholder="Search vehicles or accessories";search.setAttribute("aria-label","Search marketplace");
  city.setAttribute("aria-label","Filter by sample area");vehicleSelect.setAttribute("aria-label","Filter by vehicle type");location=city.value;
  tools.append(search,vehicleSelect,city,button("My requests & drafts ↗",()=>ctx.showFeature("market-management"),"market-button"));
  const update=()=>{body.replaceChildren();for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.dataset.tab===tab));
@@ -267,7 +290,7 @@ export function renderExplore(container,ctx,selection={}){
   }
   const kind=tab==="buy"?buyKind:tab;const grid=make("div",null,"market-grid");
   const visible=filterMarket(kind,location,query,vehicle);
-  body.append(make("p",visible.length+" catalog "+(visible.length===1?"result":"results")+" · genuine model / component reference photographs, not actual stock or listings. "+(kind==="parts"?"Vehicle filters are example categories, not compatibility guarantees.":"") + "","market-note"));
+  body.append(make("p",visible.length+" catalog "+(visible.length===1?"result":"results")+" · reference photographs, not confirmed local stock or offers. "+(kind==="parts"?"Vehicle filters are example categories, not compatibility guarantees.":"") + "","market-note"));
   for(const item of visible)requestCard(item,ctx,grid);
   if(!visible.length){const empty=make("div","No sample matches. Explore all areas or change your search.","evflow-empty");empty.append(button("Show all sample results",()=>{location="";city.value="";query="";search.value="";vehicle="";vehicleSelect.value="";update();}));body.append(empty);}
   else body.append(grid);

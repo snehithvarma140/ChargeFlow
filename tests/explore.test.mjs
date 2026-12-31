@@ -114,3 +114,14 @@ test('rent and sale management saves photo previews, retains them when editing, 
   form().onsubmit({preventDefault(){}});assert.equal(state.listings[0].mode,'rent');assert.equal(state.listings[0].photos.length,1);assert.equal(root.all(n=>n.tag==='img').length,1);
  }finally{Object.assign(globalThis,old);}
 });
+
+test('Statiq supplier references give current snapshot variants and link to official sources without fake inventory',()=>{
+ const products=filterMarket('parts').slice(0,2);
+ assert.deepEqual(products.map(x=>x.id),['statiq-nectar','statiq-portable']);
+ assert.deepEqual(products.map(x=>x.supplier.variants.map(v=>v.price)),[[35999,40999,44999],[14999,20999,18999]]);
+ for(const p of products){assert.match(p.supplier.url,/^https:\/\/www\.statiq\.in\/shop\//);assert.match(p.supplier.image,/^https:\/\/d3orevttu06iqr\.cloudfront\.net\/website\/home_solutions\//);assert.equal(p.city,'Online supplier');assert.equal(p.supplier.checked,'31 Dec 2026');}
+ assert.equal(filterMarket('parts','Online supplier').length,2);
+ const config=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
+ const csp=config.headers.flatMap(x=>x.headers).find(x=>x.key==='Content-Security-Policy'&&x.value.includes('tile.openstreetmap.org')).value;
+ for(const p of products)assert.ok(csp.includes(p.supplier.image));
+});

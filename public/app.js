@@ -459,7 +459,7 @@ setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot
 
 // EVFlow fullscreen navigation, lazy feature modules and device-local records.
 let activeView=null,viewSequence=0,viewCleanup=null,viewReturn=null,featureMeta=null,lastTrigger=null;
-const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",care:"EV Care",commercial:"Commercial Drivers",explore:"Explore EVs","market-management":"Rent & sale management","charging-plan":"Charging plan",experience:"Experience rankings"};
+const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",care:"EV Care",commercial:"Commercial Drivers",explore:"Explore EVs","market-management":"Rent & sale management","charging-plan":"Charging plan",experience:"Experience rankings",news:"EV News"};
 const view=$("evflow-view"),viewContent=$("evflow-content"),mapApp=document.querySelector(".map-app");
 function clearView(){try{viewCleanup?.();}catch{}viewCleanup=null;viewContent.replaceChildren();}
 function closeView(){++viewSequence;clearView();activeView=null;view.hidden=true;mapApp.inert=false;lastTrigger?.focus();map?.invalidateSize({pan:false});}
@@ -507,9 +507,11 @@ async function renderMenu(token){
  const visual=e("section");viewContent.append(visual);
  const module=await loadClientModule("vehicle-visual.mjs",{baseUrl:import.meta.url});if(token!==viewSequence)return;
  const cleanVehicle=module.renderVehicleVisual(visual,profile,{mode:"features"});
+ const newsPreview=e("section");viewContent.append(newsPreview);
  const story=e("section");viewContent.append(story);
  const cleanStory=module.renderFeatureStory?.(story,profile,{openFeature:showFeature});
  viewCleanup=()=>{cleanVehicle?.();if(typeof cleanStory==="function")cleanStory();};
+ try{const news=await loadClientModule("news.mjs",{baseUrl:import.meta.url});if(token!==viewSequence)return;news.renderNewsPreview(newsPreview,{showFeature});}catch{if(token!==viewSequence)return;const open=e("button","Explore EV News →","ev-news-action");open.type="button";open.onclick=()=>showFeature("news");newsPreview.append(open);}
  viewContent.append(e("p","Networkwide live availability, real reservations, vehicle connections and payments require operator and OEM integrations.","evflow-secondary-note"));
 }
 async function showFeature(name,meta={}){
@@ -526,6 +528,7 @@ async function showFeature(name,meta={}){
   if(name==="profile"){module=await loadClientModule("profile.mjs",{baseUrl:import.meta.url});renderer=module.renderProfile;}
   else if(name==="trip"){module=await loadClientModule("trip.mjs",{baseUrl:import.meta.url});renderer=module.renderTrip;}
   else if(name==="assistance"){module=await loadClientModule("assistance.mjs",{baseUrl:import.meta.url});renderer=module.renderAssistance;}
+  else if(name==="news"){module=await loadClientModule("news.mjs",{baseUrl:import.meta.url});renderer=module.renderNews;}
   else if(name==="care"){module=await loadClientModule("owner-care.mjs",{baseUrl:import.meta.url});renderer=module.renderOwnerCare;}
   else if(name==="explore"||name==="market-management"){module=await loadClientModule("explore.mjs",{baseUrl:import.meta.url});renderer=name==="explore"?module.renderExplore:module.renderMarketManagement;}
   else if(name==="charging-plan"){module=await loadClientModule("charging-plan.mjs",{baseUrl:import.meta.url});renderer=module.renderChargingPlan;}

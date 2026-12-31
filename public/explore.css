@@ -66,3 +66,6 @@ html[data-theme=light] .market-tab[aria-pressed=true],html[data-theme=light] .ma
 .market-photo-remove{font:inherit;font-size:12px;font-weight:650;min-height:40px;color:inherit;background:transparent;border:0;border-top:1px solid var(--view-border);cursor:pointer}
 .market-photo-status{font-size:12px;line-height:1.4;color:var(--view-muted);margin:0}
 .market-photo-status:empty{display:none}
+
+.market-variants .market-button{font-size:12px;padding:7px 10px;min-height:39px}
+.market-supplier-link{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;line-height:1.3}
