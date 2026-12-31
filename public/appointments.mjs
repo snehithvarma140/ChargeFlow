@@ -37,7 +37,7 @@ export function openingState(place,now=Date.now()){
 export function withinWindow(date,now=Date.now()){
  return validDate(date)&&date>=istDateKey(now)&&date<=addDays(istDateKey(now),14);
 }
-function overlaps(list,from,to){return list.some(x=>Number.isFinite(x.from)&&Number.isFinite(x.to)&&x.from<to&&x.to>from);}
+function overlaps(list,from,to){return list.some(x=>!isCancelledAppointment(x)&&Number.isFinite(x.from)&&Number.isFinite(x.to)&&x.from<to&&x.to>from);}
 export function appointmentSlots(place,date,list=[],now=Date.now()){
  if(!withinWindow(date,now))return [];
  const periods=dailyHours(place,date);if(periods===null)return null;
@@ -59,16 +59,90 @@ export function preferredAppointment(place,date,time,list=[],now=Date.now()){
  if(overlaps(list,from,to))throw Error("You already have a saved appointment at that time.");
  return {from,to,hoursConfirmed:slots!==null};
 }
-export function saveAppointment(list,place,profile,{date,time,job},now=Date.now()){
+export function saveAppointment(list,place,profile,{date,time,job,reason},now=Date.now()){
  if(!place?.id||!profile?.type||!profile?.brand||typeof job!=="string"||!job.trim()||job.length>100)throw Error("Choose a service before saving.");
  const slot=preferredAppointment(place,date,time,list,now);
- return {id:globalThis.crypto.randomUUID(),placeId:place.id,placeName:place.name,kind:place.kind,vehicleType:profile.type,brand:profile.brand,job,...slot,createdAt:now,demo:true};
+ const detail=normalizeVisitNote(reason);
+ return {id:globalThis.crypto.randomUUID(),placeId:place.id,placeName:place.name,kind:place.kind,vehicleType:profile.type,brand:profile.brand,job,...(detail?{reason:detail}:{}),...slot,createdAt:now,demo:true};
 }
 
-export function completeDemoAppointment(list,id,now=Date.now()){
+export function normalizeVisitNote(input){
+ if(input==null)return "";
+ if(typeof input!=="string")throw Error("Enter a short note.");
+ const note=input.trim();if(note.length>300||/[\x00-\x08\x0b-\x1f\x7f]/.test(note))throw Error("Enter a visit note of up to 300 characters.");
+ return note;
+}
+export function isCancelledAppointment(a){return a?.status==="cancelled"||Number.isFinite(a?.cancelledAt);}
+export function cancelDemoAppointment(list,id,now=Date.now()){
  if(!Array.isArray(list)||!Number.isFinite(now))throw Error("Invalid appointment details.");
  const item=list.find(a=>a?.id===id);
- if(!item||item.demo!==true||!Number.isFinite(item.to)||item.to>now)throw Error("Only a past demo visit can be marked completed.");
- if(Number.isFinite(item.completedAt))return list;
- return list.map(a=>a.id===id?{...a,completedAt:now}:a);
+ if(!item||item.demo!==true||!Number.isFinite(item.to)||item.to<=now||Number.isFinite(item.completedAt))throw Error("Only an upcoming local appointment can be cancelled.");
+ if(isCancelledAppointment(item))return list;
+ return list.map(a=>a.id===id?{...a,status:"cancelled",cancelledAt:now}:a);
+}
+export function completeDemoAppointment(list,id,now=Date.now(),note){
+
+ if(!Array.isArray(list)||!Number.isFinite(now))throw Error("Invalid appointment details.");
+ const item=list.find(a=>a?.id===id);
+ if(!item||item.demo!==true||isCancelledAppointment(item)||!Number.isFinite(item.to)||item.to>now)throw Error("Only a past demo visit can be marked completed.");
+ const detail=normalizeVisitNote(note);
+ if(Number.isFinite(item.completedAt)){
+  if(note===undefined||detail===(item.completionNote??""))return list;
+  return list.map(a=>a.id===id?{...a,completionNote:detail}:a);
+ }
+ return list.map(a=>a.id===id?{...a,completedAt:now,...(detail?{completionNote:detail}:{})}:a);
+
+}
+
+
+// Shared device-local history for profile and Service & repair.
+// Never infer that a past preferred slot became a real completed visit.
+export function classifyVisit(a,now=Date.now()){
+ if(isCancelledAppointment(a))return "cancelled";
+ if(a?.demo===true&&Number.isFinite(a.completedAt)&&a.completedAt>=a.from&&a.completedAt<=now)return "completed";
+ if(Number.isFinite(a?.to)&&a.to>now)return "scheduled";
+ return "unconfirmed";
+}
+const historyEl=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
+const labels={completed:"Completed (local)",scheduled:"Requested",unconfirmed:"Past · unconfirmed",cancelled:"Cancelled"};
+export function renderAppointmentHistory(container,ctx,{profileShortcut=false}={}){
+ const box=historyEl("section",null,"evf-health-section evf-visit-section evf-appointment-history");box.id="evf-appointment-history";
+ const heading=historyEl("div",null,"evf-health-head"),headingCopy=historyEl("div");
+ headingCopy.append(historyEl("span","MY VEHICLE CARE","evf-kicker"),historyEl("h2","Appointment history"));
+ heading.append(headingCopy,historyEl("span","Local demo","evf-demo-tag"));box.append(heading);
+ const body=historyEl("div");box.append(body);
+ function draw(){
+  body.replaceChildren();const now=Date.now(),raw=ctx.getAppointments?.()??ctx.read?.("cf-care-appointments-v1",[])??[];
+  const visits=(Array.isArray(raw)?raw:[]).filter(a=>a?.demo===true&&Number.isFinite(a.from)&&Number.isFinite(a.to)).sort((a,b)=>b.from-a.from);
+  const groups=historyEl("div",null,"evf-stat-grid evf-visit-grid");
+  for(const [status,label] of [["completed","Completed demo visits"],["scheduled","Upcoming requests"],["unconfirmed","Past · unconfirmed"],["cancelled","Cancelled"]]){
+   const tile=historyEl("div",null,"evf-stat-card");tile.append(historyEl("span",label),historyEl("strong",String(visits.filter(a=>classifyVisit(a,now)===status).length)));groups.append(tile);
+  }
+  body.append(groups,historyEl("h3","Your appointments","evf-visit-heading"));
+  if(!visits.length)body.append(historyEl("p","No local appointments saved yet. Choose a service centre or repair shop to make a demo request.","evf-scene-note"));
+  for(const a of visits){
+   const status=classifyVisit(a,now),card=historyEl("article",null,"evf-visit-card"),copy=historyEl("div",null,"evf-visit-copy");
+   const fmt=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"});
+   copy.append(historyEl("strong",String(a.placeName||"EV service point")),historyEl("span",fmt.format(a.from)+" IST · "+String(a.brand||"EV")),historyEl("span","Requested service: "+String(a.job||"Service visit")));
+   if(a.reason)copy.append(historyEl("span","Reason for visit: "+a.reason));
+   copy.append(historyEl("small",status==="completed"?"Completion recorded on this device; not workshop-confirmed.":status==="scheduled"?"Requested locally, not confirmed by the workshop.":status==="cancelled"?"Local request cancelled.": "Appointment time passed; service not confirmed."));
+   if(status==="completed"&&a.completionNote)copy.append(historyEl("span","Visit note: "+a.completionNote));
+   card.append(copy,historyEl("span",labels[status],"evf-visit-tag evf-visit-"+status));
+   if((status==="unconfirmed"||status==="completed")&&typeof ctx.completeAppointment==="function"){
+    const form=historyEl("form",null,"evf-visit-form"),label=historyEl("label",status==="completed"?"Edit visit note (optional)":"Why did you visit / what was done? (optional)"),note=historyEl("textarea");
+    note.maxLength=300;note.rows=2;note.value=a.completionNote||"";note.placeholder="Add a short note about the visit";label.append(note);
+    const button=historyEl("button",status==="unconfirmed"?"Mark demo visit completed":"Save visit note","evf-action");button.type="submit";form.append(label,button);
+    form.onsubmit=async ev=>{ev.preventDefault();button.disabled=true;try{const ok=await ctx.completeAppointment(a,note.value);if(ok!==false)draw();else button.disabled=false;}catch{button.disabled=false;ctx.toast?.("Could not save demo visit.");}};card.append(form);
+   }
+   if(status==="scheduled"&&typeof ctx.cancelAppointment==="function"){
+    const cancel=historyEl("button","Cancel local request","evf-action");cancel.type="button";cancel.onclick=async()=>{if(await ctx.cancelAppointment(a.id)!==false)draw();};card.append(cancel);
+   }
+   body.append(card);
+  }
+  if(profileShortcut&&typeof ctx.showFeature==="function"){
+   const change=historyEl("button","Manage appointments","evf-action evf-action-primary");change.type="button";change.onclick=()=>ctx.showFeature("care",{tab:"repair",focusHistory:true});body.append(change);
+  }
+ }
+ box.append(historyEl("p","Device-local demonstration requests only. Real appointments and repair outcomes are not confirmed or sent to any provider.","evf-scene-note"));
+ draw();container.append(box);return {box,refresh:draw};
 }

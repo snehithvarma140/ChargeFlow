@@ -77,3 +77,57 @@ test("saved demo slot opens the bookings view",()=>{
  const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
  assert.match(js,/Demo reservation saved\. No real charger has been booked\."\);showFeature\("bookings",\{reservationId:b.id\}\)/);
 });
+
+test("appointment reason, explicit completion note and cancellation persist without blocking released slots",async()=>{
+ const {completeDemoAppointment,cancelDemoAppointment,classifyVisit}=await import("../public/appointments.mjs");
+ const a=saveAppointment([],ather,bike,{date:"2026-12-28",time:"10:00",job:"Battery diagnostics",reason:"  Battery warning  "},now);
+ assert.equal(a.reason,"Battery warning");
+ assert.equal(classifyVisit(a,now),"scheduled");
+ const cancelled=cancelDemoAppointment([a],a.id,now);
+ assert.equal(classifyVisit(cancelled[0],now),"cancelled");assert.equal(cancelled[0].reason,"Battery warning");
+ assert.doesNotThrow(()=>saveAppointment(cancelled,ather,bike,{date:"2026-12-28",time:"10:00",job:"Routine servicing"},now));
+ assert.throws(()=>completeDemoAppointment(cancelled,a.id,a.to+1),/past demo/);
+ assert.equal(classifyVisit(a,a.to+1),"unconfirmed");
+ const completed=completeDemoAppointment([a],a.id,a.to+1,"Technician checked warning");
+ assert.equal(classifyVisit(completed[0],a.to+2),"completed");assert.equal(completed[0].completionNote,"Technician checked warning");
+ const amended=completeDemoAppointment(completed,a.id,a.to+2,"Recorded battery inspection");
+ assert.equal(amended[0].completionNote,"Recorded battery inspection");assert.equal(amended[0].completedAt,completed[0].completedAt);
+ assert.throws(()=>saveAppointment([],ather,bike,{date:"2026-12-28",time:"10:00",job:"Battery diagnostics",reason:"x".repeat(301)},now),/300/);
+});
+test("profile appointment shortcut routes directly into Service & repair and history renders actual records/reasons/statuses",async()=>{
+ const {renderAppointmentHistory,completeDemoAppointment}=await import("../public/appointments.mjs");
+ class Node {
+  constructor(tag){this.tag=tag;this.children=[];this.textContent="";}
+  append(...x){this.children.push(...x);}
+  replaceChildren(...x){this.children=x;}
+ }
+ const doc=globalThis.document;
+ globalThis.document={createElement:t=>new Node(t)};
+ const find=(node,p)=>p(node)?node:node.children.map(n=>find(n,p)).find(Boolean);
+ const today=Date.now(),past={id:"old",demo:true,from:today-600000,to:today-300000,brand:"MG",placeName:"Test Garage",job:"Motor inspection",reason:"Noise during acceleration"},current={id:"next",demo:true,from:today+300000,to:today+600000,placeName:"Test Workshop",brand:"MG",job:"Battery diagnostics"};
+ let records=[past,current],routed=[];
+ try{
+  const container=new Node("main");
+  const ctx={getAppointments:()=>records,showFeature:(...arg)=>routed.push(arg),completeAppointment:(a,note)=>{records=completeDemoAppointment(records,a.id,Date.now(),note);return true;}};
+  renderAppointmentHistory(container,ctx,{profileShortcut:true});
+  assert.ok(find(container,n=>n.textContent==="Requested service: Motor inspection"));
+  assert.ok(find(container,n=>n.textContent==="Reason for visit: Noise during acceleration"));
+  assert.ok(find(container,n=>n.textContent==="Test Garage"));assert.ok(find(container,n=>n.textContent==="Past · unconfirmed"));
+  assert.equal(find(container,n=>n.textContent==="Visit note: "),undefined);
+  find(container,n=>n.textContent==="Manage appointments").onclick();
+  assert.deepEqual(routed,[["care",{tab:"repair",focusHistory:true}]]);
+  const form=find(container,n=>n.tag==="form");find(form,n=>n.tag==="textarea").value="Owner recorded workshop check";
+  await form.onsubmit({preventDefault(){}});
+  assert.ok(find(container,n=>n.textContent==="Completed (local)"));
+  assert.ok(find(container,n=>n.textContent==="Visit note: Owner recorded workshop check"));
+  const careRoot=new Node("div");renderAppointmentHistory(careRoot,ctx);
+  assert.ok(find(careRoot,n=>n.textContent==="Visit note: Owner recorded workshop check"));
+  assert.equal(find(careRoot,n=>n.textContent==="Manage appointments"),undefined);
+ }finally{if(doc===undefined)delete globalThis.document;else globalThis.document=doc;}
+});
+
+test("map appointment shortcut enters the shared service-repair history rather than the obsolete modal",()=>{
+ const js=readFileSync(new URL("../public/app.js",import.meta.url),"utf8"),start=js.indexOf("function showMyAppointments(){"),end=js.indexOf('$("appointments-close")',start);
+ assert.match(js.slice(start,end),/showFeature\("care",\{tab:"repair",focusHistory:true\}\)/);assert.doesNotMatch(js.slice(start,end),/showModal\(/);
+ assert.match(js,/all.onclick=showMyAppointments/);
+});

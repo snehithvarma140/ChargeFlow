@@ -1,4 +1,5 @@
 import {careMatches} from './care.mjs';
+import {renderAppointmentHistory} from './appointments.mjs';
 import {MARKET_PHOTOS,EV_PARTS_REFERENCES} from './marketplace-photos.mjs';
 const KEY='cf-owner-care-v1';
 const PARK='cf-parking-v1';
@@ -121,23 +122,52 @@ export function renderOwnerCare(container,ctx,selection={}){
   return card(el('h3',title),note('Prepare a request to discuss with a qualified provider. This does not send anything.'),form);
  };
  const renderRepair=()=>{
-  const block=card(heading('Find qualified care','Choose the symptom category to find nearby service and repair locations. No charging-station results.'));
+  const block=card(heading('Service & repair','Explore care options for '+vehicle+'. Choose your concern, then find a nearby source-listed workshop.'));
   const issue=sel(REPAIR_ISSUES.map(([id,title])=>[id,title]));issue.value=jobKind;
-  const description=note(REPAIR_ISSUES.find(([id])=>id===jobKind)?.[3]);
-  block.append(field('What needs attention?',issue),description);
+  const offerGrid=el('div',null,'oc-service-grid');
+  const description=el('div',null,'oc-service-focus');
   const results=el('div',null,'oc-results');
+  let loading=typeof ctx.refreshCare==='function'&&!safeArray(ctx.getCare?.()).length;
+  const offers={
+   battery:{title:'Battery diagnosis',photo:profile?.type==='bike'?'part-bikebattery':'part-battery',jobs:['Battery warning and range-loss inspection','Technician-led capacity and BMS assessment']},
+   motor:{title:'Motor & drivetrain',photo:profile?.type==='bike'?'part-hubmotor':'part-axle',jobs:['Drive-power warning inspection','Motor noise and drivetrain fault assessment']},
+   inverter:{title:'Charging & electronics',photo:'part-inverter',jobs:['Power-electronics warning inspection','Charging inlet and charging-fault assessment']},
+   basic:{title:'General maintenance',photo:'part-tyres',jobs:['Tyres, punctures and fitting','Routine mechanical or body care where supported']}
+  };
+  function placeCard(p){
+   const x=el('section',null,'oc-place');
+   x.append(el('span',p.kind==='service'?'Brand service centre':'General repair · Basic jobs','evflow-tag'),el('h3',p.name),el('p',p.address||'Address not listed'),el('small',Number.isFinite(p.distanceKm)?p.distanceKm.toFixed(1)+' km straight-line · '+(p.source||'Source-listed location'):(p.source||'Source-listed location')));
+   const jobs=safeArray(p.jobs).filter(j=>typeof j==='string'&&j.trim());
+   if(jobs.length){const list=el('ul',null,'oc-service-jobs');for(const j of jobs)list.append(el('li',j));x.append(el('strong','Listed services'),list);}
+   else x.append(note('Specific supported jobs are not published. Ask before visiting.'));
+   const a=actions(button('View / appointment',()=>ctx.openCare?.(p),true));
+   if(p.sourceUrl&&/^https:\/\//i.test(p.sourceUrl)){const l=el('a','Original listing','evflow-secondary');l.href=p.sourceUrl;l.target='_blank';l.rel='noopener noreferrer';a.append(l);}x.append(a);return x;
+  }
   const show=()=>{
-   results.replaceChildren();description.textContent=REPAIR_ISSUES.find(([id])=>id===jobKind)?.[3];const found=repairMatches(ctx.getCare?.(),profile,jobKind).slice(0,5);
-   if(!found.length)results.append(el('p','No matching source-listed workshop is currently loaded for your area. Use the map to check nearby service points.','evflow-empty'));
-   for(const p of found){
-    const x=el('section',null,'oc-place');
-    x.append(el('span',p.kind==='service'?'Brand service centre':'General repair · Basic jobs','evflow-tag'),el('h3',p.name),el('p',p.address||'Address not listed'),el('small',Number.isFinite(p.distanceKm)?p.distanceKm.toFixed(1)+' km · '+(p.source||'Source-listed location'):(p.source||'Source-listed location')));
-    const a=actions(button('View / appointment',()=>ctx.openCare?.(p),true));
-    if(p.sourceUrl&&/^https:\/\//i.test(p.sourceUrl)){const l=el('a','Original listing','evflow-secondary');l.href=p.sourceUrl;l.target='_blank';l.rel='noopener noreferrer';a.append(l);}x.append(a);results.append(x);
+   offerGrid.replaceChildren();description.replaceChildren();results.replaceChildren();
+   for(const [id,title,icon] of REPAIR_ISSUES){
+    const data=offers[id],photo=MARKET_PHOTOS[data.photo],tile=el('button',null,'oc-service-offer');tile.type='button';tile.setAttribute('aria-pressed',String(jobKind===id));
+    const media=el('div',null,'oc-service-media');const img=el('img');img.src='/assets/marketplace/'+photo.file;img.alt='Related component reference: '+data.title;img.loading='lazy';media.append(img,el('span','Component reference','oc-service-photo-label'));
+    const copy=el('div',null,'oc-service-copy');copy.append(el('span',icon,'oc-service-icon'),el('strong',data.title),el('small',title),el('span',id===jobKind?'Selected ✓':'Explore care →','oc-service-select'));tile.append(media,copy);
+    tile.onclick=()=>{jobKind=id;issue.value=id;show();};offerGrid.append(tile);
    }
-   results.append(note(jobKind!=='basic'?'For electrical faults use a manufacturer-authorised or demonstrably qualified EV technician. Listed service centres are not verified availability or technician qualifications.':'Confirm EV-compatible tools and training before visiting a general shop.'));
+   const data=offers[jobKind],photo=MARKET_PHOTOS[data.photo];description.append(el('span','SERVICE GUIDE · NOT A DIAGNOSIS','evflow-tag'),el('h3',data.title),el('p',REPAIR_ISSUES.find(([id])=>id===jobKind)?.[3]));
+   const jobs=el('ul',null,'oc-service-jobs');for(const j of data.jobs)jobs.append(el('li',j));description.append(jobs,note('Ask the provider about these jobs; this guide does not establish a fault or a workshop’s capabilities.'));
+   const source=el('a','Component photo source ↗');source.href=photo.source;source.target='_blank';source.rel='noopener noreferrer';description.append(source);
+   if(loading){results.append(el('p','Loading nearby service directory…','evflow-empty'));return;}
+   const found=repairMatches(ctx.getCare?.(),profile,jobKind);
+   const table=(label,desc,rows,empty)=>{const section=el('section',null,'oc-service-group');section.append(el('h3',label),note(desc));if(rows.length)for(const p of rows.slice(0,5))section.append(placeCard(p));else section.append(el('p',empty,'evflow-empty'));results.append(section);};
+   table('Manufacturer-listed service centres','Selected brand and vehicle category · nearest directory results.',found.filter(p=>p.kind==='service'),'No matching manufacturer-listed centre in the currently loaded nearby area. Use the service map and select another area to expand your search; contact your manufacturer for additional centres.');
+   if(jobKind==='basic')table('General repair shops','Basic repair listings only; specific jobs are shown as published.',found.filter(p=>p.kind==='repair'),'No nearby general repair listings loaded. Try another area on the service map.');
+   else results.append(note('Electrical faults require a manufacturer-authorised or demonstrably qualified EV technician. General repair listings are not offered for high-voltage diagnosis or repair.'));
+   results.append(note('Directory information only — contact the workshop to confirm model support, qualifications, hours, price and availability. EVFlow does not verify live workshop capacity.'));
   };issue.onchange=()=>{if(REPAIR_ISSUES.some(([id])=>id===issue.value)){jobKind=issue.value;show();}};show();
-  block.append(results,actions(button('Service map',()=>{if(ctx.openCareMap)ctx.openCareMap(jobKind==='basic'?'basic':'electrical');else ctx.closeView?.();}),button('My appointments',()=>ctx.openAppointments?.(),true)));panel.append(block);
+  let visitHistory;
+  const scrollHistory=()=>visitHistory?.box.scrollIntoView?.({block:'start',behavior:'smooth'});
+  block.append(field('What needs attention?',issue),offerGrid,description,results,actions(button('Service map',()=>{if(ctx.openCareMap)ctx.openCareMap(jobKind==='basic'?'basic':'electrical');else ctx.closeView?.();}),button('My appointments',scrollHistory,true)));panel.append(block);
+  visitHistory=renderAppointmentHistory(panel,ctx);
+  if(selection.focusHistory){selection={...selection,focusHistory:false};if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{if(!closed&&active==='repair'&&visitHistory.box.isConnected)scrollHistory();});else scrollHistory();}
+  if(loading)Promise.resolve().then(()=>ctx.refreshCare()).catch(()=>{}).finally(()=>{loading=false;if(!closed&&active==='repair'&&block.isConnected!==false)show();});
  };
  const renderBattery=()=>{
   panel.append(batteryDashboard(demoBattery(profile,ctx.read('cf-battery-level-v1',{}))));

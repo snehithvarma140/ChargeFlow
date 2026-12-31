@@ -1,3 +1,5 @@
+import {renderAppointmentHistory,classifyVisit} from "./appointments.mjs";
+export {classifyVisit};
 import {renderVehicleVisual,vehicleHealthDemo} from "./vehicle-visual.mjs";
 import {planTypes,CHARGING_PLAN_KEY,calculateChargingPlan} from "./charging-plan.mjs";
 import {makeWalletButton,renderWallet,currentWallet,money as walletMoney} from "./booking-extras.mjs";
@@ -148,41 +150,7 @@ export function createProfileWallet(ctx){
  button.setAttribute("aria-controls",panel.id);
  return {button,panel};
 }
-export function classifyVisit(a,now=Date.now()){
- if(a?.demo===true&&Number.isFinite(a.completedAt)&&a.completedAt>=a.from&&a.completedAt<=now)return "completed";
- if(Number.isFinite(a?.from)&&a.from>now)return "scheduled";
- return "unconfirmed";
-}
-function renderVisits(page,ctx){
- const box=el("section","evf-health-section evf-visit-section"),heading=el("div","evf-health-head");
- heading.append(el("div"),el("span","evf-demo-tag","Local demo"));
- heading.firstChild.append(el("span","evf-kicker","MY VEHICLE CARE"),el("h2",null,"Service visits"));
- box.append(heading);const body=el("div");
- function draw(){
-  body.replaceChildren();const now=Date.now(),raw=ctx.getAppointments?.()??ctx.read?.("cf-care-appointments-v1",[])??[];
-  const visits=(Array.isArray(raw)?raw:[]).filter(a=>a?.demo===true&&Number.isFinite(a.from)&&Number.isFinite(a.to)).sort((a,b)=>b.from-a.from);
-  const groups=el("div","evf-stat-grid evf-visit-grid");
-  for(const [status,label] of [["completed","Completed demo visits"],["scheduled","Upcoming appointments"],["unconfirmed","Past · unconfirmed"]]){
-   const tile=el("div","evf-stat-card");tile.append(el("span",null,label),el("strong",null,String(visits.filter(a=>classifyVisit(a,now)===status).length)));groups.append(tile);
-  }
-  body.append(groups,el("h3","evf-visit-heading","Appointment history"));
-  if(!visits.length)body.append(el("p","evf-scene-note","No local demo appointments saved yet. Choose a service point on the map to request a demo visit."));
-  for(const a of visits){
-   const status=classifyVisit(a,now),card=el("article","evf-visit-card"),copy=el("div","evf-visit-copy");
-   const date=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"}).format(a.from);
-   copy.append(el("strong",null,String(a.placeName||"EV service point")),el("span",null,date+" IST · "+String(a.job||"Service visit")),el("small",null,String(a.brand||"")+" · "+(status==="completed"?"Completion recorded on this device.":status==="scheduled"?"Scheduled locally, not confirmed by the workshop.":"Appointment time passed; service not confirmed.")));
-   const tag=el("span","evf-visit-tag evf-visit-"+status,status==="completed"?"Completed":status==="scheduled"?"Scheduled":"Unconfirmed");
-   card.append(copy,tag);
-   if(status==="unconfirmed"&&typeof ctx.completeAppointment==="function"){
-    const button=el("button","evf-action","Mark demo visit completed");button.type="button";button.onclick=async()=>{button.disabled=true;try{const ok=await ctx.completeAppointment(a);if(ok!==false)draw();else button.disabled=false;}catch{button.disabled=false;ctx.toast?.("Could not save demo visit.");}};card.append(button);
-   }
-   body.append(card);
-  }
-  if(typeof ctx.openAppointments==="function"){const c=el("button","evf-action","Manage appointments");c.type="button";c.onclick=()=>ctx.openAppointments();body.append(c);}
- }
- box.append(body,el("p","evf-scene-note","These records are device-local demonstrations. They are not appointments or repair outcomes confirmed by a service provider."));
- draw();page.append(box);
-}
+function renderVisits(page,ctx){renderAppointmentHistory(page,ctx,{profileShortcut:true});}
 export const PARTNERSHIP_KEY="cf-partnership-drafts-v1";
 export function preparePartnershipDraft(input,now=Date.now()){
  const kind=String(input?.kind??""), area=String(input?.area??"").trim(), detail=String(input?.detail??"").trim();

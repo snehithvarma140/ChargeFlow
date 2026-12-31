@@ -3,7 +3,7 @@ import {loadClientModule} from "./module-loader.mjs";
 import {companyIdentity} from "./operator-company.mjs";
 import { CITIES, distanceKm, nextAlternative, priorityTileLayer } from "./ev.mjs";
 import { VEHICLES, validProfile, nearbyCare, mergeCare, WRENCH_SVG } from "./care.mjs";
-import { DAY_NAMES, istDateKey, addDays, dailyHours, timeLabel, openingState, appointmentSlots, saveAppointment, completeDemoAppointment } from "./appointments.mjs";
+import { DAY_NAMES, istDateKey, addDays, dailyHours, timeLabel, openingState, appointmentSlots, saveAppointment, completeDemoAppointment, cancelDemoAppointment, isCancelledAppointment, classifyVisit } from "./appointments.mjs";
 import { nextSlots, reserveSlot, SLOT_MS } from "./booking.mjs";
 import {priceForPort,bookingState} from "./flow-tools.mjs";
 const $=id=>document.getElementById(id);
@@ -165,20 +165,23 @@ function openCare(p){
  renderCareDetails();renderResults();
 }
 function showMyAppointments(){
- const dlg=$("appointments-dialog");renderAppointmentsList();if(!dlg.open)dlg.showModal();
+ showFeature("care",{tab:"repair",focusHistory:true});
 }
 $("appointments-close").onclick=()=>$("appointments-dialog").close();
 function cancelAppointment(id){
- const old=read("cf-care-appointments-v1",[]);const next=(Array.isArray(old)?old:[]).filter(a=>a.id!==id);
- if(!save("cf-care-appointments-v1",next)){toast("Could not save cancellation.");return false;}
- appointments=next;toast("Demo appointment cancelled.");
- return true;
+ const old=read("cf-care-appointments-v1",[]);
+ try{const next=cancelDemoAppointment(old,id);
+  if(!save("cf-care-appointments-v1",next))throw Error("Could not save cancellation.");
+  appointments=next;toast("Demo appointment cancelled.");return true;
+ }catch(err){toast(err.message);return false;}
 }
 function appointmentCard(a,onCancel){
  const row=e("div",null,"appointment-card");
- row.append(e("strong",a.placeName),e("span",day(a.from)+" · "+fmt(a.from)+" IST · "+a.brand,"muted"),e("span",a.job,"muted"),e("span","Demo only · "+(a.hoursConfirmed?"within listed hours":"time preference, hours unconfirmed"),"appt-demo"));
- if(Number.isFinite(a.completedAt))row.append(e("span","Demo service recorded as completed","appt-demo"));
- if(a.to>Date.now()&&!Number.isFinite(a.completedAt)){const c=e("button","Cancel appointment","btn clear");c.type="button";c.onclick=()=>{if(cancelAppointment(a.id))onCancel();};row.append(c);}
+ row.append(e("strong",a.placeName),e("span",day(a.from)+" · "+fmt(a.from)+" IST · "+a.brand,"muted"),e("span","Requested service: "+a.job,"muted"),e("span","Demo only · "+(a.hoursConfirmed?"within listed hours":"time preference, hours unconfirmed"),"appt-demo"));
+ if(a.reason)row.append(e("span","Reason for visit: "+a.reason,"muted"));
+ if(a.completionNote)row.append(e("span","Visit note: "+a.completionNote,"muted"));
+ const visitStatus=classifyVisit(a);row.append(e("span",({completed:"Demo service recorded as completed",scheduled:"Requested locally; not confirmed",unconfirmed:"Past · unconfirmed",cancelled:"Cancelled locally"})[visitStatus],"appt-demo"));
+ if(visitStatus==="scheduled"){const c=e("button","Cancel appointment","btn clear");c.type="button";c.onclick=()=>{if(cancelAppointment(a.id))onCancel();};row.append(c);}
  return row;
 }
 function renderAppointmentsList(){
@@ -212,10 +215,12 @@ function renderAppointmentForm(place){
  const box=e("section",null,"appointment-section");box.id="appointment-section";
  box.append(heading("Service appointment"),e("p","Choose a service and preferred visit time. Demo only; no workshop receives a booking.","muted"));
  const form=e("form",null,"appointment-form");form.setAttribute("aria-label","Schedule demo service appointment");
- const jobs=place.kind==="service"?["Routine servicing","Battery / charging diagnosis","Warning or fault inspection","Other service"]:["Tyre / puncture repair","Wheel / basic mechanical check","Other basic repair"];
+ const jobs=place.kind==="service"?["Routine servicing","Battery diagnostics","Motor diagnosis","Inverter / charging diagnosis","Warning or fault inspection","Other service"]:["Tyre / puncture repair","Wheel / basic mechanical check","Other basic repair"];
  const jobLabel=e("label","Service needed");jobLabel.htmlFor="appointment-job";
  const job=e("select");job.id="appointment-job";job.required=true;
  let opt=e("option","Select service");opt.value="";job.append(opt);for(const value of jobs){opt=e("option",value);opt.value=value;job.append(opt);}
+ const reasonLabel=e("label","Reason for visit (optional)");reasonLabel.htmlFor="appointment-reason";
+ const reason=e("input");reason.id="appointment-reason";reason.type="text";reason.maxLength=300;reason.placeholder="e.g. Unusual battery warning";
  const dateLabel=e("label","Preferred date");dateLabel.htmlFor="appointment-date";
  const date=e("input");date.id="appointment-date";date.type="date";date.required=true;date.min=istDateKey();date.max=addDays(date.min,14);date.value=date.min;
  // Begin with the next listed day that contains a future 30-minute window.
@@ -237,20 +242,20 @@ function renderAppointmentForm(place){
   }
  }
  date.addEventListener("change",renderTimes);
- form.append(jobLabel,job,dateLabel,date,slotLabel,timeArea,message,submit);
+ form.append(jobLabel,job,reasonLabel,reason,dateLabel,date,slotLabel,timeArea,message,submit);
  form.onsubmit=ev=>{
   ev.preventDefault();try{
    const fresh=read("cf-care-appointments-v1",[]);appointments=Array.isArray(fresh)?fresh:[];
-   const saved=saveAppointment(appointments,place,profile,{date:date.value,time:timeControl?.value,job:job.value});
+   const saved=saveAppointment(appointments,place,profile,{date:date.value,time:timeControl?.value,job:job.value,reason:reason.value});
    const next=[...appointments,saved];if(!save("cf-care-appointments-v1",next))throw Error("Browser storage is unavailable. Appointment not saved.");
    appointments=next;renderCareDetails();$("saved-appointments")?.scrollIntoView({block:"nearest"});toast("Demo appointment saved. Contact the workshop to confirm a real visit.");
   }catch(err){toast(err.message);renderTimes();}
  };
  renderTimes();box.append(form);
  const saved=e("div",null,"saved-appointments");saved.id="saved-appointments";
- const atPlace=appointments.filter(a=>a.placeId===place.id&&a.to>Date.now()).sort((a,b)=>a.from-b.from);
+ const atPlace=appointments.filter(a=>a.placeId===place.id&&!isCancelledAppointment(a)&&a.to>Date.now()).sort((a,b)=>a.from-b.from);
  if(atPlace.length){saved.append(heading("Your appointments here"));for(const a of atPlace)saved.append(appointmentCard(a,renderCareDetails));}
- const all=e("button","My appointments ("+appointments.filter(a=>a.to>Date.now()).length+")","btn clear wide");all.type="button";all.onclick=showMyAppointments;saved.append(all);box.append(saved);
+ const all=e("button","My appointments ("+appointments.filter(a=>!isCancelledAppointment(a)&&a.to>Date.now()).length+")","btn clear wide");all.type="button";all.onclick=showMyAppointments;saved.append(all);box.append(saved);
  return box;
 }
 function renderCareDetails(){
@@ -540,15 +545,15 @@ function checkSessions(){
  if(changed&&save("cf-demo-bookings-v1",old))bookings=old;
 }
 setInterval(checkSessions,1000);document.addEventListener("visibilitychange",checkSessions);
-function completeAppointment(a){
+function completeAppointment(a,note){
  const records=read("cf-care-appointments-v1",[]);
  try{
-  const next=completeDemoAppointment(records,a.id);
+  const next=completeDemoAppointment(records,a.id,Date.now(),note);
   if(!save("cf-care-appointments-v1",next))throw Error("Could not save demo service completion.");
-  appointments=next;toast("Demo visit recorded as completed. No workshop confirmation is implied.");return true;
+  appointments=next;toast(Number.isFinite(a.completedAt)?"Local visit note saved.":"Demo visit recorded as completed. No workshop confirmation is implied.");return true;
  }catch(err){toast(err.message);return false;}
 }
-const ctx={getAppointments:()=>{const records=read("cf-care-appointments-v1",[]);return Array.isArray(records)?records:[];},completeAppointment,getProfile:()=>profile,getOrigin:()=>({...origin}),getStations:()=>positions.slice(),getCare:()=>careNearby.slice(),getBookings:()=>bookings.slice(),getReviews:()=>({...reviews}),read,save,toast,closeView,showFeature,openStation:openStationFromView,openCare:p=>{closeView();setCareLayers(p?.kind==='service'?'electrical':'basic');openCare(p);},openCareMap:kind=>{closeView();closePanel();setCareLayers(kind);},showRoute,changeBooking,openAppointments:showMyAppointments,
+const ctx={getAppointments:()=>{const records=read("cf-care-appointments-v1",[]);return Array.isArray(records)?records:[];},completeAppointment,cancelAppointment,getProfile:()=>profile,getOrigin:()=>({...origin}),getStations:()=>positions.slice(),getCare:()=>careNearby.slice(),refreshCare:async()=>{await refreshCare();return careNearby.slice();},getBookings:()=>bookings.slice(),getReviews:()=>({...reviews}),read,save,toast,closeView,showFeature,openStation:openStationFromView,openCare:p=>{closeView();setCareLayers(p?.kind==='service'?'electrical':'basic');openCare(p);},openCareMap:kind=>{closeView();closePanel();setCareLayers(kind);},showRoute,changeBooking,openAppointments:showMyAppointments,
  editVehicle:()=>{closeView();launchOnboarding(true);},signOut:async()=>{
   if(!window.confirm("Sign out on this device? Your saved local demo records will be cleared."))return;
   for(const key of ["cf-owner-v1","cf-vehicle-v1","cf-demo-bookings-v1","cf-care-appointments-v1","cf-reviews-v1","cf-facility-visits-v1","cf-completion-alert-v1","cf-onboarding-v2","cf-onboarding-pending-v2","cf-owner-care-v1","cf-parking-v1","cf-marketplace-v1","cf-demo-wallet-topups-v1","cf-demo-swaps-v1","cf-charging-plan-v1","cf-partnership-drafts-v1","cf-battery-level-v1"]){try{localStorage.removeItem(key);}catch{toast("Storage unavailable; clear browser data manually.");return;}}
@@ -606,4 +611,4 @@ $("assist-open").onclick=()=>showFeature("assistance");$("profile-open").onclick
 $("evflow-close").onclick=closeView;$("evflow-back").onclick=backView;
 view.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();backView();}if(ev.key==="Tab"){const all=[...view.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex='0']")].filter(x=>x.offsetWidth||x.offsetHeight);if(!all.length)return;if(ev.shiftKey&&document.activeElement===all[0]){ev.preventDefault();all.at(-1).focus();}else if(!ev.shiftKey&&document.activeElement===all.at(-1)){ev.preventDefault();all[0].focus();}}});
 // Refresh local profile history after managing an appointment in the native dialog.
-$("appointments-dialog").addEventListener("close",()=>{if(activeView==="profile"){const y=view.scrollTop;showFeature("profile").then(()=>{if(activeView==="profile")view.scrollTop=y;});}});
+$("appointments-dialog").addEventListener("close",()=>{if(activeView==="profile"||activeView==="care"){const name=activeView,y=view.scrollTop,meta=viewFrames.at(-1)?.meta??{};showFeature(name,meta).then(()=>{if(activeView===name)view.scrollTop=y;});}});

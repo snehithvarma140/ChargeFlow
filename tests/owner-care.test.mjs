@@ -15,7 +15,7 @@ test('parking GPS validates zero and rejects unknown or out-of-bounds values',()
  assert.equal(validParkingPin(null,81),false);
 });
 test('repair filters high-voltage requests to model brand service listings',()=>{
- const profile={type:'car',brand:'MG'},places=[{name:'MG service',kind:'service',brand:'MG',vehicleTypes:['car'],distanceKm:3},{name:'Tata service',kind:'service',brand:'Tata',vehicleTypes:['car'],distanceKm:2},{name:'Basic shop',kind:'repair',vehicleTypes:['car'],distanceKm:1}];
+ const profile={type:'car',brand:'MG'},places=[{name:'MG service',kind:'service',brand:'MG',vehicleTypes:['car'],distanceKm:3,jobs:['Brand-listed workshop; confirm EV version and repair capability'],address:'Official address'},{name:'Tata service',kind:'service',brand:'Tata',vehicleTypes:['car'],distanceKm:2},{name:'Basic shop',kind:'repair',vehicleTypes:['car'],distanceKm:1}];
  assert.deepEqual(repairMatches(places,profile,'high').map(x=>x.name),['MG service']);
  assert.deepEqual(repairMatches(places,profile,'basic').map(x=>x.name),['Basic shop','MG service']);
 });
@@ -52,7 +52,7 @@ test('EV Care uses issue dropdown and merged tabs, keeps workshop results and na
  class Node{constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attrs={};this.value='';}append(...nodes){this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}setAttribute(k,v){this.attrs[k]=v;}all(p){return [...(p(this)?[this]:[]),...this.children.flatMap(x=>x.all?.(p)||[])];}one(p){return this.all(p)[0];}}
  const old=globalThis.document;globalThis.document={createElement:tag=>new Node(tag)};
  try{
-  const profile={type:'car',brand:'MG'},places=[{name:'MG service',kind:'service',brand:'MG',vehicleTypes:['car'],distanceKm:3},{name:'Tata service',kind:'service',brand:'Tata',vehicleTypes:['car'],distanceKm:2},{name:'Basic shop',kind:'repair',vehicleTypes:['car'],distanceKm:1},{name:'Not a workshop',kind:'charge',brand:'MG',vehicleTypes:['car'],distanceKm:0}];
+  const profile={type:'car',brand:'MG'},places=[{name:'MG service',kind:'service',brand:'MG',vehicleTypes:['car'],distanceKm:3,jobs:['Brand-listed workshop; confirm EV version and repair capability'],address:'Official address'},{name:'Tata service',kind:'service',brand:'Tata',vehicleTypes:['car'],distanceKm:2},{name:'Basic shop',kind:'repair',vehicleTypes:['car'],distanceKm:1,jobs:['Tyres and fitting; confirm puncture repair and vehicle type']},{name:'Not a workshop',kind:'charge',brand:'MG',vehicleTypes:['car'],distanceKm:0}];
   let back,depth=0,layer,opened,destination;const container=new Node('main');
   renderOwnerCare(container,{getProfile:()=>profile,getCare:()=>places,read:(_,d)=>d,save:()=>true,toast(){},registerBack:fn=>back=fn,pushLocalNavigation:()=>depth++,openCareMap:k=>layer=k,openCare:p=>opened=p,showFeature:(...args)=>destination=args});
   const btn=t=>container.one(x=>x.tag==='button'&&x.textContent===t),tab=t=>container.one(x=>x.className==='oc-tab'&&x.children[1]?.textContent===t),dropdown=()=>container.one(x=>x.tag==='select');
@@ -60,7 +60,8 @@ test('EV Care uses issue dropdown and merged tabs, keeps workshop results and na
   assert.deepEqual(REPAIR_ISSUES.map(x=>x[0]),['battery','motor','inverter','basic']);
   assert.equal(container.all(x=>x.className==='oc-tab').length,4);
   for(const id of ['battery','motor','inverter']){const d=dropdown();d.value=id;d.onchange();assert.deepEqual(names(),['MG service']);btn('Service map').onclick();assert.equal(layer,'electrical');}
-  dropdown().value='basic';dropdown().onchange();assert.deepEqual(names(),['Basic shop','MG service']);btn('Service map').onclick();assert.equal(layer,'basic');btn('View / appointment').onclick();assert.equal(opened.name,'Basic shop');
+  dropdown().value='basic';dropdown().onchange();assert.deepEqual(names(),['MG service','Basic shop']);assert.ok(container.one(x=>x.textContent==='Manufacturer-listed service centres'));assert.ok(container.one(x=>x.textContent==='General repair shops'));assert.ok(container.one(x=>x.textContent==='Tyres and fitting; confirm puncture repair and vehicle type'));btn('Service map').onclick();assert.equal(layer,'basic');container.all(x=>x.tag==='button'&&x.textContent==='View / appointment')[1].onclick();assert.equal(opened.name,'Basic shop');
+  const offers=container.all(x=>x.className==='oc-service-offer');assert.equal(offers.length,4);assert.ok(offers.every(o=>o.one(n=>n.tag==='img'&&n.src.startsWith('/assets/marketplace/'))));offers[1].onclick();assert.equal(dropdown().value,'motor');assert.deepEqual(names(),['MG service']);assert.equal(container.all(x=>x.className==='oc-service-offer')[1].attrs['aria-pressed'],'true');assert.ok(container.one(x=>x.textContent==='Motor noise and drivetrain fault assessment'));assert.ok(!container.one(x=>x.textContent==='General repair shops'));dropdown().value='basic';dropdown().onchange();
   tab('Battery').onclick();assert.equal(depth,1);assert.ok(container.one(x=>x.textContent==='Battery Health'));assert.ok(container.one(x=>x.textContent==='94%'));assert.ok(container.one(x=>x.textContent==='234 km'));assert.ok(container.one(x=>x.textContent==='Battery buy-back'));assert.ok(container.one(x=>x.textContent==='Record an existing battery test'));assert.ok(!container.one(x=>x.src==='/assets/evflow-xray.webp'));
   tab('Parts & accessories').onclick();assert.equal(depth,2);assert.ok(container.one(x=>x.className==='oc-part-art'));assert.ok(!container.one(x=>x.textContent==='Compatibility, warranty & installation request'));
   const carReference=container.one(x=>x.src==='/assets/parts-references/evflow-xray-reference.webp');assert.ok(carReference);assert.match(carReference.alt,/car cutaway.*battery.*motor.*inverter.*cooling/i);assert.doesNotMatch(carReference.alt,/parking|service|predictive/i);assert.ok(container.one(x=>x.textContent==='DEMO ILLUSTRATION · NOT YOUR VEHICLE DATA'));
@@ -69,5 +70,22 @@ test('EV Care uses issue dropdown and merged tabs, keeps workshop results and na
   btn('Shop spares & accessories').onclick();assert.deepEqual(destination,['explore',{tab:'buy',buyKind:'parts',vehicle:'car'}]);
   tab('Find My EV').onclick();assert.ok(container.one(x=>x.textContent==='Vehicle safety & alerts'));assert.ok(container.one(x=>x.textContent==='Live location'));assert.ok(container.one(x=>x.textContent==='Around your EV'));assert.ok(btn('Mark parked & leave'));
   assert.equal(back(),true);assert.ok(container.one(x=>x.textContent==='Recommended for MG'));assert.equal(back(),true);assert.ok(container.one(x=>x.textContent==='Battery Health'));assert.equal(back(),true);assert.equal(dropdown().value,'basic');assert.equal(back(),false);
+ }finally{globalThis.document=old;}
+});
+
+test('service offerings remain visible without any nearby listings and map/appointments are actionable',()=>{
+ class Node{constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attrs={};this.value='';}append(...nodes){this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}setAttribute(k,v){this.attrs[k]=v;}all(p){return [...(p(this)?[this]:[]),...this.children.flatMap(x=>x.all?.(p)||[])];}one(p){return this.all(p)[0];}}
+ const old=globalThis.document;globalThis.document={createElement:tag=>new Node(tag)};
+ try{const container=new Node('main');let map,appointments=false;renderOwnerCare(container,{getProfile:()=>({type:'bike',brand:'Ather'}),getCare:()=>[],read:(_,d)=>d,save:()=>true,toast(){},openCareMap:k=>map=k});container.one(x=>x.className?.includes('evf-appointment-history')).scrollIntoView=()=>{appointments=true;};
+ assert.ok(container.one(x=>x.textContent==='Appointment history'));assert.equal(container.all(x=>x.className==='oc-service-offer').length,4);assert.ok(container.one(x=>x.src==='/assets/marketplace/part-bikebattery.webp'));assert.ok(container.one(x=>x.textContent?.includes('select another area to expand your search')));assert.equal(container.all(x=>x.className==='oc-place').length,0);
+ container.one(x=>x.textContent==='Service map').onclick();assert.equal(map,'electrical');container.one(x=>x.textContent==='My appointments').onclick();assert.equal(appointments,true);
+ }finally{globalThis.document=old;}
+});
+
+test('an initially empty directory loads once and refreshes service cards without losing selected concern',async()=>{
+ class Node{constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attrs={};this.value='';}append(...nodes){this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}setAttribute(k,v){this.attrs[k]=v;}all(p){return [...(p(this)?[this]:[]),...this.children.flatMap(x=>x.all?.(p)||[])];}one(p){return this.all(p)[0];}}
+ const old=globalThis.document;globalThis.document={createElement:tag=>new Node(tag)};
+ try{const container=new Node('main');let places=[],calls=0;renderOwnerCare(container,{getProfile:()=>({type:'car',brand:'MG'}),getCare:()=>places,refreshCare:async()=>{calls++;places=[{name:'MG centre',kind:'service',brand:'MG',vehicleTypes:['car']}];},read:(_,d)=>d,save:()=>true,toast(){}});
+ assert.ok(container.one(x=>x.textContent==='Loading nearby service directory…'));const select=container.one(x=>x.tag==='select');select.value='motor';select.onchange();await new Promise(resolve=>setImmediate(resolve));assert.equal(calls,1);assert.equal(select.value,'motor');assert.ok(container.one(x=>x.textContent==='MG centre'));assert.ok(!container.one(x=>x.textContent==='Loading nearby service directory…'));
  }finally{globalThis.document=old;}
 });

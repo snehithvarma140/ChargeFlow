@@ -171,3 +171,12 @@ html[data-theme="light"] .evf-visit-tag{color:#76501d}html[data-theme="light"] .
 .evf-history-receipt{min-width:0;margin:0;background:var(--evf-card);border-color:var(--evf-border)}
 .evf-history-receipt .evflow-booking-row strong{overflow-wrap:anywhere}
 @media(max-width:650px){.evf-profile-top{flex-wrap:wrap}.evf-profile-intro-copy{flex:1;min-width:0}.evf-profile-shortcuts{width:100%;justify-content:flex-end}.evf-profile-shortcuts .evflow-wallet-trigger{height:54px}}
+/* Appointment ledger shared between profile and EV Care. */
+.evf-appointment-history{--evf-accent:var(--view-accent,#a4f3c6);--evf-note:var(--view-muted,#b9dbcd);--evf-surface:var(--view-card,#12382e);--evf-card:var(--view-card,#17392f);--evf-border:var(--view-border,#86c7aa38);margin-top:14px}
+.evf-appointment-history .evf-visit-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.evf-visit-cancelled{color:#acafb3;background:#87929d29}
+html[data-theme="light"] .evf-visit-cancelled{color:#526272}
+.evf-visit-form{display:grid;grid-column:1/-1;gap:8px}
+.evf-visit-form label{display:grid;gap:5px;color:var(--evf-note);font-size:12px}
+.evf-visit-form textarea{color:inherit;background:var(--evf-surface);border:1px solid var(--evf-border);border-radius:9px;min-width:0;padding:9px;resize:vertical;font:inherit}
+@media(max-width:540px){.evf-appointment-history .evf-visit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
