@@ -151,7 +151,7 @@ function renderProfile(root,ctx){
  const hero=card();hero.classList.add('opsvc-profile-card');
  const initials=company.split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'EV';
  const avatar=el('div',initials,'opsvc-avatar'),info=el('div');
- info.append(el('h2',company),el('p',profile.managerLabel),badge('SELECTED COMPANY · READ-ONLY'),badge('UNVERIFIED DEMO PROFILE','caution'));hero.append(avatar,info);
+ info.append(el('h2',company),el('p',profile.managerLabel),badge('COMPANY PROFILE · UNVERIFIED','caution'));hero.append(avatar,info);
  const account=card(heading('Local manager label','Company scope cannot be changed here. A display label is stored locally.'));
  const form=el('form',null,'opsvc-form'),manager=input('text',profile.managerLabel);manager.required=true;manager.maxLength=70;
  const submit=el('button','Save local profile','opsvc-btn primary');submit.type='submit';
@@ -166,12 +166,12 @@ function renderProfile(root,ctx){
   wrap.append(directory);
  }else wrap.append(card(heading('No company scope','Select an operator company during onboarding. Other companies are not included.')));
  if(sample){
-  const activity=card(heading('Monthly sample operations',sample.month+' · seeded examples only; no real charging or financial activity.'));
-  if(sample.fictional)activity.append(badge(sample.stationCount+' FICTIONAL SAMPLE HUBS','caution'));
-  activity.append(stats([['Sample charging sessions',sample.sessions.toLocaleString('en-IN'),'green'],['Sample energy',sample.energy.toLocaleString('en-IN')+' kWh'],['Sample revenue',money(ctx,sample.revenue),'green']]));
+  const activity=card(heading('Monthly energy overview',sample.month+' · Illustrative operational data.'));
+  if(sample.fictional)activity.append(badge(sample.stationCount+' FICTIONAL HUBS','caution'));
+  activity.append(stats([['Charging sessions',sample.sessions.toLocaleString('en-IN'),'green'],['Energy consumed',sample.energy.toLocaleString('en-IN')+' kWh']]));
   wrap.append(activity);
  }
- const footer=el('div',null,'opsvc-profile-footer');footer.append(el('small','Demo access only. No company verification, station-control permission or account credentials.'),actions(btn('Sign out / return to start',()=>ctx.signOut?.(),'secondary')));wrap.append(footer);
+ const footer=el('div',null,'opsvc-profile-footer');footer.append(el('small','Company access is not verified. No live station control.'),actions(btn('Sign out / return to start',()=>ctx.signOut?.(),'secondary')));wrap.append(footer);
 }
 export function renderOperatorService(root,ctx,section='service'){
  if(section==='profile')return renderProfile(root,ctx);

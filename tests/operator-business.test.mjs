@@ -36,7 +36,7 @@ test('render entry points provide clear demo banner and create forms without mut
      renderOperatorBusiness(root,ctx,id);
      const flatten=n=>[n,...n.children.flatMap(flatten)];
      const nodes=flatten(root);
-     assert.ok(nodes.some(n=>n.textContent.includes('LOCAL DEMO')));
+     assert.ok(nodes.some(n=>n.textContent.includes(id==='offers'?'LOCAL DEMO':'Illustrative data')));
      assert.ok(nodes.some(n=>n.tagName==='form'));
    }
    assert.equal(writes,0);
@@ -65,8 +65,8 @@ test('sample render shows image, example occupancy and reservation arrival',()=>
   const flatten=n=>[n,...n.children.flatMap(flatten)],nodes=flatten(root);
   assert.equal(nodes.filter(n=>n.tagName==='img').length,4);
   assert.ok(nodes.some(n=>n.textContent==='Today · 5 booked / 7 available rooms'));
-  assert.ok(nodes.some(n=>n.textContent.includes('DEMO 101')));
-  const cancel=nodes.find(n=>n.textContent==='Cancel demo reservation');cancel.onclick();
+  assert.ok(nodes.some(n=>n.textContent.includes('Booking 101')));
+  const cancel=nodes.find(n=>n.textContent==='Cancel reservation');cancel.onclick();
   assert.equal(ctx.state.operatorFacilityRequests.find(r=>r.id==='sample-booking-101').status,'cancelled-demo');
   assert.equal(ctx.state.operatorFacilityRequests.length,9);
   const nextRoot=new Elem('root');renderOperatorBusiness(nextRoot,ctx,'facilities');

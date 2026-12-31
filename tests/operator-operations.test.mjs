@@ -24,7 +24,7 @@ test('monthly example data is deterministic by period and selected site and neve
  const completed={status:'completed',energy:10,tariff:20};const y=operatorMonthly([a],'2026-12',[completed],now);assert.equal(y.revenue-x.revenue,200);
 });
 
-import {stationPointSnapshot,previousOperatorMonth,renderOperatorOperations,operationStations,demoBayPoints} from '../public/operator-operations.mjs';
+import {stationPointSnapshot,previousOperatorMonth,renderOperatorOperations,operationStations,demoBayPoints,energyStatistics} from '../public/operator-operations.mjs';
 test('bay display follows reservation state instead of random occupancy lights',()=>{
  const point=listChargerPoints([a])[0].examples[0];
  const pending={id:'demo-a',stationId:a.id,pointId:point.id,status:'pending',slot:'09:00',energy:10,tariff:18};
@@ -58,9 +58,9 @@ test('booking entry renders animated SVG bays, slots, queue and nested subscript
    const state={},ctx={stations:[a,b],state,provider:'Example',update:p=>Object.assign(state,p)};
    const flatten=n=>[n,...n.children.flatMap(flatten)];
    const root=new Elem('root');renderOperatorOperations(root,ctx,'bookings');let nodes=flatten(root);
-   assert.ok(nodes.some(n=>n.tagName==='svg'));assert.ok(nodes.some(n=>n.textContent.includes('Sample daily slots')));assert.ok(nodes.some(n=>n.textContent.includes('Waiting queue')));assert.ok(nodes.some(n=>n.textContent==='Subscription plans'));
+   assert.ok(nodes.some(n=>n.tagName==='svg'));assert.ok(nodes.some(n=>n.textContent.includes('Daily charging slots')));assert.ok(nodes.some(n=>n.textContent.includes('Waiting queue')));assert.ok(nodes.some(n=>n.textContent==='Subscription plans'));assert.equal(nodes.filter(n=>n.className?.startsWith('opx-slot opx-slot-')).length,12);assert.equal(nodes.filter(n=>n.className==='opx-slot opx-slot-pending').length,2);assert.equal(nodes.filter(n=>n.className==='opx-queue-item').length,2);
    const stats=new Elem('root');renderOperatorOperations(stats,ctx,'statistics');nodes=flatten(stats);
-   assert.ok(nodes.some(n=>n.tagName==='table'));assert.ok(nodes.some(n=>n.textContent==='Monthly activity trend'));
+   assert.ok(nodes.some(n=>n.tagName==='table'));assert.ok(nodes.some(n=>n.textContent==='Energy consumption trend'));assert.ok(nodes.some(n=>n.textContent==='TOTAL ENERGY DELIVERED'));assert.ok(!nodes.some(n=>/revenue|invoice|earnings/i.test(n.textContent)));const select=nodes.find(n=>n.tagName==='select');select.value='daily';select.onchange();assert.ok(flatten(stats).filter(n=>n.className==='opx-energy-column').length>=28);
    const removed=new Elem('root');renderOperatorOperations(removed,ctx,'points');assert.equal(removed.children.length,0);
  }finally{globalThis.document=prior;}
 });
@@ -78,4 +78,10 @@ test('fallback scope is fictitious only when there are no real public stations',
  assert.deepEqual(operationStations({stations:[a],demoStations:[fake,bad]}),[a]);
  assert.deepEqual(operationStations({stations:[],demoStations:[fake,bad]}),[fake]);
  assert.ok(operatorMonthly(operationStations({stations:[],demoStations:[fake]}),'2026-12').revenue>0);
+});
+
+test('energy KPIs reflect actual series sums and select peak by energy',()=>{
+ const s={daily:[{day:1,energy:8,sessions:8},{day:2,energy:12,sessions:1}],energy:20,sessions:9};
+ assert.deepEqual(energyStatistics(s),{total:20,average:10,peakDay:2,peakEnergy:12,perSession:2.22});
+ assert.deepEqual(energyStatistics({daily:[],energy:0,sessions:0}),{total:0,average:0,peakDay:null,peakEnergy:0,perSession:0});
 });

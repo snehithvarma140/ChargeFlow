@@ -56,12 +56,12 @@ export function renderOperatorDemand(root,ctx){
  add("h1","Demand & requests",null,head);
  add("p","Explore example EV demand around Andhra Pradesh cities and draft expansion proposals. Vote figures and mixes are simulated, not live feedback or forecasts.","od-muted",head);
  const ribbon=add("div",null,"od-warning",wrapper);
- add("strong","DEMO SCENARIO",null,ribbon);add("span","Only your company’s listed stations are counted, separately from the simulated demand examples. No other company data or private customer locations are shown.",null,ribbon);
+ add("strong","Illustrative demand",null,ribbon);add("span","Only your company’s listed stations are counted, separately from the simulated demand examples. No other company data or private customer locations are shown.",null,ribbon);
  const overview=e("div",null,"od-kpis");
  // Use only the signed-in company’s station list, never the global directory.
  const companyStations=Array.isArray(ctx.stations)?ctx.stations:[];
  const kpi=(label,value,note)=>{const card=add("article",null,"od-card od-kpi",overview);add("span",label,"od-muted",card);add("strong",String(value),null,card);add("small",note,"od-muted",card);};
- kpi("Example demand votes",DEMAND_ZONES.reduce((sum,z)=>sum+z.votes,0),"Illustrative only");
+ kpi("Demand votes",DEMAND_ZONES.reduce((sum,z)=>sum+z.votes,0),"Illustrative only");
  kpi("Your company’s listed stations",companyStations.length,"Company directory records; not live status");
  kpi("Example zones near your stations",DEMAND_ZONES.filter(z=>directoryCount(z,companyStations)>0).length,"Within each example zone’s stated radius");
  kpi("Example planning cities",DEMAND_ZONES.length,"Not a verified demand ranking");
@@ -78,7 +78,7 @@ export function renderOperatorDemand(root,ctx){
  wrapper.append(overview);
  if(!companyStations.length)add("p","No stations are listed for your company yet. You can still explore the simulated planning zones and save private proposals.","od-muted",wrapper);
  const main=add("div",null,"od-columns",wrapper),left=add("section",null,"od-card",main),right=add("section",null,"od-card",main);
- add("h2","Illustrative location requests",null,left);
+ add("h2","Location requests",null,left);
  const list=add("div",null,"od-list",left);
  const details=add("div",null,"od-detail",right);
  let current=DEMAND_ZONES[0],map=null,layer=null,observer=null,disposed=false,selectedType=-1;
@@ -92,8 +92,8 @@ export function renderOperatorDemand(root,ctx){
   details.replaceChildren();
   add("p","SELECTED EXAMPLE LOCATION","od-kicker",details);add("h2",current.city+" · "+current.area,null,details);
   add("p",value(current)+" illustrative votes · "+countText(current),"od-muted",details);
-  add("h3","Vehicle mix (illustrative)",null,details);bars(current.mix,VEHICLE_TYPES,details);
-  add("h3","Requested charging mix (illustrative)",null,details);bars(current.chargers,CHARGER_TYPES,details);
+  add("h3","Vehicle mix",null,details);bars(current.mix,VEHICLE_TYPES,details);
+  add("h3","Requested charging mix",null,details);bars(current.chargers,CHARGER_TYPES,details);
   add("h3","Expansion checks",null,details);
   const check=add("ul",null,"od-checks",details);
   ["Validate real driver demand and queue duration","Measure available grid power, site access and permissions","Review your company’s connectors, uptime and utilisation","Collect capital, maintenance, electricity and land cost quotations"].forEach(s=>add("li",s,null,check));
@@ -172,7 +172,7 @@ export function renderOperatorDemand(root,ctx){
  for(const draft of saved){
   if(!draft||typeof draft.id!=="string")continue;
   const card=add("article",null,"od-draft-row",drafts);const info=add("div",null,null,card);add("strong",String(draft.city||"Draft")+" · "+String(draft.type||""),null,info);add("p",String(draft.notes||""),"od-muted",info);
-  add("small","Private demo · Assumptions only","od-muted",info);
+  add("small","Private draft · Assumptions only","od-muted",info);
   button("Remove draft",()=>{ctx.update({demandRequests:saved.filter(d=>d?.id!==draft.id)});ctx.rerender?.();},card);
  }
  return ()=>{disposed=true;observer?.disconnect();map?.remove();map=null;};

@@ -9,7 +9,7 @@ const STATE_PREFIX="cf-operator-company-v2:";
 export const operatorStateKey=company=>STATE_PREFIX+company.key;
 export const OPERATOR_MODULES=Object.freeze([
  ["bookings","Bookings","▤","Animated points, slots, queue, amounts, subscriptions"],
- ["statistics","Monthly statistics","▥","Energy and revenue performance"],
+ ["statistics","Monthly statistics","▥","Monthly energy consumption and usage trends"],
  ["facilities","Facilities control & management","▧","Hotel, food and amenities"],
  ["demand","Demand & requests","◎","Expansion demand and requests"]
 ]);
@@ -72,16 +72,13 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
  function onOperatorPop(event){if(!active)return;const item=event.state?.evflowOperator;if(item?.session!==navSession||item.company!==company.key||!ALLOWED.includes(item.section))return;rememberScroll();navDepth=item.depth;showScreen(item.section,scrollByDepth.get(navDepth)||0);}
 
  let state=normalizeOperatorState(read(STATE_KEY,null)),provider=company.name;const controller=new AbortController();
- // Bright is the default; a deliberate map preference remains local to this company.
- let mapAppearance=state.appearance==="dark"?"dark":"light";root.dataset.appearance=mapAppearance;
+ // The operator workspace is always bright, including older saved preferences.
+ root.dataset.appearance="light";state={...state,appearance:"light"};
  const main=el("div",null,"op-main op-main-map"),header=el("header",null,"op-topbar"),headerLeft=el("div",null,"op-top-left"),brand=el("div",null,"op-brand op-map-brand");brand.append(el("i","ϟ"),el("strong","EVFlow"),el("span","OPERATOR"));
  const companyBadge=el("span",provider,"op-company-badge");headerLeft.append(brand,companyBadge);
  const headerRight=el("div",null,"op-header-icons");
- const themeButton=btn("",()=>{if(section!=="map")return;mapAppearance=mapAppearance==="light"?"dark":"light";root.dataset.appearance=mapAppearance;persist({...state,appearance:mapAppearance});refreshThemeIcon();},"op-only-feature op-theme-icon");
- function refreshThemeIcon(){const light=mapAppearance==="light",label=light?"Switch to dark mode":"Switch to bright mode";themeButton.textContent=light?"☾":"☀";themeButton.setAttribute("aria-label",label);themeButton.title=label;}
- refreshThemeIcon();
  const featureButton=btn("☰",()=>openProfile(),"op-only-feature");featureButton.setAttribute("aria-label","Open operator profile and features");featureButton.setAttribute("aria-expanded","false");featureButton.setAttribute("aria-controls","op-overlay");featureButton.title="Profile and features";
- headerRight.append(themeButton,featureButton);header.append(headerLeft,headerRight);
+ headerRight.append(featureButton);header.append(headerLeft,headerRight);
  const mapBody=el("div",null,"op-body op-map-body");main.append(header,mapBody);
  const overlay=el("section",null,"op-overlay");overlay.id="op-overlay";overlay.hidden=true;overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Operator profile and features");
  const overlayBar=el("div",null,"op-overlay-bar"),back=btn("← Map",()=>moveBack(false),"op-overlay-btn"),overlayTitle=el("strong","Operator profile");const close=btn("×",()=>moveBack(true),"op-overlay-btn");close.setAttribute("aria-label","Close operator features");overlayBar.append(back,overlayTitle,close);
@@ -91,20 +88,19 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
  function update(patch){if(!active||!patch||typeof patch!=="object")return false;if(!persist({...state,...patch})){alert("Local storage is unavailable. Your change was not saved.");return false;}refreshMapMetrics?.();render();return true;}
  function ctx(){const scoped=directoryFilter(allStations,company);return {stations:scoped,allStations:scoped.slice(),demoStations:demoStations.map(s=>({...s,operator:provider})),provider,state,update,saveState:next=>update(next),rerender:render,navigate,money,el,signOut};}
  function appendFeatureBlocks(body){
-  const heading=el("div",null,"op-page-heading op-feature-heading");heading.id="operator-feature-blocks";heading.append(el("p","OPERATOR FEATURES","op-eyebrow"),el("h1","Manage your charging network."),el("p","Choose a feature for your company’s demo workspace.","op-muted"));body.append(heading);
+  const heading=el("div",null,"op-page-heading op-feature-heading");heading.id="operator-feature-blocks";heading.append(el("p","OPERATOR FEATURES","op-eyebrow"),el("h1","Manage your charging network."),el("p","Choose a feature for your company.","op-muted"));body.append(heading);
   const grid=el("div",null,"op-feature-grid");for(const [id,title,icon,desc]of OPERATOR_MODULES){const b=btn("",()=>navigate(id),"op-feature-card");b.append(el("span",icon,"op-feature-icon"),el("strong",title),el("small",desc),el("span","↗","op-feature-arrow"));grid.append(b);}body.append(grid);
  }
  function openProfile(){if(active)navigate("profile");}
  function showScreen(id,scroll=0){
   if(id==="map"){closeProfile();mapBody.scrollTop=scroll;return;}
-  // Profile and every management module use the same bright palette,
-  // independently from the optional map theme setting.
+  // All operator screens share the bright palette.
   root.dataset.appearance="light";
   if(overlay.hidden){const rect=featureButton.getBoundingClientRect?.();overlay.style.setProperty?.("--op-reveal-x",(rect?rect.left+rect.width/2:40)+"px");overlay.style.setProperty?.("--op-reveal-y",(rect?rect.top+rect.height/2:40)+"px");main.inert=true;overlay.hidden=false;overlay.classList.remove?.("opening");void overlay.offsetWidth;overlay.classList.add?.("opening");featureButton.setAttribute("aria-expanded","true");}
   section=id;restoreScroll=scroll;overlay.scrollTop=scroll;render();close.focus?.();
  }
  function closeProfile(){
-  if(!active)return;generation++;try{viewCleanup?.();}catch{}viewCleanup=null;section="map";root.dataset.appearance=mapAppearance;refreshThemeIcon();overlay.hidden=true;overlayContent.replaceChildren();main.inert=false;featureButton.setAttribute("aria-expanded","false");featureButton.focus?.();
+  if(!active)return;generation++;try{viewCleanup?.();}catch{}viewCleanup=null;section="map";root.dataset.appearance="light";overlay.hidden=true;overlayContent.replaceChildren();main.inert=false;featureButton.setAttribute("aria-expanded","false");featureButton.focus?.();
  }
  function navigate(id){if(!active)return;if(id==="features"){if(section!=="profile"){navigate("profile");}document.getElementById?.("operator-feature-blocks")?.scrollIntoView?.({behavior:"smooth",block:"start"});return;}if(!ALLOWED.includes(id)||id===section)return;if(id==="map"){moveBack(true);return;}if(section==="map"&&id!=="profile")navigate("profile");rememberScroll();const next=navDepth+1;if(writeNav(id,next))navDepth=next;showScreen(id,0);}
  overlay.addEventListener?.("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();moveBack(false);}else if(ev.key==="Tab"){const items=[...overlay.querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href],textarea:not([disabled])")].filter(n=>n.offsetWidth||n.offsetHeight);if(!items.length)return;if(ev.shiftKey&&document.activeElement===items[0]){ev.preventDefault();items.at(-1).focus();}else if(!ev.shiftKey&&document.activeElement===items.at(-1)){ev.preventDefault();items[0].focus();}}});
@@ -119,9 +115,9 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
   const exportButton=btn("Export report",()=>{const current=metricValues(),csv=["Metric,Sample value",`Active chargers,${current.online}/${current.total}`,`Today's revenue INR,${current.revenue}`,`Queue wait minutes,${current.wait}`,`Utilization %,${current.utilization}`].join("\n");const href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));const a=el("a");a.href=href;a.download="EVFlow-operator-demo.csv";a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);});headerActions.append(exportButton);
   homeHeader.append(titleBlock,headerActions);body.append(homeHeader,metrics);
   const metricValues=()=>operatorHomeMetrics(mapStations.filter(s=>!stationSelect.value||s.id===stationSelect.value),state.operations);
-  function drawKpis(){const m=metricValues(),cards=[["Active chargers",fetching?"…":m.online+" / "+m.total,"Simulated operational bays","trend",m.online],["Today's revenue",fetching?"…":money(m.revenue),"Completed demo sessions","trend",m.revenue],["Queue wait time",fetching?"…":m.wait.toFixed(1)+" mins",m.queue+" sample queued reservations","gauge",m.wait],["Utilization rate",fetching?"…":m.utilization.toFixed(1)+"%","Occupied demo bays","bar",m.utilization]];metrics.replaceChildren(...cards.map(([label,value,desc,kind,n])=>{const card=el("article",null,"op-kpi op-home-kpi");card.append(el("div",label,"op-muted"),el("strong",value),el("small",desc),trendGraphic(n,kind));return card;}));}
+  function drawKpis(){const m=metricValues(),cards=[["Active chargers",fetching?"…":m.online+" / "+m.total,"Operational bays","trend",m.online],["Today's revenue",fetching?"…":money(m.revenue),"Completed sessions","trend",m.revenue],["Queue wait time",fetching?"…":m.wait.toFixed(1)+" mins",m.queue+" queued reservations","gauge",m.wait],["Utilization rate",fetching?"…":m.utilization.toFixed(1)+"%","Occupied bays","bar",m.utilization]];metrics.replaceChildren(...cards.map(([label,value,desc,kind,n])=>{const card=el("article",null,"op-kpi op-home-kpi");card.append(el("div",label,"op-muted"),el("strong",value),el("small",desc),trendGraphic(n,kind));return card;}));}
   drawKpis();
-  if(isExample)body.append(el("p","DEMO NETWORK · No company locations found in the directory. Violet map pins are fictional city-level training hubs, not actual stations.","op-demo-network-note"));
+  if(isExample)body.append(el("p","No company locations found. Violet pins show fictional training hubs, not actual stations.","op-demo-network-note"));
   const searched=()=>mapStations.filter(s=>(!stationSelect.value||s.id===stationSelect.value)&&(!query||[s.name,s.city,s.address].join(" ").toLowerCase().includes(query.trim().toLowerCase())));
   const grid=el("div",null,"op-home-grid"),panel=el("section",null,"op-panel op-map-panel op-home-map-card"),top=el("div",null,"op-panel-head"),title=el("div");title.append(el("h2","Charging demand heatmap"),el("p","Illustrative demand and expansion locations · company station pins","op-muted"));
   const controls=el("div",null,"op-actions"),search=el("input");search.type="search";search.placeholder="Search own station or city";search.value=query;search.setAttribute("aria-label","Search operator station directory");controls.append(search);top.append(title,controls);panel.append(top);

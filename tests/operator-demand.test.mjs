@@ -34,7 +34,7 @@ test('demand entry point works without Leaflet, changes filter, saves local draf
  const cleanup=renderOperatorDemand(root,ctx);
  assert.equal(root.all(n=>n.className==='od-location').length,7);
  assert.match(root.one(n=>n.className==='od-map').textContent,/unavailable/);
- assert.ok(root.one(n=>n.textContent==='DEMO SCENARIO'));
+ assert.ok(root.one(n=>n.textContent==='Illustrative demand'));
  assert.ok(root.one(n=>n.textContent?.startsWith('No stations are listed for your company')));
  assert.ok(root.one(n=>n.textContent?.startsWith('0 of your company’s listed stations within ')));
  assert.ok(!root.one(n=>n.textContent?.includes('Unrelated operator site')));

@@ -82,7 +82,7 @@ function selectField(label,options,value){
  for(const [v,t] of options){const o=node('option',t);o.value=v;i.append(o);}
  if(value!=null)i.value=value;w.append(i);return [w,i];
 }
-function formFor(title,detail,fields,onSubmit,action='Save demo draft'){
+function formFor(title,detail,fields,onSubmit,action='Save draft'){
  const c=section(title,detail),form=node('form',null,'opbiz-form'),grid=node('div',null,'opbiz-grid'),inputs={},msg=node('p','','opbiz-error');msg.setAttribute('role','status');
  for(const [k,[w,i]] of fields){grid.append(w);inputs[k]=i;}
  const save=node('button',action,'opbiz-button');save.type='submit';form.append(grid,save,msg);c.append(form);
@@ -98,7 +98,7 @@ const stateRows=(ctx,key)=>Array.isArray(ctx.state?.[key])?ctx.state[key]:(seedO
 const rowsFor=(ctx,key)=>stateRows(ctx,key).filter(x=>x.provider===ctx.provider);
 const replace=(ctx,key,existing,next)=>ctx.update({[key]:[...stateRows(ctx,key).filter(x=>!(x.provider===ctx.provider&&x.id===existing?.id)),...(next?[{...next,id:existing?.id??makeId(),provider:ctx.provider}]:[])]});
 function recordCard(title,desc,enabled,actions){
- const c=node('article',null,'opbiz-record'),heading=node('div',null,'opbiz-record-header'),status=node('span',enabled?'ENABLED IN DEMO':'DRAFT / PAUSED','opbiz-pill'+(enabled?' active':''));
+ const c=node('article',null,'opbiz-record'),heading=node('div',null,'opbiz-record-header'),status=node('span',enabled?'ENABLED':'DRAFT / PAUSED','opbiz-pill'+(enabled?' active':''));
  heading.append(node('strong',title),status);c.append(heading,node('p',desc,'opbiz-muted'));const a=node('div',null,'opbiz-actions');a.append(...actions);c.append(a);return c;
 }
 function renderOffers(root,ctx,stations){
@@ -109,7 +109,7 @@ function renderOffers(root,ctx,stations){
  editArea.append(maker());root.append(editArea);
  for(const row of rows){list.append(recordCard(row.name,`${row.discount}% · ${row.vehicle} · ${demoStationLabel(stations.find(s=>String(s.id)===row.stationId)??{name:'Previously listed station'})} · ${row.start}–${row.end}`,row.active,[
  button('Edit',()=>{editArea.replaceChildren(maker(row));editArea.scrollIntoView?.({behavior:'smooth'});}),
- button(row.active?'Pause demo':'Enable demo',()=>replace(ctx,key,row,{...row,active:!row.active})),
+ button(row.active?'Pause':'Enable',()=>replace(ctx,key,row,{...row,active:!row.active})),
  button('Delete draft',()=>replace(ctx,key,row,null),'opbiz-secondary')
  ]));}
  if(!rows.length)list.append(node('p','No discount drafts yet. Add one for a listed station.','opbiz-empty'));root.append(list);
@@ -122,16 +122,16 @@ function metricGrid(items){
 function renderPlans(root,ctx,stations){
  const key='operatorSubscriptionDrafts',rows=rowsFor(ctx,key),editArea=node('div'),list=section('Monthly energy plans','A flexible energy allowance is measured in kWh, not a count of full charges. Draft plans do not enroll users.');
  const active=rows.filter(r=>r.active),enrolled=active.reduce((a,r)=>a+(r.enrolled??0),0);
- root.append(metricGrid([['Enabled demo plans',String(active.length)],['Sample enrollments',String(enrolled)],['Illustrative monthly fees',price(ctx,active.reduce((a,r)=>a+(r.enrolled??0)*r.fee,0))]]));
+ root.append(metricGrid([['Active plans',String(active.length)],['Enrollments',String(enrolled)],['Monthly plan fees',price(ctx,active.reduce((a,r)=>a+(r.enrolled??0)*r.fee,0))]]));
  const maker=(old={})=>formFor(old.id?'Edit monthly plan':'Create monthly subscription draft','Set a monthly allowance, flat fee, and overage price. Unused kWh expiry and vehicle eligibility must be confirmed before launch.',[
  ['name',nameField(old.name)],['stationId',stationField(stations,old.stationId)],['vehicle',vehicleField(old.vehicle??'auto')],['allowance',numberField('Monthly allowance (kWh)',old.allowance??100,1,100000,.1)],['fee',numberField('Monthly fee (₹)',old.fee??1300,0,1e7,.01)],['overage',numberField('Overage (₹/kWh)',old.overage??16,0,500,.01)]
  ],v=>replace(ctx,key,old,{...old,...validateOperatorPlan({...v,active:old.active},stations)}));
  editArea.append(maker());root.append(editArea);
  for(const row of rows){
  const c=recordCard(row.name,`${row.allowance} kWh/month · ${price(ctx,row.fee)} base fee · ${price(ctx,row.overage)}/kWh overage · ${row.vehicle} · ${demoStationLabel(stations.find(s=>String(s.id)===row.stationId)??{name:'Previously listed station'})}`,row.active,[
- button('Edit',()=>{editArea.replaceChildren(maker(row));editArea.scrollIntoView?.({behavior:'smooth'});}),button(row.active?'Pause demo':'Enable demo',()=>replace(ctx,key,row,{...row,active:!row.active})),button('Delete draft',()=>replace(ctx,key,row,null),'opbiz-secondary')]);
- const [w,i]=numberField('Example monthly usage (kWh)',row.usage??row.allowance,0,1000000,.1),result=node('p','','opbiz-muted');result.setAttribute('aria-live','polite');
- function calc(){try{const t=calculatePlanUsage(row,i.value===''?NaN:Number(i.value));result.textContent=`Covered ${t.covered.toFixed(1)} kWh · Remaining ${t.remaining.toFixed(1)} kWh · Overage ${t.extra.toFixed(1)} kWh · Example total ${price(ctx,t.estimatedTotal)}`;}catch(e){result.textContent=e.message;}}i.oninput=calc;calc();c.append(node('p',`Example enrollments: ${row.enrolled??0} · ${price(ctx,(row.enrolled??0)*row.fee)} illustrative monthly fees`,'opbiz-muted'),w,result);list.append(c);
+ button('Edit',()=>{editArea.replaceChildren(maker(row));editArea.scrollIntoView?.({behavior:'smooth'});}),button(row.active?'Pause':'Enable',()=>replace(ctx,key,row,{...row,active:!row.active})),button('Delete draft',()=>replace(ctx,key,row,null),'opbiz-secondary')]);
+ const [w,i]=numberField('Monthly usage (kWh)',row.usage??row.allowance,0,1000000,.1),result=node('p','','opbiz-muted');result.setAttribute('aria-live','polite');
+ function calc(){try{const t=calculatePlanUsage(row,i.value===''?NaN:Number(i.value));result.textContent=`Covered ${t.covered.toFixed(1)} kWh · Remaining ${t.remaining.toFixed(1)} kWh · Overage ${t.extra.toFixed(1)} kWh · Example total ${price(ctx,t.estimatedTotal)}`;}catch(e){result.textContent=e.message;}}i.oninput=calc;calc();c.append(node('p',`Enrollments: ${row.enrolled??0} · ${price(ctx,(row.enrolled??0)*row.fee)} monthly fees`,'opbiz-muted'),w,result);list.append(c);
  }
  if(!rows.length)list.append(node('p','No monthly plans yet. Create a draft to preview allowance use.','opbiz-empty'));root.append(list);
 }
@@ -141,37 +141,37 @@ function hasOverbookedDay(id,capacity,requests){
  return false;
 }
 function renderFacilities(root,ctx,stations){
- const key='operatorFacilityDrafts',rqKey='operatorFacilityRequests',rows=rowsFor(ctx,key),requests=rowsFor(ctx,rqKey),editArea=node('div'),list=section('Facility inventory','Sample facilities and reservations are fictional, with stock photos for illustration only. They are not evidence of a real amenity or partnership at a listed station.');
+ const key='operatorFacilityDrafts',rqKey='operatorFacilityRequests',rows=rowsFor(ctx,key),requests=rowsFor(ctx,rqKey),editArea=node('div'),list=section('Facility inventory','Facilities and photos are illustrative, not verified amenities at listed stations.');
  const today=dailyDate(),available=rows.filter(r=>r.open).reduce((sum,r)=>sum+facilityCapacityAt(r,requests,today),0),reserved=requests.filter(r=>r.date===today&&r.status==='reserved-demo');
- root.append(metricGrid([['Open demo facilities',String(rows.filter(r=>r.open).length)],['Demo reservations today',String(reserved.length)],['Available capacity today',String(available)]]));
+ root.append(metricGrid([['Open facilities',String(rows.filter(r=>r.open).length)],['Reservations today',String(reserved.length)],['Available capacity today',String(available)]]));
  const maker=(old={})=>formFor(old.id?'Edit facility':'Add a facility draft','Manage rooms, dining capacity, shop pickup slots or resting spaces. Daily capacities are simplified demo inventory.',[
  ['name',nameField(old.name)],['stationId',stationField(stations,old.stationId)],['kind',selectField('Facility type',facilityTypes.map(k=>[k,k]),old.kind)],['capacity',numberField('Daily capacity (units)',old.capacity??10,1,10000)],['rate',numberField('Example price per unit (₹)',old.rate??0,0,1e7,.01)]
  ],v=>{const next=validateOperatorFacility({...v,open:old.open??true},stations);if(old.id&&hasOverbookedDay(old.id,next.capacity,requests))throw Error('Reduce or cancel demo reservations before lowering capacity.');replace(ctx,key,old,{...old,...next});});
  editArea.append(maker());root.append(editArea);
  for(const row of rows){
  const c=recordCard(row.name,`${row.kind} · ${row.capacity} ${unitLabel(row.kind)}/day · ${price(ctx,row.rate)}/unit · ${demoStationLabel(stations.find(s=>String(s.id)===row.stationId)??{name:'Previously listed station'})}`,row.open,[
- button('Edit',()=>{editArea.replaceChildren(maker(row));editArea.scrollIntoView?.({behavior:'smooth'});}),button(row.open?'Close demo':'Open demo',()=>replace(ctx,key,row,{...row,open:!row.open})),button('Delete draft',()=>{if(requests.some(r=>r.facilityId===row.id&&r.status==='reserved-demo')){const msg=node('p','Cancel outstanding demo reservations before deleting this facility.','opbiz-error');list.append(msg);return;}replace(ctx,key,row,null);},'opbiz-secondary')
+ button('Edit',()=>{editArea.replaceChildren(maker(row));editArea.scrollIntoView?.({behavior:'smooth'});}),button(row.open?'Close':'Open',()=>replace(ctx,key,row,{...row,open:!row.open})),button('Delete draft',()=>{if(requests.some(r=>r.facilityId===row.id&&r.status==='reserved-demo')){const msg=node('p','Cancel outstanding demo reservations before deleting this facility.','opbiz-error');list.append(msg);return;}replace(ctx,key,row,null);},'opbiz-secondary')
  ]);
  const photo=facilityPhotos[row.kind];
  if(photo){const figure=node('figure',null,'opbiz-photo'),img=node('img');img.src='/facility-images/'+photo[0]+'.webp';img.alt=photo[1];img.loading='lazy';img.width=800;img.height=500;figure.append(img,node('figcaption','Stock example image · not the listed company’s property'));c.append(figure);}
  const remaining=facilityCapacityAt(row,requests,today),booked=row.capacity-remaining;
- const occupancy=node('div',null,'opbiz-occupancy');occupancy.append(node('strong',`Today · ${booked} booked / ${row.open?remaining:0} available ${unitLabel(row.kind)}`),node('small',row.open?`${row.capacity} total daily capacity`:'Closed in demo'));
+ const occupancy=node('div',null,'opbiz-occupancy');occupancy.append(node('strong',`Today · ${booked} booked / ${row.open?remaining:0} available ${unitLabel(row.kind)}`),node('small',row.open?`${row.capacity} total daily capacity`:'Closed'));
  const bar=node('progress');bar.max=row.capacity;bar.value=booked;bar.setAttribute('aria-label',`Booked ${unitLabel(row.kind)} today`);occupancy.append(bar);c.append(occupancy);list.append(c);}
  if(!rows.length)list.append(node('p','Add demo rooms, café tables, mini-mart pickup slots or resting spaces.','opbiz-empty'));root.append(list);
  if(rows.some(r=>r.open)){
- root.append(formFor('Record a demo reservation','No customer name, contact information, payment or real booking is collected.',[
+ root.append(formFor('Record reservation','No customer name, contact information, payment or real booking is collected.',[
  ['facilityId',selectField('Facility',rows.filter(r=>r.open).map(r=>[r.id,r.name]))],['date',inputField('Reservation date','date',/^\d{4}-\d{2}-\d{2}$/.test(today)?today:new Date().toISOString().slice(0,10))],['arrival',inputField('Arrival time','time','12:00')],['quantity',numberField('Rooms, tables or spaces requested',1,1,10000)]
  ],v=>replace(ctx,rqKey,null,validateFacilityRequest(v,rows.find(r=>r.id===v.facilityId),requests)),'Record local reservation'));
  }
  const res=section('Reservation register','Review local reservation entries and cancel to release example capacity. No operator or traveler is notified.');
- for(const r of requests){const facility=rows.find(x=>x.id===r.facilityId);const active=r.status==='reserved-demo';res.append(recordCard(facility?.name??'Removed draft',`${r.id.startsWith('sample-booking-')?'DEMO '+r.id.slice(-3)+' · ':''}${r.date}${r.arrival?' at '+r.arrival:''} · ${r.quantity} ${unitLabel(facility?.kind)} · ${active?'Demo reservation':'Cancelled locally'}`,active,active?[button('Cancel demo reservation',()=>replace(ctx,rqKey,r,{...r,status:'cancelled-demo'}))]:[button('Remove entry',()=>replace(ctx,rqKey,r,null),'opbiz-secondary')]));}
- if(!requests.length)res.append(node('p','No demo reservations yet.','opbiz-empty'));root.append(res);
+ for(const r of requests){const facility=rows.find(x=>x.id===r.facilityId);const active=r.status==='reserved-demo';res.append(recordCard(facility?.name??'Removed draft',`${r.id.startsWith('sample-booking-')?'Booking '+r.id.slice(-3)+' · ':''}${r.date}${r.arrival?' at '+r.arrival:''} · ${r.quantity} ${unitLabel(facility?.kind)} · ${active?'Reservation':'Cancelled locally'}`,active,active?[button('Cancel reservation',()=>replace(ctx,rqKey,r,{...r,status:'cancelled-demo'}))]:[button('Remove entry',()=>replace(ctx,rqKey,r,null),'opbiz-secondary')]));}
+ if(!requests.length)res.append(node('p','No reservations yet.','opbiz-empty'));root.append(res);
 }
 export function renderOperatorBusiness(root,ctx,sectionId){
  const headings={offers:['Offers','Create discount drafts to use idle station capacity.'],subscriptions:['Subscription plans','Create monthly flexible kWh allowances for frequent drivers.'],facilities:['Facilities control & management','Organise amenity inventory and sample reservations.']};
  if(!headings[sectionId])return;
  const [title,description]=headings[sectionId],stations=businessStations(ctx);
- const shell=node('div',null,'opbiz');shell.append(node('h2',title),node('p',description,'opbiz-muted'),node('p',sectionId==='offers'?'LOCAL DEMO · Changes stay in this operator workspace and do not publish offers or take payments.':'LOCAL DEMO · FICTIONAL SAMPLE DATA · Example plans, prices, enrollments, reservations and stock images are demonstrations, not real company services. No subscription, booking or payment is activated.','opbiz-banner'));root.append(shell);
+ const shell=node('div',null,'opbiz');shell.append(node('h2',title),node('p',description,'opbiz-muted'),node('p',sectionId==='offers'?'LOCAL DEMO · Changes stay in this operator workspace and do not publish offers or take payments.':'Illustrative data • No real subscription, booking or payment is activated.','opbiz-banner'));root.append(shell);
  if(!stations.length){shell.append(section('No listed stations','Select a provider with listed stations before creating business drafts.'));return;}
  ({offers:renderOffers,subscriptions:renderPlans,facilities:renderFacilities}[sectionId])(shell,ctx,stations);
 }

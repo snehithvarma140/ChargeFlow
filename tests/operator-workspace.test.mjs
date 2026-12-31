@@ -48,7 +48,7 @@ test("operator local state is isolated by company identity, no owner records",()
  const s=read("public/operator.mjs");assert.doesNotMatch(s,/cf-owner-v1|cf-demo-bookings-v1|admin-stats|api\/telemetry/);
  assert.match(s,/const STATE_KEY=operatorStateKey\(company\)/);assert.match(s,/save\(STATE_KEY,null\);exit\(\)/);
 });
-test("workspace entry defaults bright, restores the map theme, and keeps every module bright",async()=>{
+test("workspace always uses bright mode, ignores an old dark preference, and keeps every module bright",async()=>{
  const {openOperatorWorkspace}=await import("../public/operator.mjs");
  class N {
   constructor(tag){this.tag=tag;this.tagName=tag;this.children=[];this.attrs={};this.dataset={};this.style={};this.textContent="";this.value="";this.scrollTop=0;this.classList={add:()=>{},remove:()=>{},toggle:()=>{}};}
@@ -64,7 +64,7 @@ test("workspace entry defaults bright, restores the map theme, and keeps every m
  globalThis.window={confirm:()=>true,history,addEventListener:(type,fn)=>{if(type==="popstate")popListener=fn;},removeEventListener:(type,fn)=>{if(type==="popstate"&&popListener===fn)popListener=null;}};globalThis.fetch=async q=>{url=q;return {ok:true,json:async()=>({stations:[...own,other],company:"RenEV",dataAsOf:"2025-10-26"})}};
  let cleanup;
  try{
-  cleanup=openOperatorWorkspace(root,{read:()=>null,save:(k,v)=>{writes.push([k,v]);return true;},companyName:"RenEV",exit:()=>{}});
+  cleanup=openOperatorWorkspace(root,{read:()=>({appearance:"dark"}),save:(k,v)=>{writes.push([k,v]);return true;},companyName:"RenEV",exit:()=>{}});
   await new Promise(r=>setImmediate(r));assert.equal(url,"/api/operator-directory?company=RenEV");
   assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
   assert.ok(!root.all(n=>n.textContent.includes("Ather")).length);
@@ -72,18 +72,18 @@ test("workspace entry defaults bright, restores the map theme, and keeps every m
   const toggle=root.all(n=>n.attrs["aria-label"]==="Dynamic pricing")[0];assert.ok(toggle.checked);toggle.checked=false;toggle.onchange();assert.equal(writes.at(-1)[1].homeSettings.dynamicPricing,false);
   const discount=root.all(n=>n.attrs["aria-label"]==="Off-peak discount percent")[0];discount.value="35";discount.oninput();discount.onchange();assert.equal(writes.at(-1)[1].homeSettings.discount,35);
   assert.equal(root.dataset.appearance,"light");
-  const theme=root.all(n=>n.attrs["aria-label"]==="Switch to dark mode")[0];assert.ok(theme);assert.equal(theme.textContent,"☾");theme.onclick();assert.equal(theme.attrs["aria-label"],"Switch to bright mode");assert.equal(theme.textContent,"☀");
-  assert.equal(root.dataset.appearance,"dark");assert.equal(writes.at(-1)[0],operatorStateKey(companyIdentity("RenEV")));assert.equal(writes.at(-1)[1].appearance,"dark");
-  const header=root.all(n=>n.className==="op-topbar")[0];assert.ok(!header.all(n=>n.textContent==="● DEMO MODE"||n.textContent==="Appearance").length);assert.equal(header.all(n=>n.tag==="button").length,2);
+  assert.equal(root.all(n=>n.attrs["aria-label"]==="Switch to dark mode"||n.attrs["aria-label"]==="Switch to bright mode").length,0);
+  assert.equal(writes.at(-1)[0],operatorStateKey(companyIdentity("RenEV")));assert.equal(writes.at(-1)[1].appearance,"light");
+  const header=root.all(n=>n.className==="op-topbar")[0];assert.ok(!header.all(n=>n.textContent==="● DEMO MODE"||n.textContent==="Appearance").length);assert.equal(header.all(n=>n.tag==="button").length,1);
   const icon=root.all(n=>n.attrs["aria-label"]==="Open operator profile and features")[0];assert.ok(icon);assert.equal(root.all(n=>n.className==="op-feature-card").length,0);icon.onclick();
   for(let i=0;i<20&&!root.all(n=>n.className==="op-feature-card").length;i++)await new Promise(r=>setTimeout(r,10));
   assert.equal(root.all(n=>n.className==="op-feature-card").length,4);
   assert.ok(root.all(n=>n.textContent==="Bookings").length);
-  const overlay=root.all(n=>n.id==="op-overlay")[0];assert.equal(overlay.hidden,false);assert.equal(root.dataset.appearance,"light");assert.equal(writes.at(-1)[1].appearance,"dark");
+  const overlay=root.all(n=>n.id==="op-overlay")[0];assert.equal(overlay.hidden,false);assert.equal(root.dataset.appearance,"light");assert.equal(writes.at(-1)[1].appearance,"light");
   // Exercise actual launcher card callbacks and async module imports, rather
   // than only unit-rendering each individual module in isolation.
   async function waitFor(predicate){for(let i=0;i<30&&!predicate();i++)await new Promise(r=>setTimeout(r,10));assert.ok(predicate());}
-  for(const [name,marker] of [["Bookings","Sample daily slots"],["Monthly statistics","Monthly activity trend"],["Facilities control & management","LOCAL DEMO"],["Demand & requests","DEMO SCENARIO"]]){
+  for(const [name,marker] of [["Bookings","Daily charging slots"],["Monthly statistics","Energy consumption trend"],["Facilities control & management","Illustrative data"],["Demand & requests","Illustrative demand"]]){
     const card=root.all(n=>n.className==="op-feature-card"&&n.all(x=>x.textContent===name).length)[0];assert.ok(card,name);overlay.scrollTop=350;card.onclick();
     await waitFor(()=>root.all(n=>n.textContent.includes(marker)).length>0);
     assert.equal(root.all(n=>n.textContent.includes("unable to load")).length,0,name);assert.equal(root.dataset.appearance,"light",name);
@@ -92,7 +92,7 @@ test("workspace entry defaults bright, restores the map theme, and keeps every m
     history.back();
     await waitFor(()=>root.all(n=>n.className==="op-feature-card").length===4);assert.equal(overlay.scrollTop,350);assert.equal(root.dataset.appearance,"light");
   }
-  history.back();assert.equal(overlay.hidden,true);assert.equal(root.dataset.appearance,"dark");assert.equal(theme.attrs["aria-label"],"Switch to bright mode");assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
+  history.back();assert.equal(overlay.hidden,true);assert.equal(root.dataset.appearance,"light");assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
  }finally{cleanup?.();Object.assign(globalThis,original);}
 });
 
