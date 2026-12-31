@@ -56,10 +56,31 @@ export function calculatePlanUsage(plan,used){
  const covered=Math.min(used,plan.allowance),remaining=Math.max(plan.allowance-used,0),extra=Math.max(used-plan.allowance,0);
  return {covered,remaining,extra,estimatedTotal:plan.fee+extra*plan.overage};
 }
+export const FACILITY_PHOTO_LIMIT=3,FACILITY_PHOTO_LENGTH=120000;
+export function facilityPhotoList(value){
+ return (Array.isArray(value)?value:[]).filter(x=>typeof x==='string'&&x.length<=FACILITY_PHOTO_LENGTH&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(x)).slice(0,FACILITY_PHOTO_LIMIT);
+}
+export async function prepareFacilityPhoto(file){
+ if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||!Number.isFinite(file.size)||file.size<=0||file.size>12*1024*1024)throw Error('Choose a JPEG, PNG or WebP image up to 12 MB.');
+ const url=URL.createObjectURL(file);
+ try {
+  const img=new Image();img.src=url;await img.decode();
+  if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>50000000)throw Error('Photo dimensions are too large.');
+  const canvas=document.createElement('canvas'),context=canvas.getContext('2d');
+  if(!context)throw Error('Photo preparation is unavailable on this device.');
+  for(const size of [960,720,540,400,280]){
+   const factor=Math.min(1,size/Math.max(img.naturalWidth,img.naturalHeight));
+   canvas.width=Math.max(1,Math.round(img.naturalWidth*factor));canvas.height=Math.max(1,Math.round(img.naturalHeight*factor));
+   context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(img,0,0,canvas.width,canvas.height);
+   const data=canvas.toDataURL('image/jpeg',.72);if(facilityPhotoList([data]).length)return data;
+  }
+  throw Error('Photo could not be compressed. Choose a smaller image.');
+ } finally{URL.revokeObjectURL(url);}
+}
 export function validateOperatorFacility(v,stations=[]){
  const name=clean(v.name,80),stationId=String(v.stationId??''),capacity=num(v.capacity),rate=num(v.rate);
  if(!name||!stationIds(stations).has(stationId)||!facilityTypes.includes(v.kind)||!Number.isInteger(capacity)||!finite(capacity,1,10000)||!finite(rate,0,1e7))throw Error('Enter a facility name, station, type, positive capacity and valid price.');
- return {name,stationId,kind:v.kind,capacity,rate,open:!!v.open};
+ return {name,stationId,kind:v.kind,capacity,rate,open:!!v.open,...(v.photos!==undefined?{photos:facilityPhotoList(v.photos)}:{})};
 }
 export function facilityCapacityAt(facility,requests,date){
  const booked=requests.filter(r=>r.facilityId===facility.id&&r.date===date&&r.status==='reserved-demo').reduce((sum,r)=>sum+r.quantity,0);
@@ -140,20 +161,51 @@ function hasOverbookedDay(id,capacity,requests){
  for(const r of requests){if(r.facilityId!==id||r.status!=='reserved-demo')continue;const used=(usedByDate.get(r.date)??0)+r.quantity;if(used>capacity)return true;usedByDate.set(r.date,used);}
  return false;
 }
+function facilityPhotoGallery(photos,onRemove){
+ const gallery=node('div',null,'opbiz-photo-gallery');
+ facilityPhotoList(photos).forEach((photo,index)=>{
+  const figure=node('figure',null,'opbiz-photo-tile'),img=node('img');img.src=photo;img.alt='Facility photo '+(index+1);img.loading='lazy';img.decoding='async';figure.append(img);
+  if(onRemove){const remove=button('Remove',()=>onRemove(index),'opbiz-secondary');remove.setAttribute('aria-label','Remove facility photo '+(index+1));figure.append(remove);}
+  gallery.append(figure);
+ });
+ return gallery;
+}
+function facilityPhotoField(existing){
+ let photos=facilityPhotoList(existing),processing=false;
+ const wrap=node('fieldset',null,'opbiz-photo-field'),file=node('input'),preview=node('div'),message=node('p','','opbiz-muted');
+ file.type='file';file.accept='image/jpeg,image/png,image/webp';file.multiple=true;file.setAttribute('aria-label','Add facility photos');message.setAttribute('role','status');
+ function redraw(){
+  preview.replaceChildren(facilityPhotoGallery(photos,i=>{if(processing)return;photos=photos.filter((_,j)=>i!==j);message.textContent='Photo removed.';redraw();}));
+  file.disabled=processing||photos.length>=FACILITY_PHOTO_LIMIT;
+ }
+ file.onchange=async()=>{
+  const chosen=Array.from(file.files||[]);file.value='';if(!chosen.length||processing)return;
+  processing=true;redraw();message.textContent='Preparing photos…';
+  const available=FACILITY_PHOTO_LIMIT-photos.length,errors=[];let added=0;
+  if(chosen.length>available)errors.push('Choose up to '+available+' more photos.');
+  for(const image of chosen.slice(0,available)){
+   try{photos.push(await prepareFacilityPhoto(image));added++;}catch(err){errors.push(err.message||'Unable to read photo.');}
+  }
+  processing=false;message.textContent=[added?added+' photo'+(added===1?'':'s')+' ready.':'',...new Set(errors)].filter(Boolean).join(' ');redraw();
+ };
+ wrap.append(node('legend','Facility photos'),node('p','Add up to 3 JPEG, PNG or WebP photos (12 MB each). Images are compressed and saved on this device only.','opbiz-muted'),file,preview,message);redraw();
+ return [wrap,{get value(){if(processing)throw Error('Wait until photos finish preparing before saving.');return photos.slice();}}];
+}
 function renderFacilities(root,ctx,stations){
- const key='operatorFacilityDrafts',rqKey='operatorFacilityRequests',rows=rowsFor(ctx,key),requests=rowsFor(ctx,rqKey),editArea=node('div'),list=section('Facility inventory','Facilities and photos are illustrative, not verified amenities at listed stations.');
+ const key='operatorFacilityDrafts',rqKey='operatorFacilityRequests',rows=rowsFor(ctx,key),requests=rowsFor(ctx,rqKey),editArea=node('div'),list=section('Facility inventory','Stock examples are illustrative; uploaded photos stay on this device and are not verified or published.');
  const today=dailyDate(),available=rows.filter(r=>r.open).reduce((sum,r)=>sum+facilityCapacityAt(r,requests,today),0),reserved=requests.filter(r=>r.date===today&&r.status==='reserved-demo');
  root.append(metricGrid([['Open facilities',String(rows.filter(r=>r.open).length)],['Reservations today',String(reserved.length)],['Available capacity today',String(available)]]));
  const maker=(old={})=>formFor(old.id?'Edit facility':'Add a facility draft','Manage rooms, dining capacity, shop pickup slots or resting spaces. Daily capacities are simplified demo inventory.',[
- ['name',nameField(old.name)],['stationId',stationField(stations,old.stationId)],['kind',selectField('Facility type',facilityTypes.map(k=>[k,k]),old.kind)],['capacity',numberField('Daily capacity (units)',old.capacity??10,1,10000)],['rate',numberField('Example price per unit (₹)',old.rate??0,0,1e7,.01)]
- ],v=>{const next=validateOperatorFacility({...v,open:old.open??true},stations);if(old.id&&hasOverbookedDay(old.id,next.capacity,requests))throw Error('Reduce or cancel demo reservations before lowering capacity.');replace(ctx,key,old,{...old,...next});});
+ ['name',nameField(old.name)],['stationId',stationField(stations,old.stationId)],['kind',selectField('Facility type',facilityTypes.map(k=>[k,k]),old.kind)],['capacity',numberField('Daily capacity (units)',old.capacity??10,1,10000)],['rate',numberField('Example price per unit (₹)',old.rate??0,0,1e7,.01)],['photos',facilityPhotoField(old.photos)]
+ ],v=>{const next=validateOperatorFacility({...v,open:old.open??true},stations);if(old.id&&hasOverbookedDay(old.id,next.capacity,requests))throw Error('Reduce or cancel demo reservations before lowering capacity.');if(replace(ctx,key,old,{...old,...next})===false)throw Error('Unable to save the facility. Device storage may be full; remove some photos and retry.');});
  editArea.append(maker());root.append(editArea);
  for(const row of rows){
  const c=recordCard(row.name,`${row.kind} · ${row.capacity} ${unitLabel(row.kind)}/day · ${price(ctx,row.rate)}/unit · ${demoStationLabel(stations.find(s=>String(s.id)===row.stationId)??{name:'Previously listed station'})}`,row.open,[
  button('Edit',()=>{editArea.replaceChildren(maker(row));editArea.scrollIntoView?.({behavior:'smooth'});}),button(row.open?'Close':'Open',()=>replace(ctx,key,row,{...row,open:!row.open})),button('Delete draft',()=>{if(requests.some(r=>r.facilityId===row.id&&r.status==='reserved-demo')){const msg=node('p','Cancel outstanding demo reservations before deleting this facility.','opbiz-error');list.append(msg);return;}replace(ctx,key,row,null);},'opbiz-secondary')
  ]);
- const photo=facilityPhotos[row.kind];
- if(photo){const figure=node('figure',null,'opbiz-photo'),img=node('img');img.src='/facility-images/'+photo[0]+'.webp';img.alt=photo[1];img.loading='lazy';img.width=800;img.height=500;figure.append(img,node('figcaption','Stock example image · not the listed company’s property'));c.append(figure);}
+ const ownPhotos=facilityPhotoList(row.photos),photo=facilityPhotos[row.kind];
+ if(ownPhotos.length){const album=node('div',null,'opbiz-facility-album');album.append(facilityPhotoGallery(ownPhotos),node('small','Photos added on this device','opbiz-muted'));c.append(album);}
+ else if(photo&&row.sample){const figure=node('figure',null,'opbiz-photo'),img=node('img');img.src='/facility-images/'+photo[0]+'.webp';img.alt=photo[1];img.loading='lazy';img.width=800;img.height=500;figure.append(img,node('figcaption','Stock example image · not the listed company’s property'));c.append(figure);}else c.append(node('p','No facility photos added.','opbiz-muted'));
  const remaining=facilityCapacityAt(row,requests,today),booked=row.capacity-remaining;
  const occupancy=node('div',null,'opbiz-occupancy');occupancy.append(node('strong',`Today · ${booked} booked / ${row.open?remaining:0} available ${unitLabel(row.kind)}`),node('small',row.open?`${row.capacity} total daily capacity`:'Closed'));
  const bar=node('progress');bar.max=row.capacity;bar.value=booked;bar.setAttribute('aria-label',`Booked ${unitLabel(row.kind)} today`);occupancy.append(bar);c.append(occupancy);list.append(c);}

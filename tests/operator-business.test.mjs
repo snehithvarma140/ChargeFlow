@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateOperatorOffer,validateOperatorPlan,calculatePlanUsage,validateOperatorFacility,facilityCapacityAt,validateFacilityRequest,renderOperatorBusiness,seedOperatorBusiness} from '../public/operator-business.mjs';
+import {validateOperatorOffer,validateOperatorPlan,calculatePlanUsage,validateOperatorFacility,facilityCapacityAt,validateFacilityRequest,renderOperatorBusiness,seedOperatorBusiness,facilityPhotoList,prepareFacilityPhoto,FACILITY_PHOTO_LENGTH} from '../public/operator-business.mjs';
 const stations=[{id:'1',name:'Listed station'}];
 const offer={name:'Night discount',stationId:'1',discount:10,vehicle:'auto',start:'22:00',end:'06:00'};
 test('offer drafts permit overnight but not unknown stations or invalid percentage',()=>{
@@ -72,4 +72,50 @@ test('sample render shows image, example occupancy and reservation arrival',()=>
   const nextRoot=new Elem('root');renderOperatorBusiness(nextRoot,ctx,'facilities');
   assert.ok(flatten(nextRoot).some(n=>n.textContent==='Today · 2 booked / 10 available rooms'));
  } finally {globalThis.document=prior;}
+});
+
+test('facility photos accept only bounded local JPEG copies and reject unsupported uploads',async()=>{
+ const image='data:image/jpeg;base64,QUJD';
+ assert.deepEqual(facilityPhotoList([image,'https://example.com/a.jpg','data:image/svg+xml;base64,AAAA','data:image/jpeg;base64,'+'A'.repeat(FACILITY_PHOTO_LENGTH)]),[image]);
+ assert.equal(facilityPhotoList(Array(8).fill(image)).length,3);
+ await assert.rejects(prepareFacilityPhoto({type:'image/svg+xml',size:10}),/JPEG, PNG or WebP/);
+ await assert.rejects(prepareFacilityPhoto({type:'image/png',size:13*1024*1024}),/12 MB/);
+});
+test('add facility form prepares photos, saves previews, and edits or removes local photos',async()=>{
+ const photo='data:image/jpeg;base64,QUJD',photo2='data:image/jpeg;base64,REVG';
+ let generated=photo,revoked=0;
+ class Elem{
+  constructor(tag){this.tagName=tag;this.children=[];this.textContent='';this.value='';this.attrs={};}
+  append(...els){this.children.push(...els);if(this.tagName==='select'&&!this.value)this.value=els[0]?.value||'';}
+  replaceChildren(...els){this.children=els;}
+  setAttribute(k,v){this.attrs[k]=v;}
+ }
+ const flatten=n=>[n,...n.children.flatMap(flatten)];
+ const orig={document:globalThis.document,Image:globalThis.Image,create:URL.createObjectURL,revoke:URL.revokeObjectURL};
+ globalThis.document={createElement:tag=>{
+  const el=new Elem(tag);
+  if(tag==='canvas'){el.getContext=()=>({fillRect(){},drawImage(){}});el.toDataURL=()=>generated;}
+  return el;
+ }};
+ globalThis.Image=class{constructor(){this.naturalWidth=1200;this.naturalHeight=800;}async decode(){}};
+ URL.createObjectURL=()=> 'blob:test';URL.revokeObjectURL=()=>revoked++;
+ try{
+  const state={},ctx={provider:'Sample',stations,state,update(p){Object.assign(state,JSON.parse(JSON.stringify(p)));return true;}};
+  const render=()=>{const root=new Elem('root');renderOperatorBusiness(root,ctx,'facilities');return root;};
+  const root=render(),form=flatten(root).find(n=>n.tagName==='form'),nodes=flatten(form);
+  nodes.find(n=>n.tagName==='input'&&n.type==='text').value='My café';
+  const selects=nodes.filter(n=>n.tagName==='select');selects[0].value='1';selects[1].value='Restaurant / café';
+  const file=nodes.find(n=>n.type==='file');assert.equal(file.multiple,true);file.files=[{type:'image/png',size:200}];
+  const pending=file.onchange();form.onsubmit({preventDefault(){}});assert.ok(!state.operatorFacilityDrafts);await pending;
+  assert.equal(revoked,1);assert.ok(flatten(form).some(n=>n.tagName==='img'&&n.src===photo));
+  generated=photo2;file.files=[{type:'image/webp',size:100}];await file.onchange();
+  form.onsubmit({preventDefault(){}});const saved=state.operatorFacilityDrafts.find(r=>r.name==='My café');assert.deepEqual(saved.photos,[photo,photo2]);
+  const reopened=render();assert.ok(flatten(reopened).some(n=>n.tagName==='img'&&n.src===photo2));
+  const card=flatten(reopened).find(n=>n.className==='opbiz-record'&&flatten(n).some(x=>x.textContent==='My café'));
+  flatten(card).find(n=>n.textContent==='Edit').onclick();
+  const edit=flatten(reopened).find(n=>n.tagName==='form');assert.ok(flatten(edit).some(n=>n.tagName==='img'&&n.src===photo));
+  flatten(edit).find(n=>n.attrs['aria-label']==='Remove facility photo 1').onclick();
+  edit.onsubmit({preventDefault(){}});assert.deepEqual(state.operatorFacilityDrafts.find(r=>r.id===saved.id).photos,[photo2]);
+  assert.equal(state.operatorFacilityDrafts.length,5);
+ }finally{globalThis.document=orig.document;globalThis.Image=orig.Image;URL.createObjectURL=orig.create;URL.revokeObjectURL=orig.revoke;}
 });

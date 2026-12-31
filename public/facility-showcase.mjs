@@ -2,10 +2,10 @@
 export const FACILITY_KEY="cf-facility-visits-v1";
 export const FACILITY_HUB=Object.freeze({id:"operator-voltran-rajanagaram",name:"Voltran Rajanagaram Charge Hub",address:"Rajanagaram · Rajahmundry, Andhra Pradesh",url:"https://www.voltran.in/",phone:"+917800174001"});
 export const FACILITY_OPTIONS=Object.freeze([
- {id:"restaurant",name:"Restaurant & café",category:"DINE",detail:"Take a relaxed meal break while your EV charges.",tag:"Food listed · demo tables",price:249,unit:"guest",length:"45-minute table",stock:"Sample table times",reservation:"Table for",alt:"Illustrative photograph of a warmly lit restaurant"},
- {id:"hotel",name:"Hotel & overnight stay",category:"REST",detail:"Preview a comfortable room for a longer journey.",tag:"Concept only · not verified at hub",price:1499,unit:"room",length:"One demo night",stock:"Sample room times",reservation:"Guests",alt:"Illustrative photograph of a modern hotel room"},
- {id:"market",name:"Convenience mini-mart",category:"SHOP",detail:"Pick up travel essentials, snacks and drinks.",tag:"Concept only · not verified at hub",price:149,unit:"pack",length:"15-minute pickup",stock:"Sample pickup times",reservation:"Packs",alt:"Illustrative photograph of convenience store shelves"},
- {id:"lounge",name:"Traveler lounge",category:"RELAX",detail:"Pause, use Wi-Fi and enjoy a comfortable wait.",tag:"Wi-Fi/restrooms listed · demo lounge",price:0,unit:"guest",length:"30-minute visit",stock:"Sample visit times",reservation:"Guests",alt:"Illustrative photograph of a bright waiting lounge"}
+ {id:"restaurant",name:"Restaurant & café",category:"DINE",detail:"Take a relaxed meal break while your EV charges.",tag:"Food listed",price:249,unit:"guest",length:"45-minute table",stock:"Table times",reservation:"Table for",alt:"Illustrative photograph of a warmly lit restaurant"},
+ {id:"hotel",name:"Hotel & overnight stay",category:"REST",detail:"Preview a comfortable room for a longer journey.",tag:"Not verified at hub",price:1499,unit:"room",length:"One night",stock:"Room times",reservation:"Guests",alt:"Illustrative photograph of a modern hotel room"},
+ {id:"market",name:"Convenience mini-mart",category:"SHOP",detail:"Pick up travel essentials, snacks and drinks.",tag:"Not verified at hub",price:149,unit:"pack",length:"15-minute pickup",stock:"Pickup times",reservation:"Packs",alt:"Illustrative photograph of convenience store shelves"},
+ {id:"lounge",name:"Traveler lounge",category:"RELAX",detail:"Pause, use Wi-Fi and enjoy a comfortable wait.",tag:"Wi-Fi/restrooms listed",price:0,unit:"guest",length:"30-minute visit",stock:"Visit times",reservation:"Guests",alt:"Illustrative photograph of a bright waiting lounge"}
 ]);
 const IST=19800000;
 const toDate=t=>new Date(t+IST).toISOString().slice(0,10);
@@ -34,9 +34,9 @@ export function renderFacilityShowcase(container,ctx,selection={}){
   const notice=el("p","No owner-published facilities are verified for your selected station. The booking preview below features only the separate Voltran Rajanagaram hub.","facility-notice");root.append(notice);
  }
  const hub=el("div",null,"facility-hub");
- const hubText=el("div");hubText.append(el("span","ILLUSTRATIVE BOOKING DEMO","facility-eyebrow"),el("h2",FACILITY_HUB.name),el("p",FACILITY_HUB.address),el("p","Operator lists food, Wi-Fi, restrooms and parking. Hotel, mini-mart and all bookable packages below are unverified demonstration concepts."));
+ const hubText=el("div");hubText.append(el("span","FACILITY BOOKING","facility-eyebrow"),el("h2",FACILITY_HUB.name),el("p",FACILITY_HUB.address),el("p","Listed amenities: food, Wi-Fi, restrooms and parking. Other facilities are unverified."));
  hub.append(hubText,actions(link("Operator website ↗",FACILITY_HUB.url),link("Call hub","tel:"+FACILITY_HUB.phone)));root.append(hub);
- root.append(el("p","Example photos, not images of this hub. Every stated price and time is a sample; no availability, payment or reservation is live.","facility-disclaimer"));
+ root.append(el("p","Reference photos and example prices/times only. No real booking or payment.","facility-disclaimer"));
  const grid=el("div",null,"facility-grid"),booking=el("section",null,"facility-checkout");booking.hidden=true;
  let current=null;
  function showBooking(option){
@@ -59,13 +59,13 @@ export function renderFacilityShowcase(container,ctx,selection={}){
   date.addEventListener("change",updateTimes);quantity.addEventListener("input",updateTotal);updateTimes();updateTotal();
   fields.append(field("Visit date",date),field(option.stock,time),field(option.reservation,quantity));
   const totalText=el("div");totalText.append(el("span","Illustrative total"),total);summary.append(totalText,el("p","No payment required · no real booking"));
-  const submit=el("button","Confirm demo booking","evflow-primary");submit.type="submit";form.append(fields,summary,actions(submit));booking.append(form);
+  const submit=el("button","Save booking request","evflow-primary");submit.type="submit";form.append(fields,summary,actions(submit));booking.append(form);
   form.onsubmit=ev=>{ev.preventDefault();try{
    if(current!==option)return;
    const r=makeFacilityVisit({facilityId:option.id,date:date.value,time:time.value,quantity:quantity.valueAsNumber});
    const old=ctx.read(FACILITY_KEY,[]);if(!ctx.save(FACILITY_KEY,[...(Array.isArray(old)?old:[]),r])){ctx.toast("Could not save demo booking.");return}
    ctx.toast("Demo facility booking saved on this device.");
-   booking.replaceChildren(); const done=el("div",null,"facility-confirmation");done.setAttribute("role","status");done.append(el("span","✓","facility-check"),el("p","DEMO BOOKING SAVED","facility-eyebrow"),el("h2",r.facility),el("p",timeString(r.at)+" IST · "+money(r.total)+" sample total"),el("p","Only on this device. Nothing was sent to Voltran or any merchant. No money moved."),actions(action("View bookings",()=>ctx.showFeature("bookings"),true),action("Choose another facility",()=>{booking.hidden=true;current=null;grid.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));grid.scrollIntoView({block:"start",behavior:"smooth"})})));booking.append(done);
+   booking.replaceChildren(); const done=el("div",null,"facility-confirmation");done.setAttribute("role","status");done.append(el("span","✓","facility-check"),el("p","REQUEST SAVED","facility-eyebrow"),el("h2",r.facility),el("p",timeString(r.at)+" IST · "+money(r.total)+" total"),el("p","Saved locally; not sent to the venue. No money moved."),actions(action("View bookings",()=>ctx.showFeature("bookings"),true),action("Choose another facility",()=>{booking.hidden=true;current=null;grid.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));grid.scrollIntoView({block:"start",behavior:"smooth"})})));booking.append(done);
   }catch(err){ctx.toast(err.message)}};
   requestAnimationFrame(()=>{booking.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});date.focus({preventScroll:true})});
  }
@@ -74,10 +74,10 @@ export function renderFacilityShowcase(container,ctx,selection={}){
   photo.append(image,el("span",o.category,"facility-category"),el("span","Illustrative photo","facility-photo-label"));
   const content=el("div",null,"facility-card-body"),tag=el("span",o.tag,"facility-verification"),caption=el("div",null,"facility-card-caption");
   const title=el("div");title.append(el("h2",o.name),el("p",o.detail));caption.append(title);
-  const cost=el("div",null,"facility-price");cost.append(el("strong",money(o.price)),el("small",o.price===0?"Sample offer":"Sample / "+o.unit));caption.append(cost);
-  const book=action("Choose demo "+({restaurant:"table",hotel:"room",market:"pickup",lounge:"visit"}[o.id]),()=>showBooking(o),true);book.dataset.facility=o.id;book.setAttribute("aria-pressed","false");content.append(tag,caption,el("p",o.length,"facility-duration"),actions(book));card.append(photo,content);grid.append(card);
+  const cost=el("div",null,"facility-price");cost.append(el("strong",money(o.price)),el("small",o.price===0?"Free":"/ "+o.unit));caption.append(cost);
+  const book=action("Choose "+({restaurant:"table",hotel:"room",market:"pickup",lounge:"visit"}[o.id]),()=>showBooking(o),true);book.dataset.facility=o.id;book.setAttribute("aria-pressed","false");content.append(tag,caption,el("p",o.length,"facility-duration"),actions(book));card.append(photo,content);grid.append(card);
  }
  root.append(grid,booking);
- const credits=el("details",null,"facility-credits");credits.append(el("summary","Photo credits & demo scope"),el("p","Illustrative photographs licensed for use by Pexels. No affiliation or endorsement implied. These examples do not establish actual amenities or availability at the hub."),link("Pexels license ↗","https://www.pexels.com/license/"),link("Operator listing ↗",FACILITY_HUB.url));root.append(credits);
+ const credits=el("details",null,"facility-credits");credits.append(el("summary","Photo credits & booking information"),el("p","Illustrative photographs licensed for use by Pexels. No affiliation or endorsement implied. These examples do not establish actual amenities or availability at the hub."),link("Pexels license ↗","https://www.pexels.com/license/"),link("Operator listing ↗",FACILITY_HUB.url));root.append(credits);
  container.append(root);
 }

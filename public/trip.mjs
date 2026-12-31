@@ -98,7 +98,7 @@ function renderResult(box,plan,ctx,origin,destination){
  const stats=el("div",null,"trip-stats");
  stats.append(stat("Driving distance",km(plan.route.distanceKm)),stat("Drivetime estimate",duration(plan.route.durationMinutes)),stat("Suggested charge stops",String(plan.stops.length)));
  box.append(routeVisual(plan,origin,destination),stats);
- const safety="Demo range with 20% reserve. Verify real range, connector, access and availability before travel.";
+ const safety="Estimated range with 20% reserve. Verify actual range, connectors and access.";
  if(plan.status==="gap")box.append(notice("Route coverage incomplete. "+(plan.stops.length?"Estimated reachable stop: "+km(plan.gap.lastReachableKm)+" along the route; "+km(plan.gap.estimatedRemainingKm)+" remains. ":"No listed stop fits the starting planning range. ")+"Find confirmed chargers or another route. "+safety,"warn"));
  else if(plan.status==="conditional")box.append(notice("One or more connectors are unverified. "+safety,"warn"));
  else if(plan.status==="direct")box.append(notice("No charge stop needed by this estimate. "+safety,"good"));
@@ -106,7 +106,7 @@ function renderResult(box,plan,ctx,origin,destination){
  if(plan.stops.length){
   box.append(el("h2",plan.status==="gap"?"Partial charging suggestions":"Suggested charging stops","trip-section-title"));
   const list=el("div",null,"trip-stops");plan.stops.forEach((s,i)=>list.append(stationCard(s,i,ctx,true)));box.append(list);
-  box.append(el("p","Illustrative arrivals assume 30 min for earlier charging stops. Slots are demo only.","trip-footer"));
+  box.append(el("p","Estimated arrivals include 30 min per earlier charging stop. Slots are simulated.","trip-footer"));
  }
  box.append(el("p","OSRM / OpenStreetMap roads; BEE listed chargers. No live traffic or operator availability.","trip-footer"));
 }
@@ -138,11 +138,11 @@ export function renderTrip(container,ctx) {
  destination.onchange=()=>{const custom=destination.value==="custom";coords.hidden=!custom;latitude.required=longitude.required=custom;latitude.disabled=longitude.disabled=!custom;};
  destination.onchange();
  const demo=el("div",null,"trip-battery");
- const demoTop=el("div",null,"trip-battery-top");const demoName=el("div");demoName.append(el("small","DEMO VEHICLE · NO LIVE TELEMETRY"),el("strong",defaults.name));demoTop.append(demoName,el("b",defaults.chargePercent+"%","trip-battery-percent"));demo.append(demoTop);
+ const demoTop=el("div",null,"trip-battery-top");const demoName=el("div");demoName.append(el("small","VEHICLE EXAMPLE"),el("strong",defaults.name));demoTop.append(demoName,el("b",defaults.chargePercent+"%","trip-battery-percent"));demo.append(demoTop);
  const battery=el("div",null,"trip-battery-track");const fill=el("span");fill.style.width=defaults.chargePercent+"%";battery.append(fill);demo.append(battery);
  const demoStats=el("div",null,"trip-battery-stats");
  demoStats.append(stat("Remaining range",km(defaults.currentRange)),stat("Range after charge",km(defaults.chargedRange)),stat("Connector",defaults.connector));demo.append(demoStats);
- demo.append(el("p","Illustrative charge level and range after an 80% charge. Not live vehicle readings or manufacturer specifications.","trip-small"));
+ demo.append(el("p","Example charge and range at 80%. Not live readings or OEM specifications.","trip-small"));
  form.append(demo);
  form.append(el("p","Route calculation sends your selected start and destination coordinates to the OSRM routing service. This plan is held in this tab, not saved to an EVFlow account.","trip-small"));
  const submit=el("button","Plan charging stops →","btn primary wide");submit.type="submit";form.append(submit);

@@ -59,7 +59,7 @@ export function chargingActivity(bookings=[],now=Date.now(),type="car"){
 }
 function renderMonthlyChart(stats,activity){
  const data=activity.months,max=Math.max(1,...data.map(m=>m.amount)),chart=el("section","evf-monthly-chart");
- chart.append(el("h3",null,"Monthly charging spend"),el("p","evf-scene-note",activity.sample?"Last six calendar months (IST) · fictional example for demonstration.":"Last six calendar months (IST). Recorded demo receipts only."));
+ chart.append(el("h3",null,"Monthly charging spend"),el("p","evf-scene-note",activity.sample?"Last six months (IST) · example data.":"Last six months (IST) · local receipts."));
  const graph=el("div","evf-month-bars");graph.setAttribute("role","list");graph.setAttribute("aria-label",activity.sample?"Illustrative example monthly charging expenditure":"Recorded monthly demo charging expenditure");
  for(const month of data){
   const bar=el("div","evf-month");bar.setAttribute("role","listitem");
@@ -67,7 +67,7 @@ function renderMonthlyChart(stats,activity){
   bar.append(el("strong",null,money(month.amount)),column,el("small",null,month.label));bar.setAttribute("aria-label",month.label+": "+money(month.amount));graph.append(bar);
  }
  chart.append(graph);
- if(data.every(x=>x.amount===0))chart.append(el("p","evf-scene-note","No paid demo sessions recorded during this period."));
+ if(data.every(x=>x.amount===0))chart.append(el("p","evf-scene-note","No payments recorded in this period."));
  stats.append(chart);
 }
 // The checkout receipt already lives inside the saved booking ledger, so
@@ -90,12 +90,12 @@ export function renderChargingReceiptHistory(stats,ctx){
  const history=el("div","evf-receipt-history");history.id="evf-receipt-history";history.hidden=true;
  function draw(){
   const receipts=chargingReceipts(ctx.read?.("cf-demo-bookings-v1",ctx.getBookings?.()??[])??[]);
-  history.replaceChildren(el("h3",null,"Charging receipt history"),el("p","evf-scene-note","Recorded demo payments saved on this device. No actual money was transferred."));
-  if(!receipts.length)history.append(el("p","evf-history-empty","No completed demo payment receipts yet. Finish a charging session and mock payment in Bookings to create your first receipt."));
+  history.replaceChildren(el("h3",null,"Charging receipt history"),el("p","evf-scene-note","Local simulated payments; no money transferred."));
+  if(!receipts.length)history.append(el("p","evf-history-empty","No receipts yet. Complete a session in Bookings."));
   for(const b of receipts){
    const r=b.receipt,receipt=el("article","evflow-checkout-panel evflow-checkout-receipt evf-history-receipt"),bill=el("div","evflow-checkout-bill");
    receipt.append(el("span","evflow-tag","✓ MOCK PAYMENT SUCCESSFUL"),el("h4",null,b.stationName||"Charging station"),el("strong","evflow-receipt-total",money(r.total)));
-   bill.append(receiptRow("Reference","DEMO-"+b.id.replace(/[^a-zA-Z0-9]/g,"").slice(-8).toUpperCase()),receiptRow("Station",b.stationName||"Charging station"),receiptRow("Charging point",b.portName||"Port"),receiptRow("Energy charged",r.energyKwh+" kWh"),receiptRow("Payment date",new Date(r.paidAt).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})+" IST"),receiptRow("Payment method",r.method==="no-charge"?"No payment needed":r.method==="wallet"?"EVFlow demo wallet":"Online payment · demo only"),receiptRow("Total paid (simulated)",money(r.total)));
+   bill.append(receiptRow("Reference","DEMO-"+b.id.replace(/[^a-zA-Z0-9]/g,"").slice(-8).toUpperCase()),receiptRow("Station",b.stationName||"Charging station"),receiptRow("Charging point",b.portName||"Port"),receiptRow("Energy charged",r.energyKwh+" kWh"),receiptRow("Payment date",new Date(r.paidAt).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})+" IST"),receiptRow("Payment method",r.method==="no-charge"?"No payment needed":r.method==="wallet"?"EVFlow practice wallet":"Simulated online payment"),receiptRow("Total paid (simulated)",money(r.total)));
    if(r.stoppedEarly)bill.append(receiptRow("Session outcome","Stopped early"));
    receipt.append(bill);history.append(receipt);
   }
@@ -237,7 +237,7 @@ export function renderProfile(container,ctx){
  introContent.append(el("span","evf-kicker","YOUR EV SPACE"),title,el("p",null,profile?profile.brand+(profile.model?" "+profile.model:"")+" · "+(typeLabels[profile.type]??"Electric vehicle"):"Select your electric vehicle"));
  const wallet=createProfileWallet(ctx),shortcuts=el("div","evf-profile-shortcuts");shortcuts.append(wallet.button);
  introTop.append(avatar,introContent,shortcuts);
- intro.append(introTop,el("span","evf-demo-tag","Local profile · not connected"),wallet.panel);
+ intro.append(introTop,el("span","evf-demo-tag","Device-local profile"),wallet.panel);
  renderCurrentBatteryLevel(intro,ctx,profile);
  const form=el("form","evf-owner-form");
  function field(label,value,placeholder,max){
@@ -263,13 +263,13 @@ export function renderProfile(container,ctx){
  page.append(intro);
  const bookings=ctx.read?.("cf-demo-bookings-v1",ctx.getBookings?.()??[])??[],spent=chargingActivity(bookings,Date.now(),profile?.type??"car");
  const stats=el("section","evf-stat-section");
- stats.append(el("span","evf-kicker","MY CHARGING"),el("h2",null,"Charging activity"),el("span","evf-demo-tag",spent.sample?"Illustrative example · no payments recorded":"Your recorded demo activity"));
- if(spent.sample)stats.append(el("p","evf-scene-note","The amounts, paid sessions and energy below are fictional examples. They will be replaced by your own recorded demo receipts after your first completed demo payment."));
+ stats.append(el("span","evf-kicker","MY CHARGING"),el("h2",null,"Charging activity"),el("span","evf-demo-tag",spent.sample?"Example data":"Recorded simulations"));
+ if(spent.sample)stats.append(el("p","evf-scene-note","Example totals update after your first simulated payment."));
  const grid=el("div","evf-stat-grid");
- for(const [label,value,note] of [["Charging spend",money(spent.amount),spent.sample?"6-month fictional example":"All recorded demo payments"],["Paid sessions",String(spent.count),spent.sample?"Fictional example sessions":"Settled demo records only"],["Energy charged",spent.energy.toLocaleString("en-IN",{maximumFractionDigits:1})+" kWh",spent.sample?"Fictional example energy":"Recorded demo energy"],["Local reservations",String(Array.isArray(bookings)?bookings.filter(b=>!b?.cancelled&&b?.status!=="cancelled").length:0),"Actual saved demo reservations"]]){
+ for(const [label,value,note] of [["Charging spend",money(spent.amount),spent.sample?"Last 6 months":"Total recorded"],["Paid sessions",String(spent.count),spent.sample?"Total sessions":"Completed sessions"],["Energy charged",spent.energy.toLocaleString("en-IN",{maximumFractionDigits:1})+" kWh",spent.sample?"Total energy":"Total energy"],["Local reservations",String(Array.isArray(bookings)?bookings.filter(b=>!b?.cancelled&&b?.status!=="cancelled").length:0),"Saved reservations"]]){
   const card=el("div","evf-stat-card");card.append(el("span",null,label),el("strong",null,value),el("small",null,note));grid.append(card);
  }
- stats.append(grid,el("p","evf-scene-note","No real charges or energy readings are shown without an authorized provider. A reservation is not a payment."));
+ stats.append(grid,el("p","evf-scene-note","No live charging data or actual payments."));
  renderMonthlyChart(stats,spent);
  renderChargingReceiptHistory(stats,ctx);
  page.append(stats);
@@ -277,7 +277,7 @@ export function renderProfile(container,ctx){
  cleanScene=renderVehicleVisual(page,profile,{mode:"profile"});
  const health=el("section","evf-health-section");
  const heading=el("div","evf-health-head");heading.append(el("div",null),el("span","evf-demo-tag","Simulated"));heading.firstChild.append(el("span","evf-kicker","SYSTEMS"),el("h2",null,"Vehicle condition"));
- health.append(heading,el("p","evf-health-summary","Example battery state of health: 94%. Not measured from your selected EV. Your manually entered current battery level is shown separately above."));
+ health.append(heading,el("p","evf-health-summary","Example battery health: 94%. Not measured from your EV."));
  const hs=el("div","evf-health-grid");
  for(const part of vehicleHealthDemo()){
   const card=el("div","evf-health-card");
@@ -285,7 +285,7 @@ export function renderProfile(container,ctx){
   const track=el("div","evf-health-track"),bar=el("span");bar.style.width=part.value+"%";bar.style.background=part.color;track.append(bar);
   card.append(h,track,el("small",null,part.detail));hs.append(card);
  }
- health.append(hs,el("p","evf-scene-note","Future vehicle health readings require manufacturer-approved sensor access and validation. These sample values cannot identify faults or indicate that a vehicle is safe to drive."));
+ health.append(hs,el("p","evf-scene-note","No live sensor readings. Example values cannot diagnose faults or establish driving safety."));
  page.append(health);
  renderVisits(page,ctx);
  renderOwnerAdditions(page,ctx);

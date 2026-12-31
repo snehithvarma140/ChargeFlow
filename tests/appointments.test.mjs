@@ -58,7 +58,7 @@ test("minimal top bar no longer advertises demo controls but preserves honest bo
  assert.doesNotMatch(js,/\$\("demo-button"\)/);
  assert.doesNotMatch(html,/id="theme-toggle"/);assert.match(html,/id="profile-open"/);assert.match(html,/id="install-app"/);
  assert.doesNotMatch(html,/id="appointments-open"|id="care-status"/);assert.doesNotMatch(js,/\$\("appointments-open"\)|\$\("care-status"\)/);assert.match(js,/openAppointments:showMyAppointments/);assert.match(js,/Confirm demo reservation/);
- assert.match(js,/Save demo appointment/);assert.match(js,/No real-time charger connection/);
+ assert.match(js,/Save appointment/);assert.match(js,/No real-time charger connection/);
 });
 
 test("only a past demo service appointment can be explicitly completed", async()=>{

@@ -31,7 +31,7 @@ test("completed mock payments persist in the same ledger and history displays on
  assert.equal(chargingReceipts([paid1,paid2,paid1,booking2,{...paid2,id:"cancelled",status:"cancelled"},{...paid1,id:"fake",receipt:{...paid1.receipt,total:NaN}}]).length,2);
  const root=new Element("div"),{toggle,history}=renderChargingReceiptHistory(root,ctx);
  assert.equal(history.hidden,true);toggle.onclick();assert.equal(history.hidden,false);
- assert.equal(toggle.getAttribute("aria-expanded"),"true");assert.ok(find(history,n=>n.textContent==="First charger"));assert.ok(find(history,n=>n.textContent==="Second charger"));assert.ok(find(history,n=>n.textContent==="EVFlow demo wallet"));assert.ok(find(history,n=>n.textContent==="Online payment · demo only"));
+ assert.equal(toggle.getAttribute("aria-expanded"),"true");assert.ok(find(history,n=>n.textContent==="First charger"));assert.ok(find(history,n=>n.textContent==="Second charger"));assert.ok(find(history,n=>n.textContent==="EVFlow practice wallet"));assert.ok(find(history,n=>n.textContent==="Simulated online payment"));
  toggle.onclick();assert.equal(history.hidden,true);
  const second=renderChargingReceiptHistory(new Element("div"),ctx);second.toggle.onclick();assert.ok(find(second.history,n=>n.textContent==="First charger"));
 }));

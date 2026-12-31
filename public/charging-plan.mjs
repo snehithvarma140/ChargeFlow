@@ -281,8 +281,8 @@ export function compatibleWorkdayListings(stations,origin,area,profile){
 }
 function renderWorkdayTimeline(target,plan,input,sample=false,manualBattery=false,onEdit){
  target.replaceChildren();
- const header=node("div",null,"evwd-hero-head"),heading=node("div");heading.append(node("p",sample?"ILLUSTRATIVE EXAMPLE":"YOUR DAILY ESTIMATE","evflow-kicker"),node("h2","My Workday Plan"),node("p",input.workArea+" · "+(input.preference[0].toUpperCase()+input.preference.slice(1))+" charging preference"));
- header.append(heading,node("span",sample?"Example plan":"Planning estimate","evflow-tag"));
+ const header=node("div",null,"evwd-hero-head"),heading=node("div");heading.append(node("p",sample?"EXAMPLE PLAN":"YOUR DAILY ESTIMATE","evflow-kicker"),node("h2","My Workday Plan"),node("p",input.workArea+" · "+(input.preference[0].toUpperCase()+input.preference.slice(1))+" charging preference"));
+ header.append(heading,node("span",sample?"Illustrative":"Estimate","evflow-tag"));
  const stats=node("div",null,"evwd-stats");stats.append(metric("Working hours",formatWorkTime(plan.workStart)+" – "+formatWorkTime(plan.workEnd)),metric("Starting battery",number(plan.startingBattery)+"%",manualBattery?"Manual profile value":"Planner input"),metric("Estimated distance",number(plan.estimatedKm)+" km","Includes return"),metric("Charging stops",String(plan.chargeCount),"Unconfirmed opportunities"));
  target.append(header,stats);
  if(onEdit){const edit=button("Edit workday details ↓",onEdit);edit.className="evflow-secondary evwd-edit";target.append(edit);}
@@ -342,8 +342,8 @@ export function renderChargingPlan(container,ctx){
  gpsBlock.append(gps,gpsStatus);
  const [startTimeWrap,startTime]=fieldTime("Work starts (required)",initial.workStart),[endTimeWrap,endTime]=fieldTime("Work ends (required)",initial.workEnd);startTime.required=endTime.required=true;
  const [areaWrap,area]=fieldText("Working city / region (required)","e.g. Rajanagaram, Rajahmundry or Kakinada",initial.workArea);area.required=true;
- const [preferenceWrap,preference]=fieldSelect("Charging preference (required)",[["cheapest","Cheapest · prioritize sample cost"],["fastest","Fastest · prioritize sample time"],["balanced","Balanced · cost and time"]],initial.preference);preference.required=true;
- const [batWrap,bat]=field("Starting battery (%)",initial.startingBattery,0,100);batWrap.append(node("small",manual!==null?"From your manually entered profile battery level; editable.":"Illustrative starting charge; replace with actual dashboard percentage.","evwd-note"));
+ const [preferenceWrap,preference]=fieldSelect("Charging preference (required)",[["cheapest","Cheapest"],["fastest","Fastest"],["balanced","Balanced"]],initial.preference);preference.required=true;
+ const [batWrap,bat]=field("Starting battery (%)",initial.startingBattery,0,100);batWrap.append(node("small",manual!==null?"From your manually entered profile battery level; editable.":"Enter your actual battery percentage.","evwd-note"));
  grid.append(startWrap,homeWrap,gpsBlock,startTimeWrap,endTimeWrap,areaWrap,preferenceWrap,batWrap);
  const optional=node("details",null,"evwd-optional");optional.append(node("summary","Optional: distance, breaks, return & budget"));
  const optionalGrid=node("div",null,"evop-fields");
@@ -355,7 +355,7 @@ export function renderChargingPlan(container,ctx){
  const [lunchStartWrap,lunchStart]=fieldTime("Lunch break starts",initial.breaks?.[0]?.start),[lunchEndWrap,lunchEnd]=fieldTime("Lunch break ends",initial.breaks?.[0]?.end);
  const [restStartWrap,restStart]=fieldTime("Rest break starts",initial.breaks?.[1]?.start),[restEndWrap,restEnd]=fieldTime("Rest break ends",initial.breaks?.[1]?.end);
  optionalGrid.append(kmWrap,lunchStartWrap,lunchEndWrap,restStartWrap,restEndWrap,returnWrap,returnAreaWrap,minWrap,budgetWrap);
- optional.append(optionalGrid,node("p","Blank daily distance uses a category example. Blank breaks use an illustrative 30-minute mid-shift break for shifts of four hours or longer. Charging estimates exclude energy already in the battery.","evwd-note"));form.append(optional);
+ optional.append(optionalGrid,node("p","Without entries, a typical distance and a 30-minute break (for shifts of 4+ hours) are assumed. Starting charge is excluded from cost.","evwd-note"));form.append(optional);
  const sync=()=>{const useHome=startSelect.value==="home"||returnSelect.value==="home";homeWrap.hidden=!useHome;home.disabled=!useHome;home.required=useHome;gpsBlock.hidden=startSelect.value!=="gps";returnAreaWrap.hidden=returnSelect.value!=="other";returnArea.disabled=returnSelect.value!=="other";returnArea.required=returnSelect.value==="other";};
  startSelect.onchange=returnSelect.onchange=sync;sync();
  const current=()=>({startType:startSelect.value,gpsConfirmed,gpsLabel,homeArea:home.value,workStart:startTime.value,workEnd:endTime.value,workArea:area.value,preference:preference.value,startingBattery:bat.value,dailyKm:kmInput.value,breaks:[{label:"Lunch",start:lunchStart.value,end:lunchEnd.value},{label:"Rest",start:restStart.value,end:restEnd.value}],returnType:returnSelect.value,returnArea:returnArea.value,minReturn:minReturn.value,budget:budget.value});

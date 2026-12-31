@@ -51,7 +51,7 @@ export function nearbyTransitPickupPoints(origin){
  return TRANSIT_PICKUP_POINTS.map(p=>({...p,distanceKm:distanceKm(origin,p)})).filter(p=>p.distanceKm<=20).sort((a,b)=>a.distanceKm-b.distanceKm);
 }
 function renderDriverMap(container,ctx,stations,onPickup){
- const block=section("Pickup & charging map","See actual listed charging stations and a clearly simulated pickup-demand overlay. Actual demand from taxi, auto and delivery apps is not connected; the purple zones are demonstration scenarios, not real passenger activity.");
+ const block=section("Pickup & charging map","Listed charging stations and illustrative pickup zones. No live taxi, auto or delivery demand.");
  const origin=ctx.getOrigin?.(),L=globalThis.L,transit=nearbyTransitPickupPoints(origin);
  const available=stations.filter(s=>driverStationAvailability(s).state==="available").length;
  const unknown=stations.filter(s=>driverStationAvailability(s).state==="unknown").length;

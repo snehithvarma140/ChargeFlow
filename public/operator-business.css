@@ -51,3 +51,13 @@
 #operator-workspace[data-appearance="light"] .opbiz-metric small,#operator-workspace[data-appearance="light"] .opbiz-occupancy small{color:#36594d}
 #operator-workspace[data-appearance="light"] .opbiz-photo{background:#fff;border-color:#bfdbd0}
 #operator-workspace[data-appearance="light"] .opbiz-photo figcaption{color:#455e63}
+
+.opbiz-photo-field{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;margin:0;padding:14px;border:1px dashed #8dbaa5;border-radius:12px;background:#f3faf6;display:grid;gap:10px;color:#194e3a}
+.opbiz-photo-field legend{font-size:.9rem;font-weight:750;padding:0 6px}
+.opbiz-photo-field input[type=file]{max-width:100%;font-size:12px;padding:8px!important;color:#315d4b}
+.opbiz-photo-field input[type=file]::file-selector-button{border:0;border-radius:7px;padding:9px 12px;margin-right:8px;background:#147653;color:white;font-size:12px;font-weight:750;cursor:pointer}
+.opbiz-photo-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;max-width:720px}
+.opbiz-photo-tile{margin:0;background:#fff;border:1px solid #cfe1d6;border-radius:11px;overflow:hidden;display:flex;flex-direction:column;gap:4px}
+.opbiz-photo-tile img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.opbiz-photo-tile button{margin:6px;min-height:36px}
+.opbiz-facility-album{order:-1;display:grid;gap:5px;min-width:0}

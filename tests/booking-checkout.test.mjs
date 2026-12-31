@@ -20,7 +20,7 @@ test("checkout shows the four demo stages, timer, sample invoice and receipt wit
  assert.match(js,/Slot confirmed","Charging","Payment","Receipt"/);
  assert.match(booking,/evflow-live-countdown/);
  assert.match(booking,/evflow-charge-percent/);
- assert.match(booking,/Demo payment receipt/);
+ assert.match(booking,/Payment receipt/);
  assert.match(booking,/No actual money moves/);
  assert.doesNotMatch(booking,/action\("Plan a trip"/);
 });
@@ -87,13 +87,13 @@ test("Bookings interaction stops mid-charge, shows partial bill, pays and restor
  let cleanup;try{
   const root=new Element("div");cleanup=renderBookings(root,ctx);
   assert.equal(root.querySelector(".evflow-charge-accrued").textContent,"₹108");
-  assert.ok(find(root,"6.000 / 12 kWh · simulated"));
+  assert.ok(find(root,"6.000 / 12 kWh"));
   await find(root,"Stop charging & review payment").onclick();
-  assert.ok(find(root,"■ STOPPED EARLY"));assert.ok(find(root,"6 kWh"));assert.ok(find(root,"₹108"));
+  assert.ok(find(root,"■ STOPPED EARLY · SIMULATION"));assert.ok(find(root,"6 kWh"));assert.ok(find(root,"₹108"));
   assert.equal(bookings[0].session.estimatedTotal,108);assert.equal(bookings[0].session.endAt,now);
   now=start+120000;
-  await find(root,"Pay sample amount").onclick();
-  assert.ok(find(root,"Demo payment receipt"));assert.ok(find(root,"Stopped early"));assert.equal(bookings[0].receipt.total,108);
+  await find(root,"Simulate payment").onclick();
+  assert.ok(find(root,"Payment receipt"));assert.ok(find(root,"Stopped early"));assert.equal(bookings[0].receipt.total,108);
   cleanup();cleanup=renderBookings(root,ctx);
   assert.ok(find(root,"Stopped early"));assert.equal(chargingReceipts(bookings,now)[0].receipt.energyKwh,6);
  }finally{cleanup?.();Date.now=beforeNow;if(beforeDoc===undefined)delete globalThis.document;else globalThis.document=beforeDoc;if(beforeWindow===undefined)delete globalThis.window;else globalThis.window=beforeWindow;}

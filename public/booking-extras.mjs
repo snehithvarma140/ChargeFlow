@@ -33,7 +33,7 @@ export function walletPayBooking(booking,topups,bookings,now=Date.now()){
  const latest=(Array.isArray(bookings)?bookings:[]).find(b=>b?.id===booking?.id);
  if(!latest||bookingState(latest,now)!=="completed")throw Error("This booking is not awaiting demo payment; refresh Bookings.");
  if(!validMoney(latest.session?.estimatedTotal))throw Error("Invalid sample bill.");
- if(cents(walletLedger(topups,bookings).balance)<cents(latest.session.estimatedTotal))throw Error("Insufficient demo balance. Add demo funds or use mock online payment.");
+ if(cents(walletLedger(topups,bookings).balance)<cents(latest.session.estimatedTotal))throw Error("Insufficient demo balance. Add practice credits or use mock online payment.");
  const paid=demoPay(latest,now);
  return {...paid,receipt:{...paid.receipt,method:"wallet"}};
 }
@@ -93,21 +93,21 @@ function external(text,url){const a=e("a",text,"evflow-secondary");a.href=url;a.
 export function makeWalletButton(ctx,onClick){
  const b=btn("",onClick);
  b.className="evflow-wallet-trigger";
- b.setAttribute("aria-label","Open demo wallet");b.setAttribute("aria-expanded","false");
+ b.setAttribute("aria-label","Open practice wallet");b.setAttribute("aria-expanded","false");
  const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");icon.setAttribute("viewBox","0 0 24 24");icon.setAttribute("fill","none");icon.setAttribute("stroke","currentColor");icon.setAttribute("stroke-width","1.8");icon.setAttribute("aria-hidden","true");icon.setAttribute("stroke-linejoin","round");
  const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d","M3 7.5V6a2.5 2.5 0 0 1 2.5-2.5h12A2.5 2.5 0 0 1 20 6v1.5M3 7.5h17a1 1 0 0 1 1 1V20H5a2 2 0 0 1-2-2V7.5Zm18 4h-5a2.5 2.5 0 0 0 0 5h5");icon.append(p);
- const value=e("span"),small=e("small","Demo wallet"),strong=e("strong",money(currentWallet(ctx).balance));value.append(small,strong);b.append(icon,value);
+ const value=e("span"),small=e("small","Practice wallet"),strong=e("strong",money(currentWallet(ctx).balance));value.append(small,strong);b.append(icon,value);
  return b;
 }
 export function renderWallet(ctx,onChange){
  const {balance,rows}=currentWallet(ctx);
- const box=card(e("span","SIMULATED CREDITS","evflow-tag"),e("h3","EVFlow wallet"),e("strong",money(balance),"evflow-wallet-balance"),e("p","Add sample credits and use them when a charging simulation finishes. This is not stored value, a bank account or a payment service."));
+ const box=card(e("span","SIMULATED CREDITS","evflow-tag"),e("h3","EVFlow wallet"),e("strong",money(balance),"evflow-wallet-balance"),e("p","Simulated credits only. No real money or bank account."));
  box.classList.add("evflow-wallet-panel");box.id="evflow-wallet-panel";
  const form=e("form",null,"evflow-wallet-topup");
  const amount=e("input");amount.type="number";amount.min="10";amount.max="5000";amount.step=".01";amount.required=true;amount.value="500";amount.inputMode="decimal";
- form.append(field("Add demo funds (₹)",amount));
+ form.append(field("Add practice credits (₹)",amount));
  form.append(group(...[100,500,1000].map(n=>btn(money(n),()=>{amount.value=String(n);}))));
- const submit=e("button","Add demo funds","evflow-primary");submit.type="submit";form.append(group(submit));
+ const submit=e("button","Add practice credits","evflow-primary");submit.type="submit";form.append(group(submit));
  form.onsubmit=async ev=>{ev.preventDefault();if(submit.disabled)return;submit.disabled=true;
   try{await withBookingLock(()=>{
    const next=walletTopup(ctx.read(WALLET_KEY,[]),localBookings(ctx),amount.valueAsNumber);
@@ -115,13 +115,13 @@ export function renderWallet(ctx,onChange){
   });ctx.toast("Demo credits added. No money moved.");onChange();}catch(err){ctx.toast(err.message);submit.disabled=false;}
  };
  box.append(form,e("h4","Transaction history"));
- if(!rows.length)box.append(e("p","No sample transactions yet."));
+ if(!rows.length)box.append(e("p","No transactions yet."));
  const list=e("div",null,"evflow-wallet-ledger");for(const row of rows){const r=e("div",null,"evflow-wallet-ledger-row");const info=e("div");info.append(e("strong",row.label),e("small",fmt(row.at)));r.append(info,e("strong",(row.amount<0?"−":"+")+money(Math.abs(row.amount)),row.amount<0?"debit":"credit"));list.append(r);}box.append(list);
  return box;
 }
 export function renderSwaps(ctx,onChange){
  const profile=ctx.getProfile(),providers=swapProviders(profile?.type);
- const box=card(e("span","NETWORK-SPECIFIC · DEMONSTRATION","evflow-tag"),e("h3","Battery swapping"),e("p","For a vehicle built and enrolled to use an approved swap battery, exchange a depleted pack for a charged one at its supported network. Not all removable batteries are swappable."));
+ const box=card(e("span","NETWORK-SPECIFIC","evflow-tag"),e("h3","Battery swapping"),e("p","For a vehicle built and enrolled to use an approved swap battery, exchange a depleted pack for a charged one at its supported network. Not all removable batteries are swappable."));
  box.classList.add("evflow-swap-panel");
  const steps=e("ol",null,"evflow-swap-steps");
  for(const [a,b] of [["Confirm compatibility","Check exact vehicle, pack and provider account; confirm station stock and terms in the official app."],["Choose a station","Find an approved station and check availability or appointment options with the operator."],["Exchange at the station","Follow the trained operator or kiosk's instructions. Never open, modify or force a high-voltage battery."],["Continue your journey","Verify the pack is recognized and the provider's actual energy/rental bill. Keep the receipt."]]){
@@ -132,12 +132,12 @@ export function renderSwaps(ctx,onChange){
  }
  const info=e("div",null,"evflow-swap-providers");
  for(const p of providers){const row=e("div");row.append(e("strong",p.name),e("p",p.detail),group(external("Official provider information ↗",p.url)));info.append(row);}box.append(info);
- box.append(e("p","No local stations, availability, pack compatibility or quoted provider price has been verified. The following reservation is a practice flow only.","evflow-swap-warning"));
+ box.append(e("p","Practice reservation only. Verify actual stations, compatibility and prices with the provider.","evflow-swap-warning"));
  const all=ctx.read(SWAP_KEY,[]),records=(Array.isArray(all)?all:[]).filter(r=>r?.demo&&r.profileKey===swapProfileKey(profile)),active=records.find(r=>r.status==="reserved");
  if(!active){
   const form=e("form"),network=e("select"),pack=e("select"),slot=e("select"),confirm=e("input");confirm.type="checkbox";confirm.required=true;
   for(const p of providers){const option=e("option",p.name);option.value=p.id;network.append(option);}
-  for(let i=1;i<=4;i++){const option=e("option",String(i)+" demo pack"+(i===1?"":"s"));option.value=String(i);pack.append(option);}pack.value=String(typePacks[profile.type]||1);
+  for(let i=1;i<=4;i++){const option=e("option",String(i)+" pack"+(i===1?"":"s"));option.value=String(i);pack.append(option);}pack.value=String(typePacks[profile.type]||1);
   // Sample appointment windows, never claim actual provider availability.
   const start=Math.ceil((Date.now()+10*60*1000)/(30*60*1000))*30*60*1000;
   for(let i=0;i<4;i++){const when=start+i*30*60*1000,opt=e("option",fmt(when));opt.value=String(when);slot.append(opt);}
@@ -145,7 +145,7 @@ export function renderSwaps(ctx,onChange){
   pack.onchange=()=>{total.textContent=money(swapQuote(profile.type,Number(pack.value)));};
   const check=e("label",null,"evflow-swap-confirm");check.append(confirm,e("span","I understand this demo assumes a compatible vehicle and that real compatibility must be verified with its manufacturer/provider."));
   const cost=e("div",null,"evflow-swap-estimate");cost.append(e("span","Illustrative swap total (₹90 per demo pack; not a provider tariff)"),total);
-  form.append(field("Example battery provider",network),field("Example battery count",pack),field("Sample appointment time",slot),cost,check);
+  form.append(field("Battery provider",network),field("Battery count",pack),field("Preferred time",slot),cost,check);
   const submit=e("button","Reserve demo swap","evflow-primary");submit.type="submit";form.append(group(submit));
   form.onsubmit=async ev=>{ev.preventDefault();if(submit.disabled)return;submit.disabled=true;try{await withBookingLock(()=>{
    const next=demoSwapReservation(ctx.read(SWAP_KEY,[]),profile,network.value,Number(pack.value),Number(slot.value),confirm.checked);
@@ -154,9 +154,9 @@ export function renderSwaps(ctx,onChange){
   box.append(form);
  }
  if(records.length){
-  const history=e("section",null,"evflow-swap-history");history.append(e("h4","My sample swap reservations"));
+  const history=e("section",null,"evflow-swap-history");history.append(e("h4","My swap requests"));
   for(const r of records.slice().sort((a,b)=>b.createdAt-a.createdAt).slice(0,20)){
-   const item=card(e("span",r.status.toUpperCase()+" · DEMO","evflow-tag"),e("strong",providers.find(p=>p.id===r.providerId)?.name||"Sample swap network"),e("p",fmt(r.scheduledAt)+" · "+r.packCount+" pack(s) · "+money(r.amount)+" sample cost"));
+   const item=card(e("span",r.status.toUpperCase()+" · PRACTICE","evflow-tag"),e("strong",providers.find(p=>p.id===r.providerId)?.name||"Sample swap network"),e("p",fmt(r.scheduledAt)+" · "+r.packCount+" pack(s) · "+money(r.amount)+" estimated cost"));
    if(r.status==="reserved"){
     const update=async status=>{try{await withBookingLock(()=>{if(!ctx.save(SWAP_KEY,updateDemoSwap(ctx.read(SWAP_KEY,[]),r.id,status)))throw Error("Could not save sample status.");});ctx.toast(status==="completed"?"Sample swap completed. No battery or funds transferred.":"Demo swap cancelled.");onChange();}catch(err){ctx.toast(err.message);}};
     item.append(group(btn("Complete swap simulation",()=>update("completed"),true),btn("Cancel demo swap",()=>update("cancelled"))));

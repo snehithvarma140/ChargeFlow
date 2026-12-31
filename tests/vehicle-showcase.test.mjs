@@ -17,8 +17,8 @@ test('imported 3D vehicle assets reconstruct valid attributed glTF and stay off 
 });
 test('demo payment appears only after completion, with no real payment API',()=>{
  const js=r('public/journey.mjs').toString();
- assert.match(js,/state==="reserved"[\s\S]*Continue demo charging/);
- assert.match(js,/state==="completed"[\s\S]*Demo payment[\s\S]*performOnlinePayment\(ctx,b\)/);
+ assert.match(js,/state==="reserved"[\s\S]*Start simulation/);
+ assert.match(js,/state==="completed"[\s\S]*Simulated payment[\s\S]*performOnlinePayment\(ctx,b\)/);
 });
 test('map resume does not force recenter or discard current view',()=>{
  const js=r('public/app.js').toString();

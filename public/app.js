@@ -177,7 +177,7 @@ function cancelAppointment(id){
 }
 function appointmentCard(a,onCancel){
  const row=e("div",null,"appointment-card");
- row.append(e("strong",a.placeName),e("span",day(a.from)+" · "+fmt(a.from)+" IST · "+a.brand,"muted"),e("span","Requested service: "+a.job,"muted"),e("span","Demo only · "+(a.hoursConfirmed?"within listed hours":"time preference, hours unconfirmed"),"appt-demo"));
+ row.append(e("strong",a.placeName),e("span",day(a.from)+" · "+fmt(a.from)+" IST · "+a.brand,"muted"),e("span","Requested service: "+a.job,"muted"),e("span","Local request · "+(a.hoursConfirmed?"within listed hours":"time preference, hours unconfirmed"),"appt-demo"));
  if(a.reason)row.append(e("span","Reason for visit: "+a.reason,"muted"));
  if(a.completionNote)row.append(e("span","Visit note: "+a.completionNote,"muted"));
  const visitStatus=classifyVisit(a);row.append(e("span",({completed:"Demo service recorded as completed",scheduled:"Requested locally; not confirmed",unconfirmed:"Past · unconfirmed",cancelled:"Cancelled locally"})[visitStatus],"appt-demo"));
@@ -213,7 +213,7 @@ function renderHours(place){
 }
 function renderAppointmentForm(place){
  const box=e("section",null,"appointment-section");box.id="appointment-section";
- box.append(heading("Service appointment"),e("p","Choose a service and preferred visit time. Demo only; no workshop receives a booking.","muted"));
+ box.append(heading("Service appointment"),e("p","Choose your service and time. Requests stay on this device.","muted"));
  const form=e("form",null,"appointment-form");form.setAttribute("aria-label","Schedule demo service appointment");
  const jobs=place.kind==="service"?["Routine servicing","Battery diagnostics","Motor diagnosis","Inverter / charging diagnosis","Warning or fault inspection","Other service"]:["Tyre / puncture repair","Wheel / basic mechanical check","Other basic repair"];
  const jobLabel=e("label","Service needed");jobLabel.htmlFor="appointment-job";
@@ -227,7 +227,7 @@ function renderAppointmentForm(place){
  if(place.hours)for(let i=0;i<=14;i++){const key=addDays(date.min,i),slots=appointmentSlots(place,key,appointments);if(slots?.some(s=>s.free)){date.value=key;break;}}
  const slotLabel=e("label","Preferred time (IST)");slotLabel.htmlFor="appointment-time";
  const timeArea=e("div",null,"appointment-times"),message=e("p","","muted appointment-message");
- const submit=e("button","Save demo appointment","btn primary wide");submit.type="submit";
+ const submit=e("button","Save appointment","btn primary wide");submit.type="submit";
  let timeControl=null;
  function renderTimes(){
   const slots=appointmentSlots(place,date.value,appointments);timeArea.replaceChildren();submit.disabled=false;
@@ -238,7 +238,7 @@ function renderAppointmentForm(place){
    const select=e("select");select.required=true;select.id="appointment-time";const empty=e("option",slots.length?"Select appointment time":"No times listed");empty.value="";select.append(empty);
    for(const slot of slots){const t=new Date(slot.from+330*60000).toISOString().slice(11,16),o=e("option",fmt(slot.from)+" – "+fmt(slot.to)+(slot.free?"":" · already saved"));o.value=t;o.disabled=!slot.free;select.append(o);}
    timeArea.append(select);timeControl=select;submit.disabled=!slots.some(s=>s.free);
-   message.textContent=submit.disabled?"No future 30-minute windows on this date. Choose a different date.":"30-minute demo windows inside published opening hours; no real availability is checked.";
+   message.textContent=submit.disabled?"No future 30-minute windows on this date. Choose a different date.":"30-minute windows within listed hours; availability unconfirmed.";
   }
  }
  date.addEventListener("change",renderTimes);
@@ -362,8 +362,8 @@ function renderDetails(){
  if(s.independent)box.append(e("span","Independent operator listing · confirm access and status","care-detail-badge"));
  if(s.phone&&/^\+?[0-9]{7,15}$/.test(s.phone)){const call=e("a","Call station","btn clear wide care-link");call.href="tel:"+s.phone;box.append(call);}
  const location=e("p",s.distanceKm.toFixed(1)+" km from your location (straight-line)","detail-distance");box.append(location);
- const top=e("div",null,"bay-title");top.append(heading("Charging points"),e("span",free+" of "+ports.length+" demo bays free","bay-count"));box.append(top);
- box.append(e("p","Station location is from a public listing; confirm access and status before travelling. The bays, prices and reservations below are simulated.","tiny-demo"));
+ const top=e("div",null,"bay-title");top.append(heading("Charging points"),e("span",free+" of "+ports.length+" bays free","bay-count"));box.append(top);
+ box.append(e("p","Listed location; verify access and status before travel. Bays, prices and bookings are simulated.","tiny-demo"));
  const overview=e("div",null,"bay-grid");
  for(const p of ports){
   const now=Date.now(),active=bookings.find(b=>b.connector===p.id&&b.from<=now&&b.to>now),busy=Math.max(p.busyUntil,active?.to||0),isBusy=busy>now;
@@ -371,23 +371,23 @@ function renderDetails(){
   const bay=e("button",null,"bay "+(isBusy?"occupied":"available")+(selectedPort?.id===p.id?" active":""));bay.type="button";bay.setAttribute("aria-label",p.name+", "+(isBusy?"demo occupied, about "+mins+" minutes remaining":"demo available"));
   const picture=e("div",null,"bay-art");
   picture.innerHTML='<svg viewBox="0 0 86 112" role="img" aria-label="'+(isBusy?'Car connected to charger':'Empty charging bay')+'"><path class="bay-floor" d="M4 102H82M12 86L4 102M74 86L82 102"/><rect x="17" y="8" width="28" height="54" rx="7" class="charger-body"/><rect x="22" y="15" width="18" height="16" rx="3" class="charger-screen"/><path d="M32 34l-6 8h5l-1 6 8-10h-6z" class="charger-bolt"/><rect x="22" y="55" width="18" height="5" rx="2" class="charger-foot"/>'+(isBusy?'<path d="M45 30C71 28 73 48 57 63" class="charge-cable"/><path d="M18 89L24 71Q27 65 33 65H56Q61 65 64 72L70 89V99H18z" class="car-body"/><path d="M29 73H58L62 84H25z" class="car-window"/><rect x="20" y="91" width="10" height="5" rx="2" class="car-light"/><rect x="58" y="91" width="10" height="5" rx="2" class="car-light"/><circle cx="58" cy="63" r="3" class="charge-pulse"/>':'<rect x="25" y="75" width="37" height="17" rx="3" class="empty-bay"/><path d="M43 79v9m-4-4h8" class="empty-plus"/>')+'</svg>';
-  bay.append(picture,e("b",p.name),e("span",isBusy?mins+" min (demo)":"Demo free","bay-state"));bay.onclick=()=>{selectedPort=p;selectedSlot=null;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest",behavior:"smooth"});};overview.append(bay);
+  bay.append(picture,e("b",p.name),e("span",isBusy?mins+" min":"Free","bay-state"));bay.onclick=()=>{selectedPort=p;selectedSlot=null;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest",behavior:"smooth"});};overview.append(bay);
  }
  box.append(overview);
  const route=e("button","Route to station ↗","btn primary wide");route.onclick=()=>drawRoute(s,route);box.append(route);
- box.append(heading("Reserve a charging slot"),e("p","Select a charging bay above to view sample pricing and reserve a 30-minute demo slot.","muted"));
+ box.append(heading("Reserve a charging slot"),e("p","Select a bay to book a 30-minute slot.","muted"));
  if(!selectedPort){
   const p=ports.find(p=>p.busyUntil<=Date.now())||ports[0];if(p){const c=e("button","View "+p.name+" slots","btn clear wide");c.onclick=()=>{selectedPort=p;selectedSlot=null;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest"});};box.append(c);}
  }
- if(selectedPort){const p=selectedPort;const h=heading("Book a demo slot · "+p.name);h.id="slot-heading";box.append(h,e("p",p.type+" · "+p.power+" kW sample · ₹"+p.price+"/kWh sample"+(p.discount?" · "+Math.round(p.discount*100)+"% demo idle discount":""),"slot-tariff"),e("p","30-minute reservations · IST · no actual charging or payment.","muted"));
+ if(selectedPort){const p=selectedPort;const h=heading("Book a slot · "+p.name);h.id="slot-heading";box.append(h,e("p",p.type+" · "+p.power+" kW · ₹"+p.price+"/kWh"+(p.discount?" · "+Math.round(p.discount*100)+"% idle discount":""),"slot-tariff"),e("p","30-minute slots · IST","muted"));
  const grid=e("div",null,"slot-grid");const slots=nextSlots(Date.now(),bookings,p.id,p.busyUntil,10);for(const slot of slots){const b=e("button",day(slot.from)+" · "+fmt(slot.from),"slot"+(selectedSlot?.from===slot.from?" selected":""));b.disabled=!slot.free;b.onclick=()=>{selectedSlot=slot;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest"});};grid.append(b);}box.append(grid);
- if(selectedSlot){box.append(e("p",fmt(selectedSlot.from)+" – "+fmt(selectedSlot.to)+" · Sample tariff ₹"+p.price+"/kWh · No payment","muted"));const confirm=e("button","Confirm demo reservation","btn primary wide");confirm.onclick=()=>{
+ if(selectedSlot){box.append(e("p",fmt(selectedSlot.from)+" – "+fmt(selectedSlot.to)+" · Tariff ₹"+p.price+"/kWh · No payment","muted"));const confirm=e("button","Confirm demo reservation","btn primary wide");confirm.onclick=()=>{
  try{bookings=read("cf-demo-bookings-v1",[]);const b=reserveSlot(bookings,selectedSlot,Date.now(),p.busyUntil);b.stationId=s.id;b.stationName=s.name;b.portName=p.name;b.tariff=p.price;b.baseTariff=p.basePrice;b.vehicleType=profile?.type??null;b.vehicleBrand=profile?.brand??null;bookings.push(b);if(!save("cf-demo-bookings-v1",bookings)){bookings.pop();throw Error("Browser storage is unavailable; reservation not saved.");}selectedSlot=null;renderDetails();renderResults();window.chargeflowTrack?.("demo_booking");toast("Demo reservation saved. No real charger has been booked.");showFeature("bookings",{reservationId:b.id});}
  catch(err){toast(err.message);renderDetails();}
  };box.append(confirm);}}
  const reservations=bookings.filter(b=>b.stationId===s.id&&bookingState(b)==="reserved");
- if(reservations.length){box.append(heading("Your demo reservations"));for(const b of reservations){const row=e("div",null,"booking-row");row.append(e("span",b.portName+" · "+day(b.from)+" "+fmt(b.from)));const c=e("button","Cancel","btn clear");c.onclick=()=>{bookings=read("cf-demo-bookings-v1",[]).filter(x=>x.id!==b.id);if(!save("cf-demo-bookings-v1",bookings)){toast("Could not save cancellation.");return;}renderDetails();renderResults();toast("Demo reservation cancelled.");};row.append(c);box.append(row);}}
- const ledger=e("button","Open bookings and payment demo","btn clear wide");ledger.onclick=()=>showFeature("bookings");const facilities=e("button","Station facilities","btn clear wide");facilities.onclick=()=>showFeature("facilities",s);box.append(ledger,facilities,reviewWidget(s),e("p","No real-time charger connection, payment or operator reservation is active. Demo bookings are saved in this browser only.","muted"));
+ if(reservations.length){box.append(heading("Your reservations"));for(const b of reservations){const row=e("div",null,"booking-row");row.append(e("span",b.portName+" · "+day(b.from)+" "+fmt(b.from)));const c=e("button","Cancel","btn clear");c.onclick=()=>{bookings=read("cf-demo-bookings-v1",[]).filter(x=>x.id!==b.id);if(!save("cf-demo-bookings-v1",bookings)){toast("Could not save cancellation.");return;}renderDetails();renderResults();toast("Demo reservation cancelled.");};row.append(c);box.append(row);}}
+ const ledger=e("button","View bookings & payments","btn clear wide");ledger.onclick=()=>showFeature("bookings");const facilities=e("button","Station facilities","btn clear wide");facilities.onclick=()=>showFeature("facilities",s);box.append(ledger,facilities,reviewWidget(s),e("p","No real-time charger connection, booking or payment.","muted"));
 }
 async function drawRoute(s,button){
  window.chargeflowTrack?.("route");button.disabled=true;button.textContent="Calculating route…";const q=new URLSearchParams({aLat:origin.lat,aLon:origin.lon,bLat:s.lat,bLon:s.lon});try{
@@ -563,7 +563,7 @@ function featureBlock(name,title,desc,icon){const b=e("button",null,"evflow-feat
 async function renderMenu(frame){
  const viewContent=frame.node;
  viewContent.append(e("p","EV NETWORK","evflow-kicker"),e("h1","Your EV, beyond the map.","evflow-title"),e("p","One place to plan, charge, maintain and get help for your electric vehicle.","evflow-intro"));
- const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charge timers and sample receipts.","▤"),featureBlock("facilities","Facilities","Explore the Voltran hub amenity demo while charging.","▧"),featureBlock("care","EV Care","Service, battery care, parts, safety and parking.","✚"),featureBlock("explore","Explore EVs","Buy, second-hand, rent, sell and explore parts.","◇"));if(profile&&["car","bike","auto"].includes(profile.type))grid.append(featureBlock("commercial","Commercial Drivers","Pickup areas and nearby charging stops.","◷"));viewContent.append(grid);
+ const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charging timers and receipts.","▤"),featureBlock("facilities","Facilities","Explore listed hub amenities and booking options.","▧"),featureBlock("care","EV Care","Service, battery care, parts, safety and parking.","✚"),featureBlock("explore","Explore EVs","Buy, second-hand, rent, sell and explore parts.","◇"));if(profile&&["car","bike","auto"].includes(profile.type))grid.append(featureBlock("commercial","Commercial Drivers","Pickup areas and nearby charging stops.","◷"));viewContent.append(grid);
  const visual=e("section");viewContent.append(visual);
  const module=await loadClientModule("vehicle-visual.mjs",{baseUrl:import.meta.url});if(frame.disposed)return;
  const cleanVehicle=module.renderVehicleVisual(visual,profile,{mode:"features"});

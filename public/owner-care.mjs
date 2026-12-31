@@ -73,8 +73,8 @@ const recommendations={
 export function partRecommendations(type='car'){return (recommendations[type]||recommendations.car).map(([title,detail,id,query],i)=>({title,detail,id,query,sampleScore:[72,83,89,94][i]}));}
 // Preserve the supplied car cutaway pixels; the 94% shown is not the user's reading.
 function accessoryReference(){
- const figure=el('figure',null,'oc-part-reference');figure.append(el('span','DEMO ILLUSTRATION · NOT YOUR VEHICLE DATA','oc-part-reference-badge'));
- const img=el('img');img.src='/assets/parts-references/evflow-xray-reference.webp';img.alt='Supplied EV car cutaway showing labelled battery, motor, inverter and cooling.';img.loading='lazy';figure.append(img,el('figcaption','Supplied car cutaway. Component labels and health values are illustrative, not live readings or a diagnosis.'));return figure;
+ const figure=el('figure',null,'oc-part-reference');figure.append(el('span','REFERENCE ILLUSTRATION','oc-part-reference-badge'));
+ const img=el('img');img.src='/assets/parts-references/evflow-xray-reference.webp';img.alt='Supplied EV car cutaway showing labelled battery, motor, inverter and cooling.';img.loading='lazy';figure.append(img,el('figcaption','Illustrative car cutaway; not live readings.'));return figure;
 }
 function accessoryPreview(a,vehicleType){
  const figure=el('figure',null,'oc-part-preview'),visual=el('div',null,'oc-part-art');
@@ -85,12 +85,12 @@ function accessoryPreview(a,vehicleType){
 }
 function batteryDashboard(d){
  const shell=card();shell.className+=' oc-health-dashboard';
- const top=el('div',null,'oc-health-head');top.append(el('h2','Battery Health'),el('span','Demo preview','evflow-tag'));shell.append(top);
+ const top=el('div',null,'oc-health-head');top.append(el('h2','Battery Health'),el('span','Example values','evflow-tag'));shell.append(top);
  const summary=el('div',null,'oc-health-summary'),ring=el('div',null,'oc-health-ring');ring.setAttribute('style','--oc-soh:'+d.soh+'%');ring.setAttribute('role','img');ring.setAttribute('aria-label','Example battery state of health '+d.soh+' percent');
- ring.append(el('strong',d.soh+'%'),el('small','Sample healthy'));
+ ring.append(el('strong',d.soh+'%'),el('small','Illustrative SOH'));
  function metric(label,value,extra){const item=el('div',null,'oc-health-metric');item.append(el('span',label),el('strong',value));if(extra)item.append(el('small',extra));return item;}
- const hero=el('div',null,'oc-health-primary');hero.append(metric('Current charge',d.charge+'%',d.manual?'Manual profile value':'Demo value'),metric('Estimated range',d.range+' km','Illustrative estimate'));summary.append(ring,hero);shell.append(summary);
- const rows=el('div',null,'oc-health-grid');rows.append(metric('Battery temperature',d.temp+'°C'),metric('Original capacity',d.capacity+' kWh'),metric('Current full-charge capacity',d.fullCapacity+' kWh'),metric('Charge cycles',String(d.cycles)),metric('Battery age',d.age+' years'),metric('Warranty remaining',d.warranty+' years'));shell.append(rows,note('Example values for the selected vehicle category, not live telemetry, OEM specifications, warranty entitlement or a safe-to-drive assessment. Any current charge entered manually is shown separately from battery health.'));
+ const hero=el('div',null,'oc-health-primary');hero.append(metric('Current charge',d.charge+'%',d.manual?'Manual entry':null),metric('Estimated range',d.range+' km',null));summary.append(ring,hero);shell.append(summary);
+ const rows=el('div',null,'oc-health-grid');rows.append(metric('Battery temperature',d.temp+'°C'),metric('Original capacity',d.capacity+' kWh'),metric('Current full-charge capacity',d.fullCapacity+' kWh'),metric('Charge cycles',String(d.cycles)),metric('Battery age',d.age+' years'),metric('Warranty remaining',d.warranty+' years'));shell.append(rows,note('Not live diagnostics, OEM specifications, warranty entitlement or a safety assessment.'));
  return shell;
 }
 export function renderOwnerCare(container,ctx,selection={}){
@@ -177,7 +177,7 @@ export function renderOwnerCare(container,ctx,selection={}){
   const form=el('form',null,'oc-form');
   const result=()=>estimateSOH(Number(rated.value),Number(measured.value));
   form.append(field('Original usable capacity (kWh)',rated),field('Tested usable capacity (kWh)',measured));
-  const calc=el('button','Calculate illustrative SOH','evflow-primary');calc.type='submit';
+  const calc=el('button','Estimate SOH','evflow-primary');calc.type='submit';
   const save=button('Save reported assessment',()=>{const value=result();if(value===null){ctx.toast('Enter valid capacity figures (tested ≤ original).');return;}if(add('Battery assessment','Estimated SOH '+value+'% from owner-entered tested capacity '+measured.value+' / '+rated.value+' kWh. Not a certified report.'))render();});
   form.append(actions(calc,save),out);
   form.onsubmit=ev=>{ev.preventDefault();const p=result();out.replaceChildren();if(p===null){out.append(el('p','Enter valid positive comparable usable capacities. Tested capacity cannot exceed original in this simple estimate.'));return;}
@@ -194,13 +194,13 @@ export function renderOwnerCare(container,ctx,selection={}){
   const shop=ref=>ctx.showFeature?.('explore',ref?{tab:'buy',buyKind:'parts',vehicle:ref.type,query:ref.title}:{tab:'buy',buyKind:'parts',vehicle:profile?.type||''});
   const update=()=>{const a=opts.find(x=>x.id===selector.value);if(!a)return;preview.replaceChildren(accessoryPreview(a,profile?.type));description.replaceChildren(el('h3',a.name),el('p',a.detail),note(a.condition));if(a.reference){const ref=a.reference;description.append(el('span','Supplier reference · Compatibility unverified','evflow-tag'),note(Number.isFinite(ref.price)?money(ref.price)+' supplier listing snapshot (31 Dec 2026). Stock and pricing may change.':'Supplier pricing varies; confirm exact quote and minimum order.'));}description.append(actions(button('Explore spare parts',()=>shop(a.reference),true)));};
   selector.onchange=update;update();panel.append(shell);
-  const rec=card(heading('Recommended for '+vehicle,'Vehicle-specific example suggestions based on your selected category. No sensor-linked diagnosis.'),el('span','Demo suggestions','evflow-tag'));
+  const rec=card(heading('Recommended for '+vehicle,'Example suggestions for your vehicle category.'));
   const rows=el('div',null,'oc-recommendation-grid');
   for(const r of partRecommendations(profile?.type||'car')){
    const tile=el('section',null,'oc-recommendation'),meter=el('progress');meter.max=100;meter.value=r.sampleScore;meter.setAttribute('aria-label','Illustrative sample condition score '+r.sampleScore+'%');
-   tile.append(el('h3',r.title),el('p',r.detail),el('strong',r.sampleScore+'% sample condition'),meter,actions(button('Browse spare parts',()=>shop(),true)));rows.append(tile);
+   tile.append(el('h3',r.title),el('p',r.detail),el('strong',r.sampleScore+'% example condition'),meter,actions(button('Browse spare parts',()=>shop(),true)));rows.append(tile);
   }
-  rec.append(rows,note('All numbers are example data; they do not establish actual part health, suitability or a need to replace anything. Confirm part specifications for your exact model.'),actions(button('Shop spares & accessories',()=>shop(),true)));panel.append(rec);
+  rec.append(rows,note('Not an actual condition diagnosis. Confirm exact model fit before replacing parts.'),actions(button('Shop spares & accessories',()=>shop(),true)));panel.append(rec);
  };
  const renderCycle=()=>{
   const grid=el('div',null,'oc-three');for(const [title,icon,desc] of [['Battery buy-back','₹','Request an assessment and valuation from a qualified operator.'],['Exchange','↔','Ask whether an eligible replacement or trade-in is offered.'],['Recycling & second life','♻','Only authorised recyclers or qualified second-life integrators should assess retired batteries.']])grid.append(card(el('strong',icon,'oc-icon'),el('h3',title),el('p',desc)));

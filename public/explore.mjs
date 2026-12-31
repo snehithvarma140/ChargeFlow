@@ -256,7 +256,7 @@ function requestCard(item,ctx,root,onDone){
  const content=make("div",null,"market-card-content");
  if(item.supplier){officialProductContent(item,content);box.append(content);root.append(box);return;}
  if(item.partReference){const ref=item.partReference;content.append(status("SUPPLIER REFERENCE"),make("h3",item.title),make("p",ref.source+" · checked "+ref.checked,"market-location"));const feats=make("ul",null,"market-specs");for(const f of item.features)feats.append(make("li",f));content.append(feats,make("strong",Number.isFinite(item.price)?money(item.price)+" listed":"Supplier quote required","market-price"),make("small","Confirm current price, minimum order, stock, approved fit and installation with the supplier. EVFlow does not sell or reserve these parts."));const link=make("a","View supplier listing ↗","market-button market-primary market-supplier-link");link.href=ref.url;link.target="_blank";link.rel="noopener noreferrer";content.append(link);box.append(content);root.append(box);return;}
- content.append(status("REFERENCE CATALOG · DEMO"),make("h3",item.title),make("p",(TYPES.find(([key])=>key===item.type)?.[1]||"EV")+" · Example area: "+item.city,"market-location"));
+ content.append(status("REFERENCE LISTING"),make("h3",item.title),make("p",(TYPES.find(([key])=>key===item.type)?.[1]||"EV")+" · Area: "+item.city,"market-location"));
  const feats=make("ul",null,"market-specs");for(const f of item.features)feats.append(make("li",f));content.append(feats);
  let estimate=()=>null;
  if(item.kind==="rent"){
@@ -267,7 +267,7 @@ function requestCard(item,ctx,root,onDone){
   const refresh=()=>{duration.max=unit.value==="hour"?24:30;const quote=estimate();total.textContent=quote?"Sample total: "+money(quote.total):"Enter a valid duration.";};unit.onchange=refresh;duration.oninput=refresh;refresh();
   range.append(field("Duration unit",unit),field("Duration",duration));content.append(range,total);
  }else content.append(make("strong",Number.isFinite(item.price)?money(item.price):"Quote required","market-price"),make("small",Number.isFinite(item.price)?"Sample price, not a dealer quotation.":"Ask a qualified provider for a model-specific quote."));
- const action=button(item.kind==="rent"?"Save demo rental request":"Save demo inquiry",()=>{
+ const action=button(item.kind==="rent"?"Save rental request":"Save inquiry",()=>{
    let quote=null;if(item.kind==="rent"&&(quote=estimate())===null){ctx.toast("Choose a valid rental duration.");return;}
    const state=load(ctx);if(state.requests.length>=100){ctx.toast("Remove an old request before saving another.");return;}
    const itemRequest={id:uid(),itemId:item.id,title:item.title,kind:item.kind,city:item.city,status:"draft",createdAt:Date.now(),quote:quote||{total:item.price}};
@@ -282,9 +282,9 @@ export function renderExplore(container,ctx,selection={}){
  const stack=[],scroller=container.closest?.("#evflow-view");
  const navigate=(nextTab,nextKind=buyKind)=>{if(nextTab===tab&&nextKind===buyKind)return;stack.push({tab,buyKind,scroll:scroller?.scrollTop||0});ctx.pushLocalNavigation?.();tab=nextTab;buyKind=nextKind;update();};
  ctx.registerBack?.(()=>{if(!stack.length)return false;const previous=stack.pop();tab=previous.tab;buyKind=previous.buyKind;update();if(scroller)scroller.scrollTop=previous.scroll;return true;});
- intro(root,"EVFLOW · MARKETPLACE","Explore EVs","Browse real vehicle and automotive component reference photos. Sample vehicle prices, rental terms and AP areas are demonstration data. Named supplier products show dated manufacturer references. Save inquiries privately.");
- const tools=make("div",null,"market-toolbar"),vehicleSelect=select("market-vehicle",[["","All vehicle types"],...TYPES],vehicle),city=select("market-city",[["","All sample areas"],...CITIES.filter(x=>x!=="Other area"),"Online supplier"],""),search=input("market-query",query,"search",false);search.placeholder="Search vehicles or accessories";search.setAttribute("aria-label","Search marketplace");
- city.setAttribute("aria-label","Filter by sample area");vehicleSelect.setAttribute("aria-label","Filter by vehicle type");location=city.value;
+ intro(root,"EVFLOW · MARKETPLACE","Explore EVs","Reference vehicles and accessories. Prices, rentals and areas are examples; named suppliers show dated listings. Requests stay private.");
+ const tools=make("div",null,"market-toolbar"),vehicleSelect=select("market-vehicle",[["","All vehicle types"],...TYPES],vehicle),city=select("market-city",[["","All example areas"],...CITIES.filter(x=>x!=="Other area"),"Online supplier"],""),search=input("market-query",query,"search",false);search.placeholder="Search vehicles or accessories";search.setAttribute("aria-label","Search marketplace");
+ city.setAttribute("aria-label","Filter by example area");vehicleSelect.setAttribute("aria-label","Filter by vehicle type");location=city.value;
  tools.append(search,vehicleSelect,city,button("My requests & drafts ↗",()=>ctx.showFeature("market-management"),"market-button"));
  const update=()=>{body.replaceChildren();for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.dataset.tab===tab));
   tools.hidden=tab==="sale";
@@ -302,7 +302,7 @@ export function renderExplore(container,ctx,selection={}){
   const visible=filterMarket(kind,location,query,vehicle);
   body.append(make("p",visible.length+" catalog "+(visible.length===1?"result":"results")+" · reference photographs, not confirmed local stock or offers. "+(kind==="parts"?"Vehicle filters are example categories, not compatibility guarantees.":"") + "","market-note"));
   for(const item of visible)requestCard(item,ctx,grid);
-  if(!visible.length){const empty=make("div","No sample matches. Explore all areas or change your search.","evflow-empty");empty.append(button("Show all sample results",()=>{location="";city.value="";query="";search.value="";vehicle="";vehicleSelect.value="";update();}));body.append(empty);}
+  if(!visible.length){const empty=make("div","No matches. Explore all areas or change your search.","evflow-empty");empty.append(button("Show all results",()=>{location="";city.value="";query="";search.value="";vehicle="";vehicleSelect.value="";update();}));body.append(empty);}
   else body.append(grid);
  };
  for(const [key,label] of groups){const b=button(label,()=>navigate(key),"market-tab");b.dataset.tab=key;tabs.append(b);}
@@ -311,7 +311,7 @@ export function renderExplore(container,ctx,selection={}){
 }
 export function renderMarketManagement(container,ctx){
  const root=make("section",null,"market-module"),content=make("div");
- intro(root,"EVFLOW · PROFILE","Rent & sale management","Manage offers and rental or purchase inquiries saved from the marketplace. This demonstration never sends them to another person.");
+ intro(root,"EVFLOW · PROFILE","Rent & sale management","Manage private offers and inquiries. Nothing is sent to sellers.");
  root.append(button("Explore EVs ↗",()=>ctx.showFeature("explore"),"market-button"),content);container.append(root);
  const draw=()=>{content.replaceChildren();const state=load(ctx);
   const summary=make("div",null,"evflow-summary-grid");for(const [label,value]of [["Vehicle drafts",state.listings.length],["Saved inquiries",state.requests.filter(x=>x.status==="draft").length],["Archived inquiries",state.requests.filter(x=>x.status==="cancelled").length]]){const c=make("div");c.append(make("small",label),make("strong",String(value)));summary.append(c);}content.append(summary,make("h2","My vehicle offers","market-heading"));
