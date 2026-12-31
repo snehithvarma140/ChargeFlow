@@ -72,12 +72,13 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
  function onOperatorPop(event){if(!active)return;const item=event.state?.evflowOperator;if(item?.session!==navSession||item.company!==company.key||!ALLOWED.includes(item.section))return;rememberScroll();navDepth=item.depth;showScreen(item.section,scrollByDepth.get(navDepth)||0);}
 
  let state=normalizeOperatorState(read(STATE_KEY,null)),provider=company.name;const controller=new AbortController();
- root.dataset.appearance=state.appearance==="light"?"light":"dark";
+ // Bright is the default; a deliberate map preference remains local to this company.
+ let mapAppearance=state.appearance==="dark"?"dark":"light";root.dataset.appearance=mapAppearance;
  const main=el("div",null,"op-main op-main-map"),header=el("header",null,"op-topbar"),headerLeft=el("div",null,"op-top-left"),brand=el("div",null,"op-brand op-map-brand");brand.append(el("i","ϟ"),el("strong","EVFlow"),el("span","OPERATOR"));
  const companyBadge=el("span",provider,"op-company-badge");headerLeft.append(brand,companyBadge);
  const headerRight=el("div",null,"op-header-icons");
- const themeButton=btn("",()=>{const appearance=root.dataset.appearance==="light"?"dark":"light";root.dataset.appearance=appearance;persist({...state,appearance});refreshThemeIcon();},"op-only-feature op-theme-icon");
- function refreshThemeIcon(){const light=root.dataset.appearance==="light",label=light?"Switch to dark mode":"Switch to bright mode";themeButton.textContent=light?"☾":"☀";themeButton.setAttribute("aria-label",label);themeButton.title=label;}
+ const themeButton=btn("",()=>{if(section!=="map")return;mapAppearance=mapAppearance==="light"?"dark":"light";root.dataset.appearance=mapAppearance;persist({...state,appearance:mapAppearance});refreshThemeIcon();},"op-only-feature op-theme-icon");
+ function refreshThemeIcon(){const light=mapAppearance==="light",label=light?"Switch to dark mode":"Switch to bright mode";themeButton.textContent=light?"☾":"☀";themeButton.setAttribute("aria-label",label);themeButton.title=label;}
  refreshThemeIcon();
  const featureButton=btn("☰",()=>openProfile(),"op-only-feature");featureButton.setAttribute("aria-label","Open operator profile and features");featureButton.setAttribute("aria-expanded","false");featureButton.setAttribute("aria-controls","op-overlay");featureButton.title="Profile and features";
  headerRight.append(themeButton,featureButton);header.append(headerLeft,headerRight);
@@ -96,11 +97,14 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
  function openProfile(){if(active)navigate("profile");}
  function showScreen(id,scroll=0){
   if(id==="map"){closeProfile();mapBody.scrollTop=scroll;return;}
+  // Profile and every management module use the same bright palette,
+  // independently from the optional map theme setting.
+  root.dataset.appearance="light";
   if(overlay.hidden){const rect=featureButton.getBoundingClientRect?.();overlay.style.setProperty?.("--op-reveal-x",(rect?rect.left+rect.width/2:40)+"px");overlay.style.setProperty?.("--op-reveal-y",(rect?rect.top+rect.height/2:40)+"px");main.inert=true;overlay.hidden=false;overlay.classList.remove?.("opening");void overlay.offsetWidth;overlay.classList.add?.("opening");featureButton.setAttribute("aria-expanded","true");}
   section=id;restoreScroll=scroll;overlay.scrollTop=scroll;render();close.focus?.();
  }
  function closeProfile(){
-  if(!active)return;generation++;try{viewCleanup?.();}catch{}viewCleanup=null;section="map";overlay.hidden=true;overlayContent.replaceChildren();main.inert=false;featureButton.setAttribute("aria-expanded","false");featureButton.focus?.();
+  if(!active)return;generation++;try{viewCleanup?.();}catch{}viewCleanup=null;section="map";root.dataset.appearance=mapAppearance;refreshThemeIcon();overlay.hidden=true;overlayContent.replaceChildren();main.inert=false;featureButton.setAttribute("aria-expanded","false");featureButton.focus?.();
  }
  function navigate(id){if(!active)return;if(id==="features"){if(section!=="profile"){navigate("profile");}document.getElementById?.("operator-feature-blocks")?.scrollIntoView?.({behavior:"smooth",block:"start"});return;}if(!ALLOWED.includes(id)||id===section)return;if(id==="map"){moveBack(true);return;}if(section==="map"&&id!=="profile")navigate("profile");rememberScroll();const next=navDepth+1;if(writeNav(id,next))navDepth=next;showScreen(id,0);}
  overlay.addEventListener?.("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();moveBack(false);}else if(ev.key==="Tab"){const items=[...overlay.querySelectorAll("button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href],textarea:not([disabled])")].filter(n=>n.offsetWidth||n.offsetHeight);if(!items.length)return;if(ev.shiftKey&&document.activeElement===items[0]){ev.preventDefault();items.at(-1).focus();}else if(!ev.shiftKey&&document.activeElement===items.at(-1)){ev.preventDefault();items[0].focus();}}});

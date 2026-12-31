@@ -276,12 +276,12 @@ function requestCard(item,ctx,root,onDone){
 export function renderExplore(container,ctx,selection={}){
  const root=make("section",null,"market-module"),body=make("div"),tabs=make("div",null,"market-tabs");
  const groups=[["buy","Buy"],["used","2nd hand"],["rent","Rent"],["sale","Sale"]];
- let tab=groups.some(([k])=>k===selection.tab)?selection.tab:"buy",buyKind="new",location="",query="",vehicle="";
+ let tab=groups.some(([k])=>k===selection.tab)?selection.tab:"buy",buyKind=selection.buyKind==="parts"?"parts":"new",location="",query=typeof selection.query==="string"?selection.query.trim().slice(0,100):"",vehicle=TYPES.some(([key])=>key===selection.vehicle)?selection.vehicle:"";
  const stack=[],scroller=container.closest?.("#evflow-view");
  const navigate=(nextTab,nextKind=buyKind)=>{if(nextTab===tab&&nextKind===buyKind)return;stack.push({tab,buyKind,scroll:scroller?.scrollTop||0});ctx.pushLocalNavigation?.();tab=nextTab;buyKind=nextKind;update();};
  ctx.registerBack?.(()=>{if(!stack.length)return false;const previous=stack.pop();tab=previous.tab;buyKind=previous.buyKind;update();if(scroller)scroller.scrollTop=previous.scroll;return true;});
  intro(root,"EVFLOW · MARKETPLACE","Explore EVs","Browse real vehicle and automotive component reference photos. Sample vehicle prices, rental terms and AP areas are demonstration data. Named supplier products show dated manufacturer references. Save inquiries privately.");
- const tools=make("div",null,"market-toolbar"),vehicleSelect=select("market-vehicle",[["","All vehicle types"],...TYPES],""),city=select("market-city",[["","All sample areas"],...CITIES.filter(x=>x!=="Other area"),"Online supplier"],""),search=input("market-query","","search",false);search.placeholder="Search vehicles or accessories";search.setAttribute("aria-label","Search marketplace");
+ const tools=make("div",null,"market-toolbar"),vehicleSelect=select("market-vehicle",[["","All vehicle types"],...TYPES],vehicle),city=select("market-city",[["","All sample areas"],...CITIES.filter(x=>x!=="Other area"),"Online supplier"],""),search=input("market-query",query,"search",false);search.placeholder="Search vehicles or accessories";search.setAttribute("aria-label","Search marketplace");
  city.setAttribute("aria-label","Filter by sample area");vehicleSelect.setAttribute("aria-label","Filter by vehicle type");location=city.value;
  tools.append(search,vehicleSelect,city,button("My requests & drafts ↗",()=>ctx.showFeature("market-management"),"market-button"));
  const update=()=>{body.replaceChildren();for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.dataset.tab===tab));
@@ -292,7 +292,11 @@ export function renderExplore(container,ctx,selection={}){
    [["new","New EV vehicles"],["parts","Spares & accessories"]].forEach(([key,label])=>{const b=button(label,()=>navigate(tab,key),"market-button");b.setAttribute("aria-pressed",String(key===buyKind));toggles.append(b);});body.append(toggles);
   }
   const kind=tab==="buy"?buyKind:tab;const grid=make("div",null,"market-grid");
-  if(kind==="parts"){const systems=make("figure",null,"oc-system-figure market-system-figure"),img=make("img");img.src="/assets/evflow-xray.webp";img.alt="Illustrative transparent electric SUV labelled battery pack, electric motor, inverter and cooling system.";img.loading="lazy";systems.append(img,make("figcaption","Explore essential EV systems · illustrative layout, not a vehicle-specific repair guide or health report."));body.append(systems);}
+  if(kind==="parts"){
+   const recommendation=make("div",null,"market-preview-link");
+   recommendation.append(make("div","Find the accessories and components that suit your selected vehicle type. Use the visual preview before browsing the catalog.","market-note"),button("View accessory preview ↗",()=>ctx.showFeature("care",{tab:"parts"}),"market-button"));
+   body.append(recommendation);
+  }
   const visible=filterMarket(kind,location,query,vehicle);
   body.append(make("p",visible.length+" catalog "+(visible.length===1?"result":"results")+" · reference photographs, not confirmed local stock or offers. "+(kind==="parts"?"Vehicle filters are example categories, not compatibility guarantees.":"") + "","market-note"));
   for(const item of visible)requestCard(item,ctx,grid);

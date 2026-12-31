@@ -1,7 +1,7 @@
 .owner-care{display:grid;gap:18px}
 .oc-hero{padding:22px 0 0}
 .oc-hero .evflow-intro{margin-bottom:12px}
-.oc-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.oc-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .oc-tab{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px;padding:10px 9px;min-height:78px;border:1px solid var(--view-border);border-radius:16px;background:var(--view-card);color:inherit;font-size:12px;font-weight:700;text-align:center}
 .oc-tab>span:first-child{font-size:25px;line-height:1;color:var(--view-accent)}
 .oc-tab[aria-pressed=true]{border-color:var(--view-accent);box-shadow:inset 0 0 0 1px var(--view-accent);background:color-mix(in srgb,var(--view-accent) 12%,var(--view-card))}
@@ -34,7 +34,7 @@
 .oc-placement[data-part=organiser] .oc-placement-marker{top:60%;left:72%}
 .oc-placement-caption{position:absolute;bottom:0;left:0;width:100%;padding:7px;background:#092319d9;color:#eafff1;text-align:center;font-size:10px}
 .oc-parking-photo{width:100%;max-width:330px;border-radius:12px}
-@media(max-width:820px){.oc-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.oc-tab{min-height:65px;padding:8px}.oc-three{grid-template-columns:1fr}}
+@media(max-width:820px){.oc-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.oc-tab{min-height:65px;padding:8px}.oc-three{grid-template-columns:1fr}}
 @media(max-width:480px){.oc-two{grid-template-columns:1fr}.owner-care{gap:12px}.oc-hero{padding:4px 0 0}.oc-card{padding:15px}.oc-tab{font-size:11px}.oc-placement-marker{padding:6px 10px}.oc-placement-marker>strong{font-size:20px!important}}
 
 .oc-model-host .evf-imported-stage{min-height:0}
@@ -65,3 +65,11 @@
 .oc-issue[aria-pressed=true]{border-color:var(--view-accent);background:color-mix(in srgb,var(--view-accent) 10%,var(--view-card));box-shadow:inset 0 0 0 1px var(--view-accent)}
 .oc-issue:focus-visible{outline:2px solid var(--view-accent);outline-offset:2px}
 @media(max-width:480px){.oc-system-metric,.oc-system-link,.oc-issue{padding:10px}.oc-system-link{grid-template-columns:23px minmax(0,1fr) auto}.oc-system-figure figcaption{font-size:10px;padding:8px}.oc-issue strong{font-size:13px}.oc-issue small,.oc-system-metric small{font-size:11px}}
+
+/* Battery dashboard: same compact overview layout as the owner's reference. */
+.oc-health-dashboard{display:grid;gap:22px;padding:clamp(18px,3vw,26px)}
+.oc-health-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.oc-health-head h2{margin:0;font-size:21px;letter-spacing:-.5px}.oc-health-head .evflow-tag{white-space:nowrap}
+.oc-health-summary{display:flex;align-items:center;gap:clamp(20px,4vw,46px);min-width:0}.oc-health-ring{width:clamp(125px,18vw,166px);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--view-accent) var(--oc-soh),color-mix(in srgb,var(--view-border) 80%,transparent) 0);position:relative;display:grid;place-content:center;text-align:center;flex:none}.oc-health-ring::before{content:"";position:absolute;inset:10px;border-radius:50%;background:#17372b;z-index:0}.oc-health-ring strong,.oc-health-ring small{position:relative;z-index:1}.oc-health-ring strong{font-size:clamp(29px,4vw,40px)!important;color:#f1fff7;line-height:1}.oc-health-ring small{font-size:11px;color:#98ffc1;margin-top:5px}
+.oc-health-primary{display:grid;gap:17px}.oc-health-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 18px;padding-top:22px;border-top:1px solid var(--view-border)}.oc-health-metric{display:grid;gap:8px;min-width:0}.oc-health-metric span{font-size:14px;color:var(--view-muted)}.oc-health-metric strong{font-size:21px!important;line-height:1.25;overflow-wrap:anywhere}.oc-health-metric small{font-size:11px;color:var(--view-muted)}
+.oc-part-selection{margin:8px 0}.oc-part-preview{margin:0;border-radius:16px;overflow:hidden;border:1px solid var(--view-border);background:#102a23;color:#d6ffee}.oc-part-art svg{display:block;width:100%;height:auto}.oc-part-preview figcaption{padding:12px;font-size:12px;line-height:1.4;text-align:center;background:#193b31;color:#c9ecde}.oc-recommendation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.oc-recommendation{display:grid;gap:8px;padding:15px;border:1px solid var(--view-border);border-radius:13px;background:var(--view-card)}.oc-recommendation h3,.oc-recommendation p{margin:0}.oc-recommendation progress{width:100%;accent-color:var(--view-accent)}.oc-recommendation>strong{font-size:13px;color:var(--view-accent)}
+@media(max-width:480px){.oc-health-dashboard{gap:17px}.oc-health-summary{gap:17px}.oc-health-ring{width:114px}.oc-health-ring::before{inset:8px}.oc-health-ring strong{font-size:29px!important}.oc-health-metric span{font-size:12px}.oc-health-metric strong{font-size:17px!important}.oc-health-grid{gap:20px 12px;padding-top:17px}.oc-recommendation-grid{grid-template-columns:1fr}}

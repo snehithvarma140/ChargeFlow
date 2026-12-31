@@ -47,14 +47,16 @@ test("profile wallet is the same local wallet used for booking and doesn't add m
 }));
 test("manual battery percentage updates the 0–100 slider, survives reopening and is separate per selected vehicle",()=>withDOM(()=>{
  const first={type:"car",brand:"MG",model:"ZS EV"},second={...first,model:"Comet EV"};
- const {ctx}=data();const {slider,value,note}=renderCurrentBatteryLevel(new Element("section"),ctx,first);
+ const {ctx}=data();const {slider,numeric,value,note}=renderCurrentBatteryLevel(new Element("section"),ctx,first);
  assert.equal(slider.min,"0");assert.equal(slider.max,"100");assert.equal(value.textContent,"—");
- slider.value="68";slider.oninput();assert.equal(value.textContent,"68%");slider.onchange();
+ slider.value="68";slider.oninput();assert.equal(value.textContent,"68%");assert.equal(numeric.value,"68");slider.onchange();
  assert.match(note.textContent,/saved/);assert.equal(savedBatteryLevel(ctx.read(BATTERY_LEVEL_KEY,{}),first),68);
  assert.equal(savedBatteryLevel(ctx.read(BATTERY_LEVEL_KEY,{}),second),null);
  assert.throws(()=>storeBatteryLevel({},first,101));
  const reopened=renderCurrentBatteryLevel(new Element("section"),ctx,first);
- assert.equal(reopened.slider.value,"68");assert.equal(reopened.value.textContent,"68%");
+ assert.equal(reopened.slider.value,"68");assert.equal(reopened.numeric.value,"68");assert.equal(reopened.value.textContent,"68%");
+ reopened.numeric.value="75";reopened.numeric.oninput();assert.equal(reopened.slider.value,"75");reopened.numeric.onchange();assert.equal(savedBatteryLevel(ctx.read(BATTERY_LEVEL_KEY,{}),first),75);
+ reopened.numeric.value="101";reopened.numeric.oninput();reopened.numeric.onchange();assert.equal(savedBatteryLevel(ctx.read(BATTERY_LEVEL_KEY,{}),first),75);assert.equal(reopened.numeric.getAttribute("aria-invalid"),"true");
  reopened.slider.value="0";reopened.slider.oninput();reopened.slider.onchange();
  assert.equal(savedBatteryLevel(ctx.read(BATTERY_LEVEL_KEY,{}),first),0);
 }));

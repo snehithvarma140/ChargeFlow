@@ -65,10 +65,17 @@ test('Explore EVs entry point displays same all-type catalog irrespective of own
    container.one(n=>n.textContent==='Spares & accessories').click();
    assert.equal(cards().length,filterMarket('parts').length);
    assert.match(cards()[0].one(n=>n.tag==='h3').textContent,/wallbox/i);
-   assert.ok(container.one(n=>n.tag==='img'&&n.src==='/assets/evflow-xray.webp'));
+   assert.ok(container.one(n=>n.textContent==='View accessory preview ↗'));
    vehicle.value='bike';vehicle.onchange();assert.equal(cards().length,filterMarket('parts','','','bike').length);
    assert.equal(localDepth,4);assert.equal(back(),true);assert.equal(cards().length,filterMarket('new','','','bike').length);assert.equal(back(),true);assert.equal(cards().length,filterMarket('rent','','','bike').length);
    assert.equal(back(),true);assert.equal(cards().length,filterMarket('used','','','bike').length);assert.equal(back(),true);assert.equal(cards().length,filterMarket('new','','','bike').length);assert.equal(back(),false);
+   const direct=new El('div'),navigations=[];
+   renderExplore(direct,{getProfile:()=>({type:profileType}),read:(_,d)=>d,save:()=>true,toast(){},showFeature:(...args)=>navigations.push(args)},{tab:'buy',buyKind:'parts',vehicle:profileType});
+   assert.equal(direct.all(n=>n.className==='market-card').length,filterMarket('parts','','',profileType).length);
+   assert.equal(direct.one(n=>n.textContent==='Spares & accessories').attrs['aria-pressed'],'true');
+   direct.one(n=>n.textContent==='View accessory preview ↗').click();
+   assert.deepEqual(navigations,[['care',{tab:'parts'}]]);
+
   }
  }finally{globalThis.document=previous;}
 });

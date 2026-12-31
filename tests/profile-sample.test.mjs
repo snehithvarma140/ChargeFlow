@@ -23,26 +23,9 @@ test("first settled local receipt replaces example totals and monthly bars; rese
  assert.equal(x.months.at(-1).amount,240);assert.equal(x.months.reduce((sum,m)=>sum+m.amount,0),240);
 });
 
-test("gold subscription badge opens a preview, links to an eligible charging-plan calculator, and never writes an entitlement",async()=>{
- const {createSubscriptionPreview}=await import("../public/profile.mjs");
- const before=globalThis.document;
- class FakeElement {
-  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.hidden=false;}
-  append(...children){this.children.push(...children);}
-  setAttribute(key,value){this.attrs[key]=value;}
-  focus(){this.focused=true;}
- }
- globalThis.document={createElement:tag=>new FakeElement(tag),createElementNS:(_,tag)=>new FakeElement(tag)};
- try{
-  const actions=[];
-  const ctx={showFeature:feature=>actions.push(feature),save:()=>{throw Error("Subscription preview must not save anything.");}};
-  const {badge,preview}=createSubscriptionPreview(ctx,{type:"car"});
-  assert.equal(badge.attrs["aria-expanded"],"false");assert.equal(preview.hidden,true);
-  badge.onclick();assert.equal(preview.hidden,false);assert.equal(badge.attrs["aria-expanded"],"true");
-  assert.match(preview.children[1].textContent,/No paid membership/);
-  const [plan,close]=preview.children[2].children;plan.onclick();assert.deepEqual(actions,["charging-plan"]);
-  close.onclick();assert.equal(preview.hidden,true);assert.equal(badge.focused,true);
-  const bus=createSubscriptionPreview(ctx,{type:"bus"}).preview;
-  assert.equal(bus.children[2].children.length,1);assert.equal(bus.children[2].children[0].textContent,"Close preview");
- }finally{if(before===undefined)delete globalThis.document;else globalThis.document=before;}
+test("owner subscription preview has been removed",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../public/profile.mjs",import.meta.url),"utf8");
+ assert.doesNotMatch(source,/createSubscriptionPreview|EVFlow Gold|e\.g\. Snehith|98765 43210/);
+ assert.match(source,/shortcuts\.append\(wallet\.button\)/);
 });

@@ -117,18 +117,29 @@ export function renderCurrentBatteryLevel(intro,ctx,profile){
  const value=el("output","evf-battery-value",saved===null?"—":saved+"%");value.htmlFor="evf-battery-range";
  const icon=el("span","evf-battery-icon");icon.setAttribute("aria-hidden","true");
  const headline=el("div","evf-battery-heading");headline.append(icon,value);
+ const textField=el("label","evf-battery-input-label","Enter percentage");
+ const numeric=el("input","evf-battery-number");numeric.type="number";numeric.min="0";numeric.max="100";numeric.step="1";numeric.inputMode="numeric";numeric.placeholder="0–100";numeric.value=saved===null?"":String(saved);numeric.setAttribute("aria-label","Battery level percentage");
+ const fieldWrap=el("span","evf-battery-input-wrap");fieldWrap.append(numeric,el("span",null,"%"));textField.append(fieldWrap);headline.append(textField);
  const slider=el("input","evf-battery-range");slider.id="evf-battery-range";slider.type="range";slider.min="0";slider.max="100";slider.step="1";slider.value=String(saved??50);
  slider.style.setProperty("--battery-level",slider.value+"%");
  const ends=el("div","evf-battery-ends");ends.append(el("span",null,"0%"),el("span",null,"100%"));
- const note=el("p","evf-scene-note",saved===null?"Move the slider to record your dashboard battery percentage.":"Manually entered · saved on this device. Not a live reading.");
+ const note=el("p","evf-scene-note",saved===null?"Move the slider or type your dashboard battery percentage.":"Manually entered · saved on this device. Not a live reading.");
  note.setAttribute("role","status");
- slider.oninput=()=>{value.textContent=slider.value+"%";slider.style.setProperty("--battery-level",slider.value+"%");note.textContent="Manual battery percentage · release to save.";};
- slider.onchange=()=>{try{
-  const next=storeBatteryLevel(ctx.read?.(BATTERY_LEVEL_KEY,{})??{},profile,Number(slider.value));
+ const display=level=>{value.textContent=level+"%";slider.value=String(level);slider.style.setProperty("--battery-level",level+"%");};
+ const validNumber=()=>numeric.value.trim()!==""&&Number.isInteger(Number(numeric.value))&&Number(numeric.value)>=0&&Number(numeric.value)<=100;
+ const saveLevel=level=>{try{
+  const next=storeBatteryLevel(ctx.read?.(BATTERY_LEVEL_KEY,{})??{},profile,level);
   if(ctx.save?.(BATTERY_LEVEL_KEY,next)===false)throw Error("Couldn't save your battery percentage.");
   note.textContent="Manually entered · saved on this device. Not a live reading.";
  }catch(err){note.textContent=err.message;ctx.toast?.(err.message);}};
- box.append(label,headline,slider,ends,note);intro.append(box);return {slider,value,note};
+ slider.oninput=()=>{const level=Number(slider.value);display(level);numeric.value=String(level);numeric.setAttribute("aria-invalid","false");note.textContent="Manual battery percentage · release to save.";};
+ slider.onchange=()=>{const level=Number(slider.value);display(level);numeric.value=String(level);saveLevel(level);};
+ numeric.oninput=()=>{if(!validNumber()){numeric.setAttribute("aria-invalid","true");note.textContent="Enter a whole number from 0 to 100.";return;}
+  numeric.setAttribute("aria-invalid","false");display(Number(numeric.value));note.textContent="Manual battery percentage · press Enter or leave the field to save.";
+ };
+ numeric.onchange=()=>{if(!validNumber()){numeric.setAttribute("aria-invalid","true");note.textContent="Enter a whole number from 0 to 100.";return;}const level=Number(numeric.value);display(level);numeric.value=String(level);saveLevel(level);};
+ numeric.onkeydown=event=>{if(event.key==="Enter"){event.preventDefault();numeric.onchange();}};
+ box.append(label,headline,slider,ends,note);intro.append(box);return {slider,numeric,value,note};
 }
 export function createProfileWallet(ctx){
  const panel=el("section","evf-profile-wallet");panel.hidden=true;panel.id="evf-profile-wallet";
@@ -240,30 +251,6 @@ export function normalizeVehicleRegistration(text){
  return cleaned;
 }
 export function vehicleRegistrationKey(profile){return [profile?.type??"",profile?.brand??"",profile?.model??""].join(":");}
-// Subscription concept only: a local preview, never an entitlement or checkout.
-export function createSubscriptionPreview(ctx,profile){
- const badge=el("button","evf-gold-badge");badge.type="button";
- badge.setAttribute("aria-label","Open EVFlow subscription preview");
- badge.setAttribute("aria-expanded","false");badge.setAttribute("aria-controls","evf-subscription-preview");
- const icon=el("span","evf-gold-symbol");
- const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
- svg.setAttribute("viewBox","0 0 1024 1024");svg.setAttribute("aria-hidden","true");
- const border=document.createElementNS("http://www.w3.org/2000/svg","rect");border.setAttribute("x","126");border.setAttribute("y","124");border.setAttribute("width","772");border.setAttribute("height","776");border.setAttribute("rx","180");border.setAttribute("fill","none");border.setAttribute("stroke","currentColor");border.setAttribute("stroke-width","32");border.setAttribute("opacity",".5");
- const bolt=document.createElementNS("http://www.w3.org/2000/svg","path");bolt.setAttribute("d","M562 208 350 489H490L464 669 690 375H546Z");bolt.setAttribute("fill","currentColor");svg.append(border,bolt);icon.append(svg);
- const copy=el("span","evf-gold-copy");copy.append(el("strong",null,"EVFlow Gold"),el("small",null,"Subscription preview"));
- badge.append(icon,copy);
- const preview=el("section","evf-subscription-preview");preview.id="evf-subscription-preview";preview.hidden=true;preview.setAttribute("aria-label","EVFlow Gold subscription preview");
- const top=el("div","evf-subscription-heading");top.append(el("h2",null,"EVFlow Gold"),el("span","evf-subscription-tag","PREVIEW"));
- preview.append(top,el("p",null,"Our planned membership would bring charging and EV services into one place. No paid membership, provider benefits or subscription charges are available at present."));
- const buttons=el("div","evf-form-actions");
- if(planTypes.includes(profile?.type)){
-  const plan=el("button","evf-action evf-action-primary","Explore charging plan");plan.type="button";plan.onclick=()=>ctx.showFeature?.("charging-plan");buttons.append(plan);
- }
- const close=el("button","evf-action","Close preview");close.type="button";close.onclick=()=>{setOpen(false);badge.focus();};buttons.append(close);preview.append(buttons);
- const setOpen=open=>{preview.hidden=!open;badge.setAttribute("aria-expanded",String(open));};
- badge.onclick=()=>setOpen(preview.hidden);
- return {badge,preview};
-}
 export function renderProfile(container,ctx){
  const profile=ctx.getProfile?.(),stored=ctx.read?.(OWNER_KEY,{})??{},registrationKey=vehicleRegistrationKey(profile),owner={
   name:typeof stored.name==="string"?stored.name.slice(0,60):"",
@@ -279,18 +266,17 @@ export function renderProfile(container,ctx){
  const introContent=el("div","evf-profile-intro-copy");
  const title=el("h1",null,owner.name?.trim()?owner.name.trim():"My EV profile");
  introContent.append(el("span","evf-kicker","YOUR EV SPACE"),title,el("p",null,profile?profile.brand+(profile.model?" "+profile.model:"")+" · "+(typeLabels[profile.type]??"Electric vehicle"):"Select your electric vehicle"));
- const subscription=createSubscriptionPreview(ctx,profile);
- const wallet=createProfileWallet(ctx),shortcuts=el("div","evf-profile-shortcuts");shortcuts.append(subscription.badge,wallet.button);
+ const wallet=createProfileWallet(ctx),shortcuts=el("div","evf-profile-shortcuts");shortcuts.append(wallet.button);
  introTop.append(avatar,introContent,shortcuts);
- intro.append(introTop,el("span","evf-demo-tag","Local profile · not connected"),subscription.preview,wallet.panel);
+ intro.append(introTop,el("span","evf-demo-tag","Local profile · not connected"),wallet.panel);
  renderCurrentBatteryLevel(intro,ctx,profile);
  const form=el("form","evf-owner-form");
  function field(label,value,placeholder,max){
   const wrap=el("label","evf-field",label),input=el("input");input.type="text";input.value=typeof value==="string"?value:"";input.placeholder=placeholder;input.maxLength=max;input.autocomplete="off";wrap.append(input);form.append(wrap);return input;
  }
- const name=field("Your name (optional)",owner.name,"e.g. Snehith",60);
+ const name=field("Your name (optional)",owner.name,"Enter name",60);
  const model=field("Vehicle model (optional)",owner.model,"e.g. "+(profile?.type==="bike"?"Rizta":profile?.type==="auto"?"Apé E-City":profile?.type==="bus"?"Electric city bus":"Nexon EV"),60);
- const phone=field("Phone number (optional)",owner.phone,"e.g. +91 98765 43210",20);phone.type="tel";phone.inputMode="tel";phone.autocomplete="off";
+ const phone=field("Phone number (optional)",owner.phone,"Enter mobile number",20);phone.type="tel";phone.inputMode="tel";phone.autocomplete="off";
  const registration=field((profile?.type==="car"?"Car registration number":"Vehicle registration number")+" (optional)",owner.registration,"e.g. AP39AB1234",16);registration.autocapitalize="characters";registration.spellcheck=false;registration.autocomplete="off";
  const validation=el("p","evop-status");validation.setAttribute("role","alert");form.append(validation);
  const save=el("button","evf-action evf-action-primary","Save profile");save.type="submit";
