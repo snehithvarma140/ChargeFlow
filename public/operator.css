@@ -106,3 +106,9 @@
 .op-home-map-card{scroll-margin-top:12px}
 @media(max-width:680px){.op-home-actions{width:100%;max-width:100%;flex:auto}.op-kpi-scope{width:100%}.op-kpi-scope select{max-width:100%!important}.op-home-map-card{scroll-margin-top:3px}}
 @media(max-width:360px){.op-kpi-scope{grid-template-columns:1fr}}
+
+/* Keep the landing map stretched to the full card, including tall tariff panels. */
+.op-home-map-card{display:flex;flex-direction:column;min-width:0}
+.op-home-map-card>.op-panel-head{flex:none}
+.op-home-map-card>.op-map-wrap{flex:1 1 auto;width:100%;min-width:0}
+.op-home-map-card .op-network-map{position:absolute;inset:0;width:100%;height:100%}

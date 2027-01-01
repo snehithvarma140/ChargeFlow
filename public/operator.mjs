@@ -150,7 +150,9 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
   const searched=()=>mapStations.filter(s=>stationMatchesQuery(s,query));
   const grid=el("div",null,"op-home-grid"),panel=el("section",null,"op-panel op-map-panel op-home-map-card"),top=el("div",null,"op-panel-head"),title=el("div");title.append(el("h2","Charging demand heatmap"),el("p","Map directory search filters company pins and the list below only. Shaded demand is illustrative.","op-muted"));
   const controls=el("div",null,"op-actions"),search=el("input");search.type="search";search.placeholder="Filter map pins and directory";search.value=query;search.setAttribute("aria-label","Search operator station directory");controls.append(search);top.append(title,controls);panel.append(top);
-  const mapWrap=el("div",null,"op-map-wrap"),mapHost=el("div",null,"op-network-map");mapHost.setAttribute("aria-label","Illustrative charging demand map and own company stations in Andhra Pradesh");mapHost.tabIndex=-1;mapWrap.append(mapHost);
+  const mapWrap=el("div",null,"op-map-wrap"),mapHost=el("div",null,"op-network-map");mapHost.setAttribute("aria-label","Illustrative charging demand map and own company stations in Andhra Pradesh");mapHost.tabIndex=-1;
+  // Set this before Leaflet runs, even if the lazy stylesheet is still loading.
+  mapWrap.style.position="relative";mapHost.style.position="absolute";mapHost.style.inset="0";mapWrap.append(mapHost);
   const legend=el("div",null,"op-map-legend");for(const [color,word]of [["#1fc99a","High sample demand"],["#3c86f7","Moderate sample demand"],[isExample?"#bb87ff":"#42e79a",isExample?"Fictional demo hub":"Your company’s listed stations"],["#4b7cf3","Illustrative suggested site"]]){const row=el("span");const sw=el("i");sw.style.background=color;row.append(sw,el("span",word));legend.append(row);}mapWrap.append(legend);panel.append(mapWrap);
   const settingsPanel=el("section",null,"op-panel op-home-settings");settingsPanel.append(el("h2","Charger status & tariffs"),el("p","What-if simulation only. Changes stay on this device; no live charger control or actual tariff changes.","op-muted"));
   const saveSettings=patch=>{const next=operatorHomeSettings({...settings,...patch});if(!persist({...state,homeSettings:next})){window.alert?.("Your setting could not be saved locally.");return false;}settings=next;refreshMapMetrics?.();return true;};
@@ -189,12 +191,31 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
   search.oninput=()=>{query=search.value;selectedStation=null;draw();};
   stationSelect.onchange=()=>{kpiStationId=stationSelect.value;refreshMapMetrics?.();};
   if(window.L){
-   map=window.L.map(mapHost,{preferCanvas:true,zoomControl:true,minZoom:4,maxZoom:19,fadeAnimation:false}).setView([15.9,80.2],7);
-   window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
-   shade=window.L.layerGroup().addTo(map);markers=window.L.layerGroup().addTo(map);draw();
-   map.fitBounds(DEMAND_ZONES.map(z=>[z.lat,z.lon]).concat(mapStations.map(s=>[s.lat,s.lon])),{padding:[45,45],maxZoom:12});
-   mapCleanup=()=>{map?.remove();map=null;};
-   requestAnimationFrame(()=>map?.invalidateSize());
+   // A cold mobile/PWA load can fetch the directory before operator.css is ready.
+   // Wait for a measurable host, then keep Leaflet's tile grid in sync with the
+   // actual card as the stylesheet, orientation or viewport dimensions change.
+   let disposed=false,observer=null,lastWidth=0,lastHeight=0;
+   function syncMapSize(){
+    if(disposed)return;
+    const width=mapHost.clientWidth,height=mapHost.clientHeight;
+    if(!(width>0&&height>0))return;
+    if(!map&&typeof window.getComputedStyle==="function"&&window.getComputedStyle(mapWrap).overflow!=="hidden")return;
+    if(!map){
+     map=window.L.map(mapHost,{preferCanvas:true,zoomControl:true,minZoom:4,maxZoom:19,fadeAnimation:false}).setView([15.9,80.2],7);
+     window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
+     shade=window.L.layerGroup().addTo(map);markers=window.L.layerGroup().addTo(map);draw();
+     map.fitBounds(DEMAND_ZONES.map(z=>[z.lat,z.lon]).concat(mapStations.map(s=>[s.lat,s.lon])),{padding:[45,45],maxZoom:12});
+     const chosen=searched().find(s=>s.id===selectedStation);if(chosen){map.setView([chosen.lat,chosen.lon],13);markers.getLayers().find(m=>m.stationId===chosen.id)?.openTooltip();}
+    }else if(width!==lastWidth||height!==lastHeight){
+     map.invalidateSize({pan:false,debounceMoveend:true});
+    }
+    lastWidth=width;lastHeight=height;
+   }
+   mapCleanup=()=>{disposed=true;observer?.disconnect();window.removeEventListener?.("resize",syncMapSize);map?.remove();map=null;};
+   // ResizeObserver also detects the map acquiring dimensions when CSS loads.
+   if(typeof ResizeObserver!=="undefined"){observer=new ResizeObserver(syncMapSize);observer.observe(mapHost);}
+   window.addEventListener?.("resize",syncMapSize);
+   drawList();requestAnimationFrame(syncMapSize);
   }else {mapHost.append(el("p","Map unavailable. The directory list still works.","op-map-fallback"));drawList();}
  }
  async function render(){

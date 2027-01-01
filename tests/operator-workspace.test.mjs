@@ -57,20 +57,36 @@ test("workspace always uses bright mode, ignores an old dark preference, and kee
   scrollIntoView(){this.revealed=true;}focus(){this.focused=true;}
   all(fn){return [...(fn(this)?[this]:[]),...this.children.flatMap(n=>n.all?.(fn)||[])];}
  }
- const original={document:globalThis.document,window:globalThis.window,fetch:globalThis.fetch,requestAnimationFrame:globalThis.requestAnimationFrame};
+ const original={document:globalThis.document,window:globalThis.window,fetch:globalThis.fetch,requestAnimationFrame:globalThis.requestAnimationFrame,ResizeObserver:globalThis.ResizeObserver};
  const root=new N("main"),head=new N("head"),writes=[],own=operatorDirectory("RenEV").stations,other=operatorDirectory("Ather").stations[0];let url="";
  globalThis.document={createElement:t=>new N(t),createElementNS:(_,t)=>new N(t),querySelectorAll:()=>[],head};
  const entries=[null];let index=0,popListener=null;
  const history={get state(){return entries[index];},replaceState(v){entries[index]=v;},pushState(v){entries.splice(++index,Infinity,v);},back(){this.go(-1);},go(n){index=Math.max(0,Math.min(entries.length-1,index+n));popListener?.({state:entries[index]});}};
- const mapCalls=[],map={setView(coords,zoom){mapCalls.push([coords,zoom]);return this;},fitBounds(){return this;},invalidateSize(){},remove(){}};
+ const mapCalls=[],invalidations=[],observers=[];let mapCreations=0;
+ globalThis.ResizeObserver=class {constructor(fn){this.fn=fn;observers.push(this);}observe(node){this.node=node;}disconnect(){this.disconnected=true;}};
+ const map={setView(coords,zoom){mapCalls.push([coords,zoom]);return this;},fitBounds(){return this;},invalidateSize(options){invalidations.push(options);},remove(){}};
  const layer=()=>({layers:[],addTo(){return this;},clearLayers(){this.layers=[];},getLayers(){return this.layers;}});
  const marker=()=>({addTo(target){target.layers?.push(this);return this;},bindTooltip(){return this;},on(){return this;},openTooltip(){this.opened=true;}});
  globalThis.requestAnimationFrame=fn=>fn();
- globalThis.window={L:{map:()=>map,tileLayer:()=>({addTo(){return this;}}),layerGroup:layer,circle:marker,circleMarker:marker},confirm:()=>true,history,addEventListener:(type,fn)=>{if(type==="popstate")popListener=fn;},removeEventListener:(type,fn)=>{if(type==="popstate"&&popListener===fn)popListener=null;}};globalThis.fetch=async q=>{url=q;return {ok:true,json:async()=>({stations:[...own,other],company:"RenEV",dataAsOf:"2025-10-26"})}};
+ globalThis.window={L:{map:()=>{mapCreations++;return map;},tileLayer:()=>({addTo(){return this;}}),layerGroup:layer,circle:marker,circleMarker:marker},confirm:()=>true,history,addEventListener:(type,fn)=>{if(type==="popstate")popListener=fn;},removeEventListener:(type,fn)=>{if(type==="popstate"&&popListener===fn)popListener=null;}};globalThis.fetch=async q=>{url=q;return {ok:true,json:async()=>({stations:[...own,other],company:"RenEV",dataAsOf:"2025-10-26"})}};
  let cleanup;
  try{
   cleanup=openOperatorWorkspace(root,{read:()=>({appearance:"dark"}),save:(k,v)=>{writes.push([k,v]);return true;},companyName:"RenEV",exit:()=>{}});
   await new Promise(r=>setImmediate(r));assert.equal(url,"/api/operator-directory?company=RenEV");
+  // Reproduce a cold load: the async directory completes while the lazy CSS
+  // has not yet given the map any dimensions. Never initialize at zero size.
+  assert.equal(mapCreations,0);assert.ok(observers[0].disconnected);
+  const homeMap=root.all(n=>n.className==="op-network-map")[0];
+  assert.equal(homeMap.style.position,"absolute");assert.equal(homeMap.style.inset,"0");
+  const observer=observers.find(o=>o.node===homeMap);
+  homeMap.clientWidth=360;homeMap.clientHeight=340;observer.fn();
+  assert.equal(mapCreations,1);
+  homeMap.clientWidth=720;homeMap.clientHeight=480;observer.fn();
+  assert.deepEqual(invalidations.at(-1),{pan:false,debounceMoveend:true});assert.equal(mapCreations,1);
+  const count=invalidations.length;observer.fn();assert.equal(invalidations.length,count);
+  // A stale observer from the replaced loading screen cannot recreate a map.
+  observers[0].node.clientWidth=360;observers[0].node.clientHeight=340;observers[0].fn();assert.equal(mapCreations,1);
+
   assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
   assert.ok(!root.all(n=>n.textContent.includes("Ather")).length);
   for(const label of ["Active chargers","Projected revenue","Queue wait time","Utilization rate","Charging demand heatmap","Charger status & tariffs"])assert.ok(root.all(n=>n.textContent===label).length,label);
@@ -111,7 +127,7 @@ test("workspace always uses bright mode, ignores an old dark preference, and kee
     await waitFor(()=>root.all(n=>n.className==="op-feature-card").length===4);assert.equal(overlay.scrollTop,350);assert.equal(root.dataset.appearance,"light");
   }
   history.back();assert.equal(overlay.hidden,true);assert.equal(root.dataset.appearance,"light");assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
- }finally{cleanup?.();Object.assign(globalThis,original);}
+ }finally{cleanup?.();assert.ok(observers[0].disconnected);assert.ok(observers[1].disconnected);Object.assign(globalThis,original);}
 });
 
 test("fictional hubs are explicitly flagged and never masquerade as public directory records",()=>{
