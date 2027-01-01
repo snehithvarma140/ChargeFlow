@@ -43,6 +43,17 @@ export function rankStations(stations, origin, connector, maxRange) {
     .map(s=>({...s,withinEstimatedRange:s.distanceKm*1.25<=maxRange}));
 }
 
+
+// Distance-sorted nearby directory results; no availability or travel-time claim.
+export function nearestChargingStations(stations,origin,radiusKm=25){
+ if(!origin||!Number.isFinite(origin.lat)||!Number.isFinite(origin.lon))return [];
+ return (Array.isArray(stations)?stations:[]).filter(s=>s&&Number.isFinite(s.lat)&&Number.isFinite(s.lon))
+  .map(s=>({...s,distanceKm:distanceKm(origin,s)})).filter(s=>Number.isFinite(s.distanceKm)&&s.distanceKm<=radiusKm)
+  .sort((a,b)=>a.distanceKm-b.distanceKm||String(a.name||"").localeCompare(String(b.name||"")));
+}
+export const CHARGER_PIN_SVG='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3" width="11" height="17" rx="2"/><rect x="6" y="6" width="6" height="4" rx=".8"/><path d="M9.8 12l-2.7 3.5H10L8.7 18M2 21h14M14.5 15h2a2 2 0 0 0 2-2V8.5m-1.8 0h3.6V6.8H21m-3.4 0v1.7"/></svg>';
+export const SERVICE_PIN_SVG='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 12h18m-12 0v2h6v-2"/></svg>';
+
 export function nextAlternative(stations,selected){
  if(!selected)return null;
  const others=stations.filter(s=>s.id!==selected.id&&Number.isFinite(s.distanceKm)).sort((a,b)=>a.distanceKm-b.distanceKm);

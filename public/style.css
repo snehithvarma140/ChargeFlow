@@ -202,3 +202,31 @@ html[data-theme="light"] .appointment-form input,html[data-theme="light"] .appoi
 .vehicle-plug-card p{margin:5px 0}.vehicle-plug-card a{font-size:11px}
 .bay-connector{font-size:9px;line-height:1.3;max-width:100%;overflow-wrap:anywhere;color:var(--muted)}
 @media(max-width:700px){.vehicle-plug-chip{max-width:70px;min-width:43px}.care-tools{max-width:calc(100% - 16px);overflow-x:auto;white-space:nowrap}.care-tools button{flex:none}.care-vehicle{max-width:82px!important}}
+
+/* Pictograms replace the former green/blue dots. Their colors indicate type,
+   not charger availability. The orange basic-repair wrench is unchanged. */
+.station-marker.station-pictogram,.care-map-dot.service-pictogram{position:absolute;inset:3px auto auto 3px;width:30px;height:30px;display:grid;place-items:center;border-radius:10px;transform:none;isolation:isolate;color:#fff;box-shadow:0 2px 7px #002b2460;border:1.5px solid #f0fff5}
+.station-marker.station-pictogram{background:linear-gradient(145deg,#168959,#09683c)}
+.care-map-dot.service-pictogram{width:28px;height:28px;background:linear-gradient(145deg,#197dc4,#145895)}
+.station-marker.station-pictogram svg,.care-map-dot.service-pictogram svg{display:block;width:22px;height:22px;position:relative;z-index:1}
+.station-marker.station-pictogram::before{display:none}
+.station-marker.station-pictogram.selected,.station-marker.station-pictogram:hover,.care-map-dot.service-pictogram.selected{outline:3px solid #c6fce3;outline-offset:2px;box-shadow:0 3px 12px #00493480}
+html[data-theme="light"] .station-marker.station-pictogram{background:linear-gradient(145deg,#168959,#087047);border-color:#e7fff0;box-shadow:0 2px 8px #064c3755}
+html[data-theme="light"] .care-map-dot.service-pictogram{background:linear-gradient(145deg,#197dc4,#145895);border-color:#edf8ff;box-shadow:0 2px 8px #174a7155}
+.map-type-legend{display:block;width:16px;height:16px;flex:none}.map-type-legend svg{display:block;width:100%;height:100%}.map-type-legend.charge{color:#49eaa0}.map-type-legend.service{color:#5daeff}
+html[data-theme="light"] .map-type-legend.charge{color:#08794b}html[data-theme="light"] .map-type-legend.service{color:#1767a7}
+.near-me-toggle{position:absolute;left:18px;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:490;display:flex;align-items:center;gap:8px;padding:12px 16px;min-height:44px;border-radius:14px;background:#087849;color:#fff;border:1px solid #a4e7bd;box-shadow:0 5px 18px #073b2760;font-size:14px}
+.near-me-toggle svg{width:20px;height:20px;flex:none}.near-me-toggle:hover{background:#096a42}
+.near-me-panel{position:absolute;left:18px;bottom:calc(121px + env(safe-area-inset-bottom,0px));z-index:495;width:min(364px,calc(100vw - 36px));max-height: min(470px,50dvh);display:flex;flex-direction:column;overflow:hidden;border:1px solid #8bc5a4;border-radius:17px;background:#102e23;color:#edfdf5;box-shadow:0 10px 32px #0a342b50}
+.near-me-panel[hidden]{display:none!important}
+.near-me-head{display:flex;align-items:center;justify-content:space-between;padding:10px 15px;background:#087849;color:white}.near-me-head h2{margin:0;font-size:19px;letter-spacing:-.4px}
+.near-me-head button{color:white;background:none;border:0;font-size:26px;line-height:1;width:36px;height:36px;border-radius:8px}.near-me-head button:hover{background:#ffffff25}
+.near-me-meta{display:flex;align-items:center;gap:9px;padding:10px 13px 4px}.near-me-meta p{font-size:11px;line-height:1.45;margin:0;flex:1;color:#b9e0c9}
+.near-me-meta button{font-size:11px;border:1px solid #6bba95;background:#1e5f43;color:#fff;border-radius:7px;padding:6px 9px;flex:none}.near-me-meta button[hidden]{display:none}
+.near-me-count{margin:2px 13px 7px;font-size:11px;color:#b9e0c9}.near-me-list{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 8px 8px}
+.near-me-row{display:grid;width:100%;grid-template-columns:30px minmax(0,1fr) auto;gap:9px;align-items:center;text-align:left;background:#ffffff0d;color:inherit;border:1px solid #ffffff19;border-radius:10px;padding:9px 8px;margin:5px 0;min-height:48px}
+.near-me-row:hover{background:#237b4e55}.near-me-row strong{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.near-me-row-icon{width:28px;height:28px;border-radius:8px;background:#087849;color:white;padding:3px}.near-me-row-icon svg{width:100%;height:100%}.near-me-distance{font-size:13px;font-weight:800;color:#91f2b4;white-space:nowrap}
+.near-me-empty{padding:10px;font-size:12px;line-height:1.4;color:#d2ebdd}
+html[data-theme="light"] .near-me-panel{background:#f6fff8;color:#15392a}html[data-theme="light"] .near-me-meta p,html[data-theme="light"] .near-me-count,html[data-theme="light"] .near-me-empty{color:#3c6150}html[data-theme="light"] .near-me-distance{color:#087849}html[data-theme="light"] .near-me-row{background:white;border-color:#d1e7d8}html[data-theme="light"] .near-me-row:hover{background:#e5f7e9}
+@media(max-width:700px){.near-me-toggle{left:10px;bottom:calc(62px + env(safe-area-inset-bottom,0px));padding:11px 14px}.near-me-panel{left:8px;width:calc(100vw - 16px);bottom:calc(115px + env(safe-area-inset-bottom,0px));max-height:43dvh}.map-app:has(#detail-panel:not([hidden])) .near-me-toggle,.map-app:has(#detail-panel:not([hidden])) .near-me-panel{display:none!important}}

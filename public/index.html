@@ -46,12 +46,19 @@
 <button id="alternative-island" class="alternative-island glass" hidden aria-label="Open alternate charging station"><span class="alt-icon">↗</span><span class="alt-text"><small>ANOTHER CHARGER NEARBY</small><strong id="alternative-name"></strong><span id="alternative-distance"></span></span><span class="alt-arrow">›</span></button>
 <div class="care-tools glass" aria-label="Map categories and vehicle">
  <button type="button" id="vehicle-edit" class="care-vehicle" aria-label="Change vehicle profile"><span aria-hidden="true">◈</span><span id="vehicle-label">My EV</span></button>
- <button type="button" id="vehicle-plug-status" class="vehicle-plug-chip" aria-label="Vehicle charging plugs">Vehicle plug</button><button type="button" class="care-chip" id="show-charging" aria-pressed="true"><i class="care-legend-dot charge"></i>Charge</button>
- <button type="button" class="care-chip" id="show-service" aria-pressed="true"><i class="care-legend-dot service"></i>Service</button>
+ <button type="button" id="vehicle-plug-status" class="vehicle-plug-chip" aria-label="Vehicle charging plugs">Vehicle plug</button><button type="button" class="care-chip" id="show-charging" aria-pressed="true"><i id="charge-legend-icon" class="map-type-legend charge" aria-hidden="true"></i>Charge</button>
+ <button type="button" class="care-chip" id="show-service" aria-pressed="true"><i id="service-legend-icon" class="map-type-legend service" aria-hidden="true"></i>Service</button>
  <button type="button" class="care-chip" id="show-repair" aria-pressed="true"><span id="repair-legend-icon" aria-hidden="true"></span>Repair</button>
 </div>
 <div class="map-controls glass"><button id="zoom-in" aria-label="Zoom map in">+</button><button id="zoom-out" aria-label="Zoom map out">−</button><button id="recenter" aria-label="Center map on your location" title="Center on your location">◎</button></div>
 
+<button type="button" class="near-me-toggle" id="near-me-toggle" aria-expanded="false" aria-controls="near-me-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.3"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></svg><strong>Near Me</strong></button>
+<section id="near-me-panel" class="near-me-panel" aria-labelledby="near-me-heading" hidden>
+ <div class="near-me-head"><h2 id="near-me-heading">Near Me</h2><button type="button" id="near-me-close" aria-label="Close nearby stations">×</button></div>
+ <div class="near-me-meta"><p id="near-me-location"></p><button type="button" id="near-me-gps">Use GPS</button></div>
+ <p id="near-me-count" class="near-me-count" role="status"></p>
+ <div id="near-me-list" class="near-me-list"></div>
+</section>
 <section id="detail-panel" class="detail-panel glass" aria-label="Station details" hidden>
 <div class="panel-handle" aria-hidden="true"></div><div class="panel-header"><span class="eyebrow" id="detail-label">CHARGING STATION</span><button id="close-panel" aria-label="Close station details" class="close">×</button></div><div id="detail-content" aria-live="polite"></div>
 </section>
@@ -65,8 +72,7 @@
   <div id="vehicle-plug-manual-wrap" hidden><label for="vehicle-plug-manual">Confirm your vehicle plug / approved option</label><select id="vehicle-plug-manual"><option value="">Not confirmed</option></select><p class="muted">Select only a plug listed for your exact variant in its manual, with manufacturer-approved charging equipment. EVFlow cannot verify an owner's choice.</p></div>
   <label for="station-filter-network">Charging network</label><select id="station-filter-network"><option value="">All networks</option></select>
   <label for="station-filter-connector">Connector type</label><select id="station-filter-connector"><option value="">All connectors</option></select>
-  <label for="station-filter-activity">Recent charging activity</label><select id="station-filter-activity"><option value="">Any activity</option><option value="recent">Last used within 1 hour</option><option value="older">Last used 1 hour or more ago</option><option value="none">No recent activity (operator confirmed)</option><option value="unknown">Usage data unavailable</option></select>
-  <p class="muted">Filters use published connectors and reported activity, not real-time availability. Unverified stations are never assumed free.</p>
+  <p class="muted">Filters use published connectors. Verify station access, power and availability before travel.</p>
   <button type="submit" class="btn primary wide">Apply filters</button><button type="button" class="btn clear wide" id="station-filter-reset">Reset filters</button>
  </form>
 </dialog>

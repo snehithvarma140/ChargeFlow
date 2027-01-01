@@ -1,13 +1,13 @@
 import {beginOnboarding} from "./onboarding.mjs";
 import {loadClientModule} from "./module-loader.mjs";
 import {companyIdentity} from "./operator-company.mjs";
-import { CITIES, distanceKm, nextAlternative, priorityTileLayer } from "./ev.mjs";
+import { CITIES, distanceKm, nextAlternative, priorityTileLayer, nearestChargingStations, CHARGER_PIN_SVG, SERVICE_PIN_SVG } from "./ev.mjs";
 import { VEHICLES, validProfile, nearbyCare, mergeCare, WRENCH_SVG } from "./care.mjs";
 import { DAY_NAMES, istDateKey, addDays, dailyHours, timeLabel, openingState, appointmentSlots, saveAppointment, completeDemoAppointment, cancelDemoAppointment, isCancelledAppointment, classifyVisit } from "./appointments.mjs";
 import { nextSlots, reserveSlot, SLOT_MS } from "./booking.mjs";
 import {priceForPort,bookingState} from "./flow-tools.mjs";
 import {createStationActivityIndicator,refreshVisibleStationActivity} from "./station-activity.mjs";
-import {EMPTY_STATION_FILTER,stationFilterOptions,stationMatchesFilters,loadStationActivityBatch} from "./station-filters.mjs";
+import {EMPTY_STATION_FILTER,stationFilterOptions,stationMatchesFilters} from "./station-filters.mjs";
 import {VEHICLE_PLUG_KEY,PLUG_LABELS,vehiclePlugProfile,storeVehiclePlug,stationPlugCode,matchesVehicleStation,examplePower} from "./vehicle-plugs.mjs";
 const $=id=>document.getElementById(id);
 const e=(tag,text,cls)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;return x;};
@@ -16,14 +16,14 @@ const save=(key,data)=>{try{localStorage.setItem(key,JSON.stringify(data));retur
 const fmt=t=>new Date(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"});
 const day=t=>new Date(t).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short",timeZone:"Asia/Kolkata"});
 let origin={...CITIES.rajahmundry,actual:false},positions=[],selected=null,selectedPort=null,selectedSlot=null,seq=0,map,markerLayer,routeLayer,originLayer,toastTimer;
-let stationFilters={...EMPTY_STATION_FILTER},stationActivityRecords=new Map(),activityRequest=null,activityCheckedAt=0,activityScope="";
+let stationFilters={...EMPTY_STATION_FILTER};
 let initialMapStarted=false,initialMapTimer=null,areaKey="",areaGeneration=0;
 let careLayer,selectedCare=null,profile=read("cf-vehicle-v1",null),careSnapshot=[],communityCare=[],careNearby=[];
 let careSnapshotPromise=null,careLoadSeq=0,communityKey="",communityAt=0,communityPending=false;
 if(!validProfile(profile))profile=null;
 const chargeProfile=()=>vehiclePlugProfile(profile,read(VEHICLE_PLUG_KEY,{}));
 const plugText=spec=>spec.plugs.map(p=>PLUG_LABELS[p]).join(" · ");
-function resetPlugFilters(){stationFilters={...EMPTY_STATION_FILTER};stationActivityRecords=new Map();activityRequest=null;activityScope="";activityCheckedAt=0;selectedPort=null;selectedSlot=null;}
+function resetPlugFilters(){stationFilters={...EMPTY_STATION_FILTER};selectedPort=null;selectedSlot=null;}
 let reviews=read("cf-reviews-v1",{});if(!reviews||typeof reviews!=="object"||Array.isArray(reviews))reviews={};
 const layerVisibility={charge:true,service:true,repair:true};
 let watchId=null,watchGeneration=0,trackingWanted=false,lastSearchOrigin=null,lastSearchAt=0,following=true;
@@ -53,7 +53,7 @@ function updateArea(){
  fetch("/api/area?"+new URLSearchParams({lat:origin.lat.toFixed(3),lon:origin.lon.toFixed(3)}),{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(d=>{if(run!==areaGeneration||!origin.actual||!d.area)return;origin.area=d.area.name;origin.name="Near "+d.area.name;live.textContent=origin.name;live.title="Approximate nearest named place from GeoNames, not an exact street address";$("area-credit").hidden=false;}).catch(()=>{});
 }
 function markerIcon(station,active=false){
- return L.divIcon({className:"",html:`<div class="station-marker${active?" selected":""}"><span>ϟ</span></div>`,iconSize:[38,38],iconAnchor:[19,31]});
+ return L.divIcon({className:"",html:`<div class="station-marker station-pictogram${active?" selected":""}">${CHARGER_PIN_SVG}</div>`,iconSize:[36,36],iconAnchor:[18,18]});
 }
 function initMap(){
  if(!window.L){$("map-wait").hidden=true;$("map").hidden=true;$("map-fallback").hidden=false;return;}
@@ -81,7 +81,7 @@ function renderMap(list){
 function filteredStations(q=$("station-search").value.trim().toLowerCase(),includeActivity=true){
  const filters=includeActivity?stationFilters:{...stationFilters,activity:""};
  const spec=chargeProfile();
- return positions.filter(s=>matchesVehicleStation(s,spec,filters.connector)&&(!q||[s.name,s.address,s.operator,...(s.connectors??[]).map(c=>c.type)].some(x=>String(x??"").toLowerCase().includes(q)))&&stationMatchesFilters(s,{...filters,connector:""},stationActivityRecords));
+ return positions.filter(s=>matchesVehicleStation(s,spec,filters.connector)&&(!q||[s.name,s.address,s.operator,...(s.connectors??[]).map(c=>c.type)].some(x=>String(x??"").toLowerCase().includes(q)))&&stationMatchesFilters(s,{...filters,connector:""}));
 }
 function renderStationResults(q=$("station-search").value.trim().toLowerCase()){
  const visible=filteredStations(q);renderMap(visible);
@@ -89,20 +89,7 @@ function renderStationResults(q=$("station-search").value.trim().toLowerCase()){
  const button=$("station-filter-open");button.dataset.active=String(count>0||!spec.plugs.length);button.title=spec.plugs.length?"Filter charging stations · "+plugText(spec):"Confirm your vehicle plug";button.setAttribute("aria-label","Filter charging stations"+(count?" ("+count+" active)":"")+(!spec.plugs.length?" · Confirm vehicle plug":""));$("station-filter-count").textContent=!spec.plugs.length?"?":count?String(count):"";
  $("vehicle-plug-status").textContent=spec.plugs.length?plugText(spec):"Set vehicle plug";$("vehicle-plug-status").title=spec.plugs.length?spec.basis:"Confirm your actual vehicle connector before finding chargers";
  $("map-status").textContent=count?visible.length+" of "+positions.length+" listed charging stations match filters":visible.length+" plug-matching listed stations within 25 km";
- if(stationFilters.activity)void refreshActivityFilter();
-}
-async function refreshActivityFilter(){
- if(!stationFilters.activity||document.hidden)return;
- const candidates=filteredStations(undefined,false),ids=candidates.map(s=>s.id),scope=ids.slice().sort().join("|");
- if(scope===activityScope&&(activityRequest||Date.now()-activityCheckedAt<30000))return;
- const firstCheck=scope!==activityScope||activityCheckedAt===0;activityScope=scope;activityCheckedAt=Date.now();
- const run={scope};activityRequest=run;
- const records=await loadStationActivityBatch(ids);
- if(activityRequest!==run)return;
- activityRequest=null;
- if(!stationFilters.activity)return;
- stationActivityRecords=records;renderStationResults();renderAlternative();
- if(firstCheck)toast(filteredStations().length?filteredStations().length+" matching charging stations":"No listed stations match the selected activity filter.");
+ if(!$("near-me-panel").hidden)renderNearMe(visible);
 }
 function populateStationFilter(select,entries,current,allLabel){
  select.replaceChildren();const any=e("option",allLabel);any.value="";select.append(any);
@@ -115,7 +102,6 @@ function openStationFilter(){
  const spec=chargeProfile(),compatible=positions.filter(s=>matchesVehicleStation(s,spec));
  populateStationFilter($("station-filter-network"),stationFilterOptions(compatible,"network"),stationFilters.network,"All matching networks");
  populateStationFilter($("station-filter-connector"),spec.plugs.map(p=>[p,PLUG_LABELS[p]]),stationFilters.connector,"All plugs for my EV");
- $("station-filter-activity").value=stationFilters.activity;
  $("station-filter-summary").textContent=compatible.length+" connector-matching listed stations near your selected area.";
  $("vehicle-plug-selected").textContent=(profile?.brand||"")+" "+(profile?.model||"EV")+" · "+(plugText(spec)||"Plug not confirmed");
  $("vehicle-plug-basis").textContent=spec.basis+(spec.note?" · "+spec.note:"")+" · Check your exact model and OEM-approved equipment.";
@@ -127,21 +113,42 @@ function openStationFilter(){
 $("station-filter-open").onclick=openStationFilter;
 $("vehicle-plug-status").onclick=openStationFilter;
 $("station-filter-close").onclick=()=>stationFilterDialog.close();
-$("station-filter-reset").onclick=()=>{$("station-filter-network").value="";$("station-filter-connector").value="";$("station-filter-activity").value="";};
+$("station-filter-reset").onclick=()=>{$("station-filter-network").value="";$("station-filter-connector").value="";};
 $("station-filter-form").onsubmit=event=>{
  event.preventDefault();
  const spec=chargeProfile();if(spec.canConfirm){
   try{const next=storeVehiclePlug(read(VEHICLE_PLUG_KEY,{}),profile,$("vehicle-plug-manual").value);if(!save(VEHICLE_PLUG_KEY,next))throw Error("Could not save vehicle plug.");}catch(err){toast(err.message);return;}
  }
  const updated=chargeProfile(),chosenConnector=$("station-filter-connector").value;
- stationFilters={network:$("station-filter-network").value,connector:updated.plugs.includes(chosenConnector)?chosenConnector:"",activity:$("station-filter-activity").value};
- stationActivityRecords=new Map();activityRequest=null;activityCheckedAt=0;activityScope="";
+ stationFilters={network:$("station-filter-network").value,connector:updated.plugs.includes(chosenConnector)?chosenConnector:"",activity:""};
  if(!layerVisibility.charge){layerVisibility.charge=true;$("show-charging").setAttribute("aria-pressed","true");}
  stationFilterDialog.close();selectedPort=null;selectedSlot=null;renderStationResults();renderAlternative();if(selected)renderDetails();
  if(!updated.plugs.length)toast("Confirm your exact vehicle plug to show compatible charging stations.");
- else if(!stationFilters.activity)toast(filteredStations().length+" matching charging stations");
- else toast("Checking reported charging activity…");
+ else toast(filteredStations().length+" matching charging stations");
 };
+function closeNearMe(){
+ $("near-me-panel").hidden=true;$("near-me-toggle").setAttribute("aria-expanded","false");
+}
+function renderNearMe(visible=filteredStations()){
+ const panel=$("near-me-panel");if(panel.hidden)return;
+ const list=$("near-me-list"),nearby=nearestChargingStations(visible,origin),priorScroll=list.scrollTop;
+ const locationLabel=origin.actual?(origin.stale?"Last known GPS location":"Current "+(origin.accuracy>100?"approximate ":"")+"GPS location"):"Selected area: "+origin.name+" (GPS unavailable)";
+ $("near-me-location").textContent=locationLabel+" · Straight-line distance";
+ $("near-me-gps").hidden=origin.actual&&!origin.stale;
+ list.replaceChildren();
+ for(const s of nearby){
+  const row=e("button",null,"near-me-row");row.type="button";
+  const icon=e("span",null,"near-me-row-icon");icon.innerHTML=CHARGER_PIN_SVG;
+  row.append(icon,e("strong",s.name||"Listed charging station"),e("span",s.distanceKm.toFixed(1)+" km","near-me-distance"));
+  row.onclick=()=>{closeNearMe();if(!layerVisibility.charge){layerVisibility.charge=true;$("show-charging").setAttribute("aria-pressed","true");}openStation(s);};list.append(row);
+ }
+ if(!nearby.length)list.append(e("p",chargeProfile().plugs.length?"No listed charging stations match your current filters within 25 km.":"Confirm your vehicle plug in Filters to find nearby compatible chargers.","near-me-empty"));
+ $("near-me-count").textContent=nearby.length+" matching listed station"+(nearby.length===1?"":"s");list.scrollTop=priorScroll;
+}
+$("near-me-toggle").onclick=()=>{const panel=$("near-me-panel");if(!panel.hidden){closeNearMe();return;}panel.hidden=false;$("near-me-toggle").setAttribute("aria-expanded","true");renderNearMe();};
+$("near-me-close").onclick=()=>{closeNearMe();$("near-me-toggle").focus();};
+$("near-me-gps").onclick=()=>{if(!trackingWanted||watchId===null)requestLocation();};
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("near-me-panel").hidden){closeNearMe();$("near-me-toggle").focus();}});
 function renderResults(){
  const q=$("station-search").value.trim().toLowerCase();renderStationResults(q);renderCareMarkers(q);
 }
@@ -170,7 +177,7 @@ function updateVehicleLabel(){
  $("vehicle-label").textContent=profile?(profile.brand+(profile.model?" "+profile.model:"")):"My EV";
  $("vehicle-edit").title=profile?VEHICLES[profile.type].label+" · "+profile.brand+" (change vehicle)":"Set vehicle profile";
 }
-populateTypes();populateBrands("");updateVehicleLabel();$("repair-legend-icon").innerHTML=WRENCH_SVG;
+populateTypes();populateBrands("");updateVehicleLabel();$("repair-legend-icon").innerHTML=WRENCH_SVG;$("charge-legend-icon").innerHTML=CHARGER_PIN_SVG;$("service-legend-icon").innerHTML=SERVICE_PIN_SVG;
 $("vehicle-edit").onclick=()=>launchOnboarding(true);
 $("vehicle-type").onchange=()=>populateBrands($("vehicle-type").value);
 $("vehicle-brand").onchange=()=>setOtherBrand();
@@ -204,8 +211,8 @@ function renderCareMarkers(q=""){
  for(const p of careNearby){
   if(!layerVisibility[p.kind]||(q&&![p.name,p.address,p.brand,...p.jobs].some(x=>String(x||"").toLowerCase().includes(q))))continue;
   const active=selectedCare?.id===p.id;
-  const cls=p.kind==="service"?"care-map-dot":"care-wrench";
-  const html='<div class="'+cls+(active?" selected":"")+'">'+(p.kind==="repair"?WRENCH_SVG:"")+'</div>';
+  const cls=p.kind==="service"?"care-map-dot service-pictogram":"care-wrench";
+  const html='<div class="'+cls+(active?" selected":"")+'">'+(p.kind==="repair"?WRENCH_SVG:SERVICE_PIN_SVG)+'</div>';
   const label=(p.kind==="service"?"Service centre: ":"Basic repair: ")+p.name;
   const marker=L.marker([p.lat,p.lon],{icon:L.divIcon({className:"care-pin",html,iconSize:[34,34],iconAnchor:[17,17]}),title:label,zIndexOffset:active?600:50}).addTo(careLayer);
   marker.getElement()?.setAttribute("aria-label",label);
@@ -231,7 +238,7 @@ async function refreshCare(){
 }
 function careDistance(p){return p.distanceKm.toFixed(1)+" km from your location (straight-line)";}
 function openCare(p){
- closePanel();following=false;selectedCare=p;$("detail-panel").hidden=false;$("detail-panel").scrollTop=0;
+ closeNearMe();closePanel();following=false;selectedCare=p;$("detail-panel").hidden=false;$("detail-panel").scrollTop=0;
  if(map){map.setView([p.lat,p.lon],Math.max(13,map.getZoom()));if(innerWidth>700)map.panBy([135,0],{animate:false});}
  renderCareDetails();renderResults();
 }
@@ -346,7 +353,7 @@ function renderCareDetails(){
 }
 async function fetchStations({recenter=true,preserve=false}={}){ const lookup={lat:origin.lat,lon:origin.lon};lastSearchOrigin=lookup;lastSearchAt=Date.now();
  const run=++seq;$("map-status").textContent="Finding mapped chargers…";$("location-status").textContent=origin.actual?"Using your current location":origin.name+" · city reference point";
- if(!preserve){closePanel();positions=[];markerLayer?.clearLayers();routeLayer?.clearLayers();}if(recenter)map?.setView([origin.lat,origin.lon],Math.max(13,map.getZoom()));renderOrigin();
+ if(!preserve){closePanel();positions=[];markerLayer?.clearLayers();routeLayer?.clearLayers();if(!$("near-me-panel").hidden)renderNearMe([]);}if(recenter)map?.setView([origin.lat,origin.lon],Math.max(13,map.getZoom()));renderOrigin();
  try{
  const request=fetch(`/api/stations?lat=${lookup.lat}&lon=${lookup.lon}&radius=25000`);void refreshCare();
  const r=await request;const d=await r.json();if(!r.ok)throw Error(d.error||"Stations unavailable");if(run!==seq)return;
@@ -420,7 +427,7 @@ function renderAlternative(){
  $("alternative-distance").textContent=alt.distanceKm.toFixed(1)+" km from you · "+(extra>=0?"+"+extra.toFixed(1)+" km farther":Math.abs(extra).toFixed(1)+" km closer")+" (straight-line)";
  island.onclick=()=>openStation(alt);
 }
-function openStation(station){selectedCare=null;following=false;selected=station;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=false;$("detail-panel").scrollTop=0;routeLayer?.clearLayers();if(map){const width=innerWidth>700?400:0;map.setView([station.lat,station.lon],Math.max(13,map.getZoom()));if(width)map.panBy([width/3,0],{animate:false});}renderDetails();renderResults();renderAlternative();}
+function openStation(station){closeNearMe();selectedCare=null;following=false;selected=station;selectedPort=null;selectedSlot=null;$("detail-panel").hidden=false;$("detail-panel").scrollTop=0;routeLayer?.clearLayers();if(map){const width=innerWidth>700?400:0;map.setView([station.lat,station.lon],Math.max(13,map.getZoom()));if(width)map.panBy([width/3,0],{animate:false});}renderDetails();renderResults();renderAlternative();}
 function renderDetails(){
  const s=selected;if(!s)return;
  const box=$("detail-content");box.replaceChildren();
@@ -546,8 +553,8 @@ setInterval(()=>{if(positions.length){renderResults();if(selected&&!selectedSlot
 },60000);
 
 // Update history labels and poll the authorized station feed while visible.
-setInterval(()=>{refreshVisibleStationActivity();if(stationFilters.activity)void refreshActivityFilter();},15000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){refreshVisibleStationActivity();if(stationFilters.activity)void refreshActivityFilter();}});
+setInterval(()=>refreshVisibleStationActivity(),15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshVisibleStationActivity();});
 
 // EVFlow fullscreen navigation, lazy feature modules and device-local records.
 let activeView=null,lastTrigger=null;
