@@ -33,17 +33,19 @@ test('browser Back is scoped to the owner and internal tab history uses the same
  assert.match(source,/openCareMap:kind=>\{closeView\(\);closePanel\(\);setCareLayers\(kind\);\}/);
 });
 
-test('feature hub keeps core tasks primary and moves showcase and marketplace to secondary navigation',async()=>{
- const slice=source.slice(source.indexOf('function featureBlock('),source.indexOf('async function renderShowcase('));
+
+test('feature hub displays Explore EVs as a peer with inline 3D and news; Profile retains its own 3D view',async()=>{
+ const slice=source.slice(source.indexOf('function featureBlock('),source.indexOf('async function showFeature('));
  class N{constructor(tag,text,cls){this.tag=tag;this.textContent=text;this.className=cls;this.children=[];}append(...x){this.children.push(...x);}setAttribute(){}}
- const calls=[],node=new N('section'),context=vm.createContext({e:(tag,text,cls)=>new N(tag,text,cls),profile:{type:'car'},showFeature:name=>calls.push(name),node});
- vm.runInContext(slice,context);
- await vm.runInContext('renderMenu({node})',context);
- const primary=node.children.find(x=>x.className==='evflow-feature-grid');
- const secondary=node.children.find(x=>x.className==='evflow-secondary-nav').children.find(x=>x.className==='evflow-secondary-grid');
- assert.deepEqual(primary.children.map(x=>x.children[1].textContent),['Planning trip','Bookings','Facilities','EV Care','Commercial Drivers']);
- assert.deepEqual(secondary.children.map(x=>x.children[1].textContent),['Explore EVs','3D vehicle showcase','EV News']);
- secondary.children.forEach(b=>b.onclick());
- assert.deepEqual(calls,['explore','showcase','news']);
- assert.match(source,/if\(name==="showcase"\)\{await renderShowcase\(frame\);return;\}/);
+ const calls=[],node=new N('section'),frame={node};let cleaned=0;
+ const context=vm.createContext({e:(tag,text,cls)=>new N(tag,text,cls),profile:{type:'car'},showFeature:name=>calls.push(name),frame,loadClientModule:async name=>name==='vehicle-visual.mjs'?{renderVehicleVisual:(target,profile,options)=>{assert.equal(options.mode,'features');target.append(new N('div','3D showcase'));return ()=>cleaned++;},renderFeatureStory:target=>{target.append(new N('div','Feature story'));return ()=>cleaned++;}}:{renderNewsPreview:target=>target.append(new N('div','EV news'))}});
+ // VM script cannot use import.meta; replace only the base URL in the isolated fixture.
+ vm.runInContext(slice.replaceAll('import.meta.url','"https://example.test/app.js"'),context);
+ await vm.runInContext('renderMenu(frame)',context);
+ const primary=node.children.find(x=>x.className==='evflow-feature-grid'),labels=primary.children.map(x=>x.children[1].textContent);
+ assert.deepEqual(labels,['Planning trip','Bookings','Facilities','EV Care','Explore EVs','Commercial Drivers']);
+ primary.children[4].onclick();assert.deepEqual(calls,['explore']);
+ const sections=node.children.filter(x=>x.tag==='section');assert.deepEqual(sections.map(x=>x.children[0].textContent),['3D showcase','EV news','Feature story']);
+ frame.cleanup();assert.equal(cleaned,2);
+ assert.match(readFileSync(new URL('../public/profile.mjs',import.meta.url),'utf8'),/cleanScene=renderVehicleVisual\(page,profile,\{mode:"profile"\}\)/);
 });

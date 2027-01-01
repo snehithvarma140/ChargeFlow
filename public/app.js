@@ -475,7 +475,7 @@ let navigationReturning=false;
 const ownerState=()=>({...(history.state||{}),evflowOwner:{id:ownerNavId,depth:viewFrames.length,local:viewFrames.at(-1)?.localDepth||0}});
 function syncOwnerBase(){if(history.state?.evflowOwner?.id!==ownerNavId||history.state?.evflowOwner?.depth!==0)history.replaceState({...history.state,evflowOwner:{id:ownerNavId,depth:0}},'');}
 
-const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",care:"EV Care",commercial:"Commercial Drivers",explore:"Explore EVs","market-management":"Rent & sale management","charging-plan":"Charging plan",experience:"Experience rankings",news:"EV News",showcase:"Vehicle showcase"};
+const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",care:"EV Care",commercial:"Commercial Drivers",explore:"Explore EVs","market-management":"Rent & sale management","charging-plan":"Charging plan",experience:"Experience rankings",news:"EV News"};
 const view=$("evflow-view"),viewContent=$("evflow-content"),mapApp=document.querySelector(".map-app");
 function disposeFrame(frame){if(!frame)return;frame.disposed=true;try{frame.cleanup?.();}catch{}frame.node.remove();}
 // Retain each previous feature's actual DOM, inputs and scroll offset until it
@@ -563,17 +563,7 @@ function featureBlock(name,title,desc,icon){const b=e("button",null,"evflow-feat
 async function renderMenu(frame){
  const viewContent=frame.node;
  viewContent.append(e("p","EV NETWORK","evflow-kicker"),e("h1","Your EV, beyond the map.","evflow-title"),e("p","One place to plan, charge, maintain and get help for your electric vehicle.","evflow-intro"));
- const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charging timers and receipts.","▤"),featureBlock("facilities","Facilities","Explore listed hub amenities and booking options.","▧"),featureBlock("care","EV Care","Service, battery care, parts and parking.","✚"));if(profile&&["car","bike","auto"].includes(profile.type))grid.append(featureBlock("commercial","Commercial Drivers","Pickup areas and nearby charging stops.","◷"));viewContent.append(grid);
- const secondary=e("section",null,"evflow-secondary-nav");secondary.setAttribute("aria-label","More to explore");
- secondary.append(e("h2","More to explore","evflow-section-title"));
- const links=e("div",null,"evflow-secondary-grid");
- links.append(featureBlock("explore","Explore EVs","Vehicles, spare parts and rest cubes.","◇"),featureBlock("showcase","3D vehicle showcase","Explore the systems inside an EV.","▱"),featureBlock("news","EV News","New vehicles, charging and industry updates.","▤"));
- secondary.append(links);viewContent.append(secondary);
- viewContent.append(e("p","Networkwide live availability, real reservations, vehicle connections and payments require operator and OEM integrations.","evflow-secondary-note"));
-}
-async function renderShowcase(frame){
- const viewContent=frame.node;
- viewContent.append(e("p","VEHICLE SHOWCASE","evflow-kicker"),e("h1","Explore your electric vehicle","evflow-title"),e("p","Interactive reference model and example component health. Not a scan of your vehicle.","evflow-intro"));
+ const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charging timers and receipts.","▤"),featureBlock("facilities","Facilities","Explore listed hub amenities and booking options.","▧"),featureBlock("care","EV Care","Service, battery care, parts and parking.","✚"),featureBlock("explore","Explore EVs","Buy, second-hand, rent, sell and explore parts.","◇"));if(profile&&["car","bike","auto"].includes(profile.type))grid.append(featureBlock("commercial","Commercial Drivers","Pickup areas and nearby charging stops.","◷"));viewContent.append(grid);
  const visual=e("section");viewContent.append(visual);
  const module=await loadClientModule("vehicle-visual.mjs",{baseUrl:import.meta.url});if(frame.disposed)return;
  const cleanVehicle=module.renderVehicleVisual(visual,profile,{mode:"features"});
@@ -582,8 +572,8 @@ async function renderShowcase(frame){
  const cleanStory=module.renderFeatureStory?.(story,profile,{openFeature:showFeature});
  frame.cleanup=()=>{cleanVehicle?.();if(typeof cleanStory==="function")cleanStory();};
  try{const news=await loadClientModule("news.mjs",{baseUrl:import.meta.url});if(frame.disposed)return;news.renderNewsPreview(newsPreview,{showFeature});}catch{if(frame.disposed)return;const open=e("button","Explore EV News →","ev-news-action");open.type="button";open.onclick=()=>showFeature("news");newsPreview.append(open);}
+ viewContent.append(e("p","Networkwide live availability, real reservations, vehicle connections and payments require operator and OEM integrations.","evflow-secondary-note"));
 }
-
 async function showFeature(name,meta={}){
  if(!featureNames[name]||operatorActive)return;
  if(navigationReturning)return;
@@ -599,7 +589,6 @@ async function showFeature(name,meta={}){
  const viewContent=frame.node;
  try{
   if(name==="features"){await renderMenu(frame);return;}
-  if(name==="showcase"){await renderShowcase(frame);return;}
   viewContent.append(e("p","Loading "+featureNames[name]+"…","evflow-loading"));
   let module,renderer;
   if(name==="profile"){module=await loadClientModule("profile.mjs",{baseUrl:import.meta.url});renderer=module.renderProfile;}
