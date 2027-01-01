@@ -215,18 +215,17 @@ html[data-theme="light"] .station-marker.station-pictogram{background:linear-gra
 html[data-theme="light"] .care-map-dot.service-pictogram{background:linear-gradient(145deg,#197dc4,#145895);border-color:#edf8ff;box-shadow:0 2px 8px #174a7155}
 .map-type-legend{display:block;width:16px;height:16px;flex:none}.map-type-legend svg{display:block;width:100%;height:100%}.map-type-legend.charge{color:#49eaa0}.map-type-legend.service{color:#5daeff}
 html[data-theme="light"] .map-type-legend.charge{color:#08794b}html[data-theme="light"] .map-type-legend.service{color:#1767a7}
-.near-me-toggle{position:absolute;left:18px;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:490;display:flex;align-items:center;gap:8px;padding:12px 16px;min-height:44px;border-radius:14px;background:#087849;color:#fff;border:1px solid #a4e7bd;box-shadow:0 5px 18px #073b2760;font-size:14px}
-.near-me-toggle svg{width:20px;height:20px;flex:none}.near-me-toggle:hover{background:#096a42}
-.near-me-panel{position:absolute;left:18px;bottom:calc(121px + env(safe-area-inset-bottom,0px));z-index:495;width:min(364px,calc(100vw - 36px));max-height: min(470px,50dvh);display:flex;flex-direction:column;overflow:hidden;border:1px solid #8bc5a4;border-radius:17px;background:#102e23;color:#edfdf5;box-shadow:0 10px 32px #0a342b50}
-.near-me-panel[hidden]{display:none!important}
-.near-me-head{display:flex;align-items:center;justify-content:space-between;padding:10px 15px;background:#087849;color:white}.near-me-head h2{margin:0;font-size:19px;letter-spacing:-.4px}
-.near-me-head button{color:white;background:none;border:0;font-size:26px;line-height:1;width:36px;height:36px;border-radius:8px}.near-me-head button:hover{background:#ffffff25}
-.near-me-meta{display:flex;align-items:center;gap:9px;padding:10px 13px 4px}.near-me-meta p{font-size:11px;line-height:1.45;margin:0;flex:1;color:#b9e0c9}
-.near-me-meta button{font-size:11px;border:1px solid #6bba95;background:#1e5f43;color:#fff;border-radius:7px;padding:6px 9px;flex:none}.near-me-meta button[hidden]{display:none}
-.near-me-count{margin:2px 13px 7px;font-size:11px;color:#b9e0c9}.near-me-list{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 8px 8px}
-.near-me-row{display:grid;width:100%;grid-template-columns:30px minmax(0,1fr) auto;gap:9px;align-items:center;text-align:left;background:#ffffff0d;color:inherit;border:1px solid #ffffff19;border-radius:10px;padding:9px 8px;margin:5px 0;min-height:48px}
-.near-me-row:hover{background:#237b4e55}.near-me-row strong{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
-.near-me-row-icon{width:28px;height:28px;border-radius:8px;background:#087849;color:white;padding:3px}.near-me-row-icon svg{width:100%;height:100%}.near-me-distance{font-size:13px;font-weight:800;color:#91f2b4;white-space:nowrap}
-.near-me-empty{padding:10px;font-size:12px;line-height:1.4;color:#d2ebdd}
-html[data-theme="light"] .near-me-panel{background:#f6fff8;color:#15392a}html[data-theme="light"] .near-me-meta p,html[data-theme="light"] .near-me-count,html[data-theme="light"] .near-me-empty{color:#3c6150}html[data-theme="light"] .near-me-distance{color:#087849}html[data-theme="light"] .near-me-row{background:white;border-color:#d1e7d8}html[data-theme="light"] .near-me-row:hover{background:#e5f7e9}
-@media(max-width:700px){.near-me-toggle{left:10px;bottom:calc(62px + env(safe-area-inset-bottom,0px));padding:11px 14px}.near-me-panel{left:8px;width:calc(100vw - 16px);bottom:calc(115px + env(safe-area-inset-bottom,0px));max-height:43dvh}.map-app:has(#detail-panel:not([hidden])) .near-me-toggle,.map-app:has(#detail-panel:not([hidden])) .near-me-panel{display:none!important}}
+/* Always-visible top-right glass list, aligned immediately under the toolbar. */
+.near-me-panel{position:absolute;top:104px;right:18px;z-index:495;width:min(365px,calc(100vw - 36px));max-height:min(432px,calc(100dvh - 152px));display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;border:1px solid #6ee8aa85;border-radius:22px;background:linear-gradient(145deg,rgba(18,75,48,.92),rgba(10,35,28,.88));color:#ebfff2;box-shadow:0 0 28px #37dc8c4a,0 9px 35px #063e2f70,inset 0 1px 0 #b3f8cd44;backdrop-filter:blur(15px) saturate(135%);-webkit-backdrop-filter:blur(15px) saturate(135%)}
+.near-me-head{padding:16px 18px 10px;flex:none;border-bottom:1px solid #91e2b633}.near-me-head h2{margin:0;font-size:22px;letter-spacing:-.6px;line-height:1.16;font-weight:800}.near-me-head p{margin:5px 0 0;color:#b9e6ca;font-size:10px;line-height:1.4}
+.near-me-list{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 18px 9px}
+.near-me-row{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;gap:13px;align-items:center;text-align:left;background:transparent;color:inherit;border:0;border-bottom:1px solid #adddb52e;border-radius:0;padding:11px 0;min-height:41px}
+.near-me-row:last-child{border-bottom:0}.near-me-row:hover{background:#ffffff18}.near-me-row strong{font-size:13px;font-weight:650;line-height:1.35;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.near-me-distance{font-size:12px;font-weight:750;color:#a8ffd0;white-space:nowrap;font-variant-numeric:tabular-nums}.near-me-empty{padding:8px 0;font-size:12px;line-height:1.4;color:#d2ebdd}
+html[data-theme="light"] .near-me-panel{background:linear-gradient(145deg,rgba(240,255,245,.94),rgba(214,246,225,.92));border-color:#54ac7b;color:#143b2a;box-shadow:0 0 28px #2bb96448,0 8px 27px #255b3640,inset 0 1px 0 #fff}
+html[data-theme="light"] .near-me-head{border-color:#8fbca54d}html[data-theme="light"] .near-me-head p,html[data-theme="light"] .near-me-empty{color:#426854}
+html[data-theme="light"] .near-me-row{border-color:#7eb89536}html[data-theme="light"] .near-me-row:hover{background:#8dceaa37}html[data-theme="light"] .near-me-distance{color:#077348}
+.map-app:has(#detail-panel:not([hidden])) .near-me-panel{display:none!important}
+@media(max-width:1000px) and (min-width:701px){.near-me-panel{width:min(325px,calc(100vw - 36px));top:98px}}
+@media(max-width:700px){.near-me-panel{top:181px;right:8px;width:min(305px,calc(100vw - 64px));max-height:min(310px,39dvh);border-radius:17px}.near-me-head{padding:12px 12px 7px}.near-me-head h2{font-size:19px}.near-me-head p{font-size:9px}.near-me-list{padding:0 12px 6px}.near-me-row{min-height:36px;padding:8px 0;gap:8px}.near-me-row strong{font-size:11px}.near-me-distance{font-size:11px}}
+@media(max-height:500px){.near-me-panel{max-height:calc(100dvh - 200px);min-height:80px}}

@@ -52,12 +52,10 @@
 </div>
 <div class="map-controls glass"><button id="zoom-in" aria-label="Zoom map in">+</button><button id="zoom-out" aria-label="Zoom map out">−</button><button id="recenter" aria-label="Center map on your location" title="Center on your location">◎</button></div>
 
-<button type="button" class="near-me-toggle" id="near-me-toggle" aria-expanded="false" aria-controls="near-me-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.3"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22"/></svg><strong>Near Me</strong></button>
-<section id="near-me-panel" class="near-me-panel" aria-labelledby="near-me-heading" hidden>
- <div class="near-me-head"><h2 id="near-me-heading">Near Me</h2><button type="button" id="near-me-close" aria-label="Close nearby stations">×</button></div>
- <div class="near-me-meta"><p id="near-me-location"></p><button type="button" id="near-me-gps">Use GPS</button></div>
- <p id="near-me-count" class="near-me-count" role="status"></p>
- <div id="near-me-list" class="near-me-list"></div>
+<section id="near-me-panel" class="near-me-panel" aria-labelledby="near-me-heading">
+ <div class="near-me-head"><h2 id="near-me-heading">Near Me</h2><p id="near-me-location">Finding nearby stations…</p></div>
+ <p id="near-me-count" class="sr-only" role="status"></p>
+ <div id="near-me-list" class="near-me-list"><p class="near-me-empty">Finding nearby charging stations…</p></div>
 </section>
 <section id="detail-panel" class="detail-panel glass" aria-label="Station details" hidden>
 <div class="panel-handle" aria-hidden="true"></div><div class="panel-header"><span class="eyebrow" id="detail-label">CHARGING STATION</span><button id="close-panel" aria-label="Close station details" class="close">×</button></div><div id="detail-content" aria-live="polite"></div>
