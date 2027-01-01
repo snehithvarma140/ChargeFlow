@@ -127,19 +127,20 @@ $("station-filter-form").onsubmit=event=>{
  else toast(filteredStations().length+" matching charging stations");
 };
 function renderNearMe(visible=filteredStations()){
- const list=$("near-me-list"),nearby=nearestChargingStations(visible,origin),priorScroll=list.scrollTop;
- // The compact list displays the public station name, not its address field.
+ const content=$("near-me-station"),s=nearestChargingStations(visible,origin)[0];
  const locationLabel=origin.actual?(origin.stale?"Last known GPS":origin.accuracy>100?"Approximate GPS":"Current GPS"):origin.name+" reference";
- $("near-me-location").textContent=locationLabel+" · Straight-line distance";
- list.replaceChildren();
- for(const s of nearby){
+ const heading=$("near-me-location");
+ heading.textContent=origin.actual&&!origin.stale&&!(origin.accuracy>100)?"":locationLabel;
+ heading.hidden=!heading.textContent;
+ content.replaceChildren();
+ if(s){
   const row=e("button",null,"near-me-row");row.type="button";
   const shortName=String(s.name||"Listed charging station").split(",")[0].trim();
   row.append(e("strong",shortName||"Listed charging station"),e("span",s.distanceKm.toFixed(1)+" km","near-me-distance"));
-  row.onclick=()=>{if(!layerVisibility.charge){layerVisibility.charge=true;$("show-charging").setAttribute("aria-pressed","true");}openStation(s);};list.append(row);
- }
- if(!nearby.length)list.append(e("p",chargeProfile().plugs.length?"No matching chargers within 25 km.":"Confirm your vehicle plug in Filters.","near-me-empty"));
- $("near-me-count").textContent=nearby.length+" matching listed station"+(nearby.length===1?"":"s");list.scrollTop=priorScroll;
+  row.title=locationLabel+" · Straight-line distance";
+  row.onclick=()=>{if(!layerVisibility.charge){layerVisibility.charge=true;$("show-charging").setAttribute("aria-pressed","true");}openStation(s);};content.append(row);
+ }else content.append(e("p",chargeProfile().plugs.length?"No matching chargers within 25 km.":"Confirm your vehicle plug in Filters.","near-me-empty"));
+ $("near-me-count").textContent=s?"Nearest matching listed station: "+s.name+", "+s.distanceKm.toFixed(1)+" km straight-line from "+locationLabel:"No matching listed charging station";
 }
 function renderResults(){
  const q=$("station-search").value.trim().toLowerCase();renderStationResults(q);renderCareMarkers(q);
