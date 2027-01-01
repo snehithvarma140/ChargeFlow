@@ -39,7 +39,7 @@
 <header class="topbar glass">
 <div class="brand" aria-label="EVFlow"><span class="brand-icon">ϟ</span><div class="brand-word">EV<span>Flow</span><small>EV NETWORK</small></div></div>
 <div class="header-controls"><label class="search"><span>⌕</span><input id="station-search" placeholder="Search nearby places" aria-label="Search charging stations and EV care"></label>
-<select id="city" aria-label="Current area or select a city"><option value="__live">Locating…</option></select></div>
+<select id="city" aria-label="Current area or select a city"><option value="__live">Locating…</option></select><button id="station-filter-open" type="button" class="btn clear station-filter-button" aria-label="Filter charging stations" title="Filter charging stations"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg><span id="station-filter-count"></span></button></div>
 <div class="top-right"><button class="btn clear menu-toggle" id="features-open" type="button" aria-label="Open EVFlow features" title="Features"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button id="profile-open" type="button" class="btn clear profile-toggle" aria-label="Open your EVFlow profile" title="Profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></button><button id="install-app" class="btn clear" hidden aria-label="Install EVFlow">↓ Install</button></div>
 </header>
 <div class="sr-only" role="status" aria-live="polite"><span id="map-status">Finding chargers…</span><span id="location-status">Allow location access or select a city.</span></div>
@@ -56,6 +56,18 @@
 <div class="panel-handle" aria-hidden="true"></div><div class="panel-header"><span class="eyebrow" id="detail-label">CHARGING STATION</span><button id="close-panel" aria-label="Close station details" class="close">×</button></div><div id="detail-content" aria-live="polite"></div>
 </section>
 
+<dialog id="station-filter-dialog" class="vehicle-dialog glass" aria-labelledby="station-filter-heading">
+ <form id="station-filter-form">
+  <div class="vehicle-head"><span class="eyebrow">EVFLOW · EV NETWORK</span><button type="button" id="station-filter-close" class="close" aria-label="Close charging station filters">×</button></div>
+  <h2 id="station-filter-heading">Filter charging stations</h2>
+  <p id="station-filter-summary" class="muted"></p>
+  <label for="station-filter-network">Charging network</label><select id="station-filter-network"><option value="">All networks</option></select>
+  <label for="station-filter-connector">Connector type</label><select id="station-filter-connector"><option value="">All connectors</option></select>
+  <label for="station-filter-activity">Recent charging activity</label><select id="station-filter-activity"><option value="">Any activity</option><option value="recent">Last used within 1 hour</option><option value="older">Last used 1 hour or more ago</option><option value="none">No recent activity (operator confirmed)</option><option value="unknown">Usage data unavailable</option></select>
+  <p class="muted">Filters use published connectors and reported activity, not real-time availability. Unverified stations are never assumed free.</p>
+  <button type="submit" class="btn primary wide">Apply filters</button><button type="button" class="btn clear wide" id="station-filter-reset">Reset filters</button>
+ </form>
+</dialog>
 <dialog id="vehicle-dialog" class="vehicle-dialog glass" aria-labelledby="vehicle-title">
  <form id="vehicle-form">
   <div class="vehicle-head"><span class="eyebrow">EVFLOW · EV CARE</span><button type="button" id="vehicle-cancel" class="close" aria-label="Close vehicle selector" hidden>×</button></div>

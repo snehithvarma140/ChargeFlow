@@ -179,3 +179,20 @@ html[data-theme="light"] .appointment-form input,html[data-theme="light"] .appoi
 
 /* Appears only if the current web/PWA document is older than the deployed build. */
 #cf-update-available{position:fixed;z-index:1900;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:calc(100vw - 36px);background:#166c46;color:white;border:1px solid #a9f5c2;border-radius:999px;padding:12px 20px;font:600 14px system-ui,sans-serif;box-shadow:0 6px 24px #123b3050;cursor:pointer}#cf-update-available:focus-visible{outline:3px solid #9affb5;outline-offset:3px}
+
+/* Recency uses its own time-based palette, never the green/free or red/busy bay styles. */
+.station-activity-indicator{display:grid;grid-template-columns:1fr;gap:4px;padding:11px 12px;margin:10px 0;border:1px solid var(--edge);border-radius:12px;background:#77998c12;color:var(--text);line-height:1.35;overflow-wrap:anywhere}
+.station-activity-label{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.015em}
+.station-activity-value{display:flex;align-items:center;gap:7px;font-weight:750;font-size:14px}
+.station-activity-value::before{content:"";width:9px;height:9px;border-radius:50%;flex:none;background:#86959d}
+.station-activity-indicator[data-tone=recent] .station-activity-value::before{background:#63afff}
+.station-activity-indicator[data-tone=older] .station-activity-value::before{background:#c99a4d}
+.station-activity-indicator[data-tone=old] .station-activity-value::before{background:#86959d}
+.station-activity-source,.station-activity-note{font-size:11px;color:var(--muted);line-height:1.4}
+.station-activity-note{border-top:1px solid var(--edge);padding-top:5px;margin-top:3px}
+
+.station-filter-button{display:flex;justify-content:center;align-items:center;position:relative;padding:8px!important;min-width:40px;min-height:40px;flex:none}
+.station-filter-button svg{width:21px;height:21px}
+.station-filter-button[data-active=true]{border-color:var(--blue);background:#63afff25}
+#station-filter-count:not(:empty){display:grid;place-items:center;position:absolute;right:-3px;top:-4px;font-size:10px;font-weight:750;min-width:17px;height:17px;border-radius:50%;background:var(--blue);color:var(--night);border:1px solid var(--night)}
+@media(max-width:700px){.station-filter-button{min-width:36px;min-height:36px;padding:7px!important}.station-filter-button svg{width:18px;height:18px}.header-controls #city{max-width:105px}}

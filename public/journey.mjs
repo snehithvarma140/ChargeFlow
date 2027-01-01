@@ -1,3 +1,4 @@
+import {createStationActivityIndicator} from "./station-activity.mjs";
 import {renderFacilityShowcase,FACILITY_KEY,cancelFacilityVisit} from "./facility-showcase.mjs";
 import {bookingState,createSession,sessionConsumption,stopDemoSession,commercialSuggestions,rankByExperience,reviewScore} from "./flow-tools.mjs";
 import {makeWalletButton,renderWallet,renderSwaps,currentWallet,performWalletPayment,performOnlinePayment,withBookingLock} from "./booking-extras.mjs";
@@ -61,7 +62,7 @@ export function renderBookings(container,ctx,selection={}){
    const details=e("div",null,"evflow-booking-details");
    details.append(bookingRow("Charging point",b.portName||"Port"),bookingRow("Reserved for",fmt(b.from)+" – "+clockTime(b.to)+" IST"));
    if(Number.isFinite(b.tariff))details.append(bookingRow("Sample tariff · unverified",money(b.tariff)+"/kWh"));
-   c.append(details,demoSteps(state));
+   c.append(details);if(state==="reserved"||state==="charging")c.append(createStationActivityIndicator(b.stationId));c.append(demoSteps(state));
    if(state==="reserved"){
     const confirmed=e("section",null,"evflow-checkout-panel");confirmed.append(e("h3","Your sample slot is reserved"),e("p","One-minute accelerated charging simulation · 12 kWh target."),e("p","Local demo only: no actual reservation or charger control.","evflow-action-notice"));
     confirmed.append(group(action("Start simulation",()=>{try{if(!ctx.changeBooking(b,createSession(b,12,1,Date.now())))return;ctx.toast("Charging simulation started.");render();}catch(err){ctx.toast(err.message);}},true),action("Cancel reservation",()=>{ctx.changeBooking(b,null);render();})));c.append(confirmed);
