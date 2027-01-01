@@ -1,3 +1,4 @@
+import {PLUG_LABELS} from "./vehicle-plugs.mjs";
 import {planTypes} from "./charging-plan.mjs";
 import {commercialSuggestions} from "./flow-tools.mjs";
 import {priorityTileLayer,distanceKm} from "./ev.mjs";
@@ -123,7 +124,7 @@ export function renderCommercialDrivers(container,ctx){
  const type=ctx.getProfile?.()?.type;
  container.append(node("p","EVFLOW · COMMERCIAL","evflow-kicker"),node("h1","Commercial Drivers","evflow-title"),node("p","Plan charging around your taxi, auto or delivery shifts. Earn when ready.","evflow-intro"));
  if(!planTypes.includes(type)){container.append(section("Driver workspace unavailable","The commercial driver demo is currently for cars, bikes and autos."));return;}
- const stations=ctx.getStations?.()??[];let pickedLocation=null,notifySelection=()=>{};
+ const spec=ctx.getChargeProfile?.();const stations=ctx.getCompatibleStations?.()??ctx.getStations?.()??[];let pickedLocation=null,notifySelection=()=>{};
  const cleanMap=renderDriverMap(container,ctx,stations,p=>{pickedLocation=p;notifySelection();});
  const match=section("Find charging during your break","Compare listed nearby stations using your expected wait, usable range and connector. Select a pickup vicinity or keep the current map area. Availability and compatibility must be confirmed with the operator.");
  const matchFields=node("div",null,"evop-fields");
@@ -131,7 +132,7 @@ export function renderCommercialDrivers(container,ctx){
  const [waitWrap,waitTime]=field("Expected waiting break (minutes)",45,5,720,1);
  const [chargeWrap,chargeDuration]=field("Charging time needed (minutes)",30,0,720,1);
  const connectorWrap=node("label","Vehicle connector","evflow-field"),connector=node("select");
- for(const [value,label] of [["any","Not sure (verify before travel)"],["CCS2","CCS2"],["Type 2","Type 2"],["LEV DC","LEV DC"],["Bharat AC001","Bharat AC001"],["Bharat DC001","Bharat DC001"],["CHAdeMO","CHAdeMO"]]){
+ for(const [value,label] of (spec?spec.plugs.length?spec.plugs.map(p=>[p,PLUG_LABELS[p]]):[["","Confirm your vehicle plug on map"]]:[["any","Not sure (verify before travel)"],["CCS2","CCS2"],["Type 2","Type 2"],["LEV DC","LEV DC"],["Bharat AC001","Bharat AC001"],["Bharat DC001","Bharat DC001"],["CHAdeMO","CHAdeMO"]])){
   const opt=node("option",label);opt.value=value;connector.append(opt);
  }
  connectorWrap.append(connector);
@@ -145,6 +146,7 @@ export function renderCommercialDrivers(container,ctx){
  const matchActions=node("div",null,"evflow-actions");
  matchActions.append(button("Compare charging stops",()=>{
   candidates.replaceChildren();
+  if(spec&&!spec.plugs.length){candidates.append(node("p","Confirm your vehicle plug in the map filter first.","evop-note"));return;}
   const origin=ctx.getOrigin?.();
   if(!origin||!Number.isFinite(origin.lat)||!Number.isFinite(origin.lon)||!range.checkValidity()){candidates.append(node("p","Choose a map location and usable range first.","evop-status"));return;}
   const wait=Number(waitTime.value), chargeTime=Number(chargeDuration.value);

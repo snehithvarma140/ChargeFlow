@@ -46,7 +46,7 @@
 <button id="alternative-island" class="alternative-island glass" hidden aria-label="Open alternate charging station"><span class="alt-icon">↗</span><span class="alt-text"><small>ANOTHER CHARGER NEARBY</small><strong id="alternative-name"></strong><span id="alternative-distance"></span></span><span class="alt-arrow">›</span></button>
 <div class="care-tools glass" aria-label="Map categories and vehicle">
  <button type="button" id="vehicle-edit" class="care-vehicle" aria-label="Change vehicle profile"><span aria-hidden="true">◈</span><span id="vehicle-label">My EV</span></button>
- <button type="button" class="care-chip" id="show-charging" aria-pressed="true"><i class="care-legend-dot charge"></i>Charge</button>
+ <button type="button" id="vehicle-plug-status" class="vehicle-plug-chip" aria-label="Vehicle charging plugs">Vehicle plug</button><button type="button" class="care-chip" id="show-charging" aria-pressed="true"><i class="care-legend-dot charge"></i>Charge</button>
  <button type="button" class="care-chip" id="show-service" aria-pressed="true"><i class="care-legend-dot service"></i>Service</button>
  <button type="button" class="care-chip" id="show-repair" aria-pressed="true"><span id="repair-legend-icon" aria-hidden="true"></span>Repair</button>
 </div>
@@ -61,6 +61,8 @@
   <div class="vehicle-head"><span class="eyebrow">EVFLOW · EV NETWORK</span><button type="button" id="station-filter-close" class="close" aria-label="Close charging station filters">×</button></div>
   <h2 id="station-filter-heading">Filter charging stations</h2>
   <p id="station-filter-summary" class="muted"></p>
+  <div class="vehicle-plug-card"><strong id="vehicle-plug-selected">Vehicle plug</strong><p id="vehicle-plug-basis" class="muted"></p><a id="vehicle-plug-source" target="_blank" rel="noopener noreferrer" hidden>Manufacturer connector reference ↗</a></div>
+  <div id="vehicle-plug-manual-wrap" hidden><label for="vehicle-plug-manual">Confirm your vehicle plug / approved option</label><select id="vehicle-plug-manual"><option value="">Not confirmed</option></select><p class="muted">Select only a plug listed for your exact variant in its manual, with manufacturer-approved charging equipment. EVFlow cannot verify an owner's choice.</p></div>
   <label for="station-filter-network">Charging network</label><select id="station-filter-network"><option value="">All networks</option></select>
   <label for="station-filter-connector">Connector type</label><select id="station-filter-connector"><option value="">All connectors</option></select>
   <label for="station-filter-activity">Recent charging activity</label><select id="station-filter-activity"><option value="">Any activity</option><option value="recent">Last used within 1 hour</option><option value="older">Last used 1 hour or more ago</option><option value="none">No recent activity (operator confirmed)</option><option value="unknown">Usage data unavailable</option></select>

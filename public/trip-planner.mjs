@@ -1,7 +1,8 @@
 // Pure route-corridor planning. A listed point is not proof of access, uptime or chargeability.
+import {PLUG_LABELS,stationPlugCode} from "./vehicle-plugs.mjs";
 import { distanceKm } from "./ev.mjs";
 
-export const CONNECTORS = ["CCS2","Type 2","LEV AC","LEV DC","Bharat AC001","Bharat DC001","CHAdeMO","Type 1","CCS1","Domestic","Other / unknown"];
+export const CONNECTORS = ["CCS2","Type 2","LEV AC","LEV DC","Bharat AC001","Bharat DC001","CHAdeMO","Type 1","CCS1","Domestic","Other / unknown",...Object.keys(PLUG_LABELS)];
 export const RESERVE_FACTOR = .8;
 const DETOUR_FACTOR = 1.5;
 export const DEFAULT_DETOUR_KM = 8;
@@ -20,6 +21,8 @@ export function readCompatibility(station, connector) {
   if(!Array.isArray(station.connectors)||!station.connectors.length) return "unknown";
   const names=station.connectors.map(c=>connectorKey(c.type)).filter(Boolean);
   if(!names.length) return "unknown";
+  const standard=stationPlugCode(null,connector);
+  if(standard)return station.connectors.some(c=>stationPlugCode(station,c)===standard)?"matches":names.every((_,i)=>!stationPlugCode(station,station.connectors[i]))?"unknown":"no-match";
   return names.includes(connectorKey(connector)) ? "matches" : "no-match";
 }
 
@@ -65,7 +68,7 @@ export function routeCandidates(route, stations, connector, origin, detourRangeK
     if(seen.has(station.id)||!Number.isFinite(station.lat)||!Number.isFinite(station.lon)||station.lat<minLat-Math.max(.15,latPad)||station.lat>maxLat+Math.max(.15,latPad)||station.lon<minLon-Math.max(.2,lonPad)||station.lon>maxLon+Math.max(.2,lonPad))continue;
     if(station.access==="private"||station.access==="no"||station.access==="customers")continue;
     const compatibility=readCompatibility(station,connector);
-    if(compatibility==="no-match")continue;
+    if(compatibility==="no-match"||(Object.hasOwn(PLUG_LABELS,connector)&&compatibility!=="matches"))continue;
     let best=null;
     for(const seg of segments){
       if(station.lat<Math.min(seg.a.lat,seg.b.lat)-latPad||station.lat>Math.max(seg.a.lat,seg.b.lat)+latPad||station.lon<Math.min(seg.a.lon,seg.b.lon)-lonPad||station.lon>Math.max(seg.a.lon,seg.b.lon)+lonPad)continue;

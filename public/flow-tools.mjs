@@ -1,3 +1,4 @@
+import {stationPlugCode,PLUG_LABELS} from "./vehicle-plugs.mjs";
 // Local-only demo workflows. Neither bookings nor payments are transmitted.
 export const roundMoney=n=>Math.round(n*100)/100;
 export function priceForPort(base,busyUntil,now,booked=false){
@@ -48,7 +49,7 @@ export function demoPay(b,now=Date.now()){
 export function commercialSuggestions(stations,{connector,range,minutes,hotspot,origin,vehicleType}){
  const rad=Math.PI/180;const km=(a,b)=>{const x=Math.sin((a.lat-b.lat)*rad/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((a.lon-b.lon)*rad/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,x)));};
  return stations.filter(s=>Number.isFinite(s.lat)&&Number.isFinite(s.lon)).map(s=>{
-  const distance=km(origin,s)*1.25, hotspotKm=km(hotspot,s), connectorKnown=!!s.connectors?.length, matches=connector==="any"?null:connectorKnown?s.connectors.some(c=>String(c.type).toLowerCase()===connector.toLowerCase()):null;
+  const distance=km(origin,s)*1.25, hotspotKm=km(hotspot,s), connectorKnown=!!s.connectors?.length, matches=connector==="any"?null:connectorKnown?s.connectors.some(c=>Object.hasOwn(PLUG_LABELS,connector)?stationPlugCode(s,c)===connector:String(c.type).toLowerCase()===connector.toLowerCase()):null;
   const travelMinutes=distance/(vehicleType==="bus"?25:30)*60;
   return {...s,distanceKm:distance,hotspotKm,travelMinutes,remainingMinutes:minutes-travelMinutes,matches,score:travelMinutes+hotspotKm*3};
  }).filter(s=>s.distanceKm<=range&&s.remainingMinutes>=5&&s.matches!==false).sort((a,b)=>(a.matches===true?0:1)-(b.matches===true?0:1)||a.score-b.score).slice(0,6);

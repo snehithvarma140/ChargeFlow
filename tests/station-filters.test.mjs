@@ -32,6 +32,6 @@ test("batch activity fetch is bounded, station-scoped and fails safely",async()=
 test("owner map exposes a compact filter while retaining independent service and repair layers",()=>{
  const app=readFileSync(new URL("../public/app.js",import.meta.url),"utf8"),html=readFileSync(new URL("../public/index.html",import.meta.url),"utf8");
  for(const id of ["station-filter-open","station-filter-network","station-filter-connector","station-filter-activity","station-filter-form"])assert.match(html,new RegExp('id="'+id+'"'));
- assert.match(app,/stationMatchesFilters\(s,filters,stationActivityRecords\)/);
+ assert.match(app,/stationMatchesFilters\(s,\{\.\.\.filters,connector:""\},stationActivityRecords\)/);
  assert.match(app,/renderStationResults\(q\);renderCareMarkers\(q\)/);
 });

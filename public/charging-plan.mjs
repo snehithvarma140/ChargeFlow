@@ -1,3 +1,4 @@
+import {vehiclePlugProfile,matchingStationConnectors,stationPlugCode,PLUG_LABELS} from "./vehicle-plugs.mjs";
 import {CITIES,distanceKm} from "./ev.mjs";
 // A local planning calculator, not a purchased subscription/contract.
 export const CHARGING_PLAN_KEY = "cf-charging-plan-v1";
@@ -269,15 +270,14 @@ function fieldTime(label,value){
 }
 const workdayVehicleKey=profile=>[profile?.type??"",profile?.brand??"",profile?.model??""].join(":");
 const vehicleBattery=(ctx,profile)=>{const n=ctx.read?.("cf-battery-level-v1",{})?.[workdayVehicleKey(profile)];return Number.isInteger(n)&&n>=0&&n<=100?n:null;};
-export function compatibleWorkdayListings(stations,origin,area,profile){
+export function compatibleWorkdayListings(stations,origin,area,profile,spec=vehiclePlugProfile(profile)){
  // Directory evidence only: match the current named search area and explicitly
  // known connector. Do not infer charger availability or its actual tariff.
  const alias=k=>({rajahmundry:"rajamahendravaram",vizag:"visakhapatnam",rjy:"rajamahendravaram"}[k]??k);
  const name=alias(areaKey(area)),currentNames=[origin?.area,origin?.name].filter(Boolean).map(t=>alias(areaKey(t)));
  if(!name||!currentNames.includes(name)||!Number.isFinite(origin?.lat)||!Number.isFinite(origin?.lon))return [];
- const isKnown=profile?.type==="car"&&String(profile.brand).toLowerCase()==="mg"&&/zs[\s-]*ev/i.test(String(profile.model??""));
- if(!isKnown)return [];
- return (Array.isArray(stations)?stations:[]).filter(s=>s&&Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&Number.isFinite(s.distanceKm)&&s.distanceKm<=15&&s.locationQuality==="published_coordinates"&&typeof s.sourceUrl==="string"&&/^https:\/\//.test(s.sourceUrl)&&!["private","no","customers"].includes(s.access)&&s.connectors?.some(c=>String(c.type).toLowerCase()==="ccs2")).sort((a,b)=>a.distanceKm-b.distanceKm).slice(0,5);
+ if(!spec.plugs.length)return [];
+ return (Array.isArray(stations)?stations:[]).filter(s=>s&&Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&Number.isFinite(s.distanceKm)&&s.distanceKm<=15&&s.locationQuality==="published_coordinates"&&typeof s.sourceUrl==="string"&&/^https:\/\//.test(s.sourceUrl)&&!["private","no","customers"].includes(s.access)&&matchingStationConnectors(s,spec).length>0).sort((a,b)=>a.distanceKm-b.distanceKm).slice(0,5);
 }
 function renderWorkdayTimeline(target,plan,input,sample=false,manualBattery=false,onEdit){
  target.replaceChildren();
@@ -309,10 +309,10 @@ function renderWorkdayTimeline(target,plan,input,sample=false,manualBattery=fals
  target.append(node("p","Assumptions: "+number(plan.capacity)+" kWh usable battery, "+number(plan.kmPerKwh)+" km/kWh, 15% extra energy buffer, 20% minimum planning reserve, "+number(plan.commuteMinutes)+"-minute outward/return windows within the selected hours, and 15% of daily km per commute. Remaining distance is distributed across working periods. This is a hypothetical schedule, not live telemetry, traffic, routes, tariff or charger availability.","evwd-note"));
 }
 function renderWorkdayListings(target,ctx,area,profile){
- target.replaceChildren();const matches=compatibleWorkdayListings(ctx.getStations?.(),ctx.getOrigin?.(),area,profile);
+ target.replaceChildren();const spec=ctx.getChargeProfile?.()??vehiclePlugProfile(profile);const matches=compatibleWorkdayListings(ctx.getStations?.(),ctx.getOrigin?.(),area,profile,spec);
  target.append(node("h3","Nearby charging directory"),node("p","Only explicitly matching listed connectors in the current map area are shown. Actual compatibility, access, price and live availability must still be confirmed.","evwd-note"));
  if(!matches.length){target.append(node("p","No matching sourced charging points can be verified from the currently loaded map for this operating area. Search the area on the map and confirm suitable chargers before using the plan.","evwd-note"));return;}
- for(const s of matches){const box=node("div",null,"evwd-listing");box.append(node("strong",s.name||"Listed charging station"),node("small",number(s.distanceKm)+" km from map centre · CCS2 listed · availability unknown"));
+ for(const s of matches){const box=node("div",null,"evwd-listing");box.append(node("strong",s.name||"Listed charging station"),node("small",number(s.distanceKm)+" km from map centre · "+matchingStationConnectors(s,spec).map(c=>PLUG_LABELS[stationPlugCode(s,c)]).join(", ")+" listed · availability unknown"));
   if(ctx.openStation)box.append(button("View on map",()=>ctx.openStation(s)));target.append(box);}
 }
 export function renderChargingPlan(container,ctx){
