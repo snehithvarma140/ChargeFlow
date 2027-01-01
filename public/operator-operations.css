@@ -113,3 +113,29 @@
 .opx-weekly-details>summary{font-weight:750;cursor:pointer;padding:4px 0}
 .opx-weekly-details[open]>summary{margin-bottom:10px}
 @media(max-width:520px){.opx-station-picker{grid-template-columns:minmax(0,1fr)}}
+
+/* Charging operations tools — intentionally nested in the existing Bookings module. */
+.opx-energy-tool-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:#e9f4ee;padding:7px;border:1px solid #c7ddcf;border-radius:14px}
+.opx-energy-tool-tabs .opx-button{width:100%;padding:12px 9px;border-radius:10px;white-space:normal;line-height:1.25}
+#operator-workspace[data-appearance=light] .opx-energy-tool-tabs .opx-secondary{background:#fff;color:#235943;border-color:#cbdfd3}
+.opx-tool-panel{gap:12px}.opx-tool-panel .opx-note{overflow-wrap:anywhere}
+.opx-tool-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.opx-tool-metric{display:grid;gap:7px;background:#eff9f3;border:1px solid #c8e1d3;border-radius:13px;padding:14px;min-width:0}
+.opx-tool-metric>small{font-weight:750;color:#3c6654}.opx-tool-metric>strong{font-size:clamp(20px,3vw,31px);color:#126d48;letter-spacing:-.045em;overflow-wrap:anywhere}.opx-tool-metric>span{font-size:12px;color:#4f6d60}
+.opx-tool-meter{display:flex;height:14px;background:#e0ece5;border-radius:9px;overflow:hidden}.opx-tool-meter i:first-child{background:#718c82}.opx-tool-meter i:nth-child(2){background:#149663}.opx-tool-meter i{display:block;height:100%;flex-shrink:0;transition:width .2s}
+.opx-tool-form,.opx-tool-list{display:grid;gap:10px}.opx-tool-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.opx-tool-field{display:grid;gap:6px;font-size:13px;color:#406252;font-weight:650;min-width:0}.opx-tool-field :is(input,select){width:100%}
+.opx-tool-row,.opx-pack-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid #d2e4d8;background:#f8fbf9;border-radius:12px;padding:12px;min-width:0}
+.opx-tool-row>div:first-child,.opx-pack-row>div:first-child{display:grid;gap:5px;flex:1 1 130px;min-width:0;overflow-wrap:anywhere}.opx-tool-row>div>small,.opx-pack-row>div>small{font-size:12px;color:#507060}.opx-tool-row>label{flex:1 1 135px;max-width:230px}
+.opx-tool-allocation{color:#126d48;min-width:110px;text-align:right}
+.opx-tool-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.opx-tool-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.opx-tool-card{display:grid;gap:12px;border:1px solid #d3e5db;border-radius:14px;padding:14px;background:#f9fcfa;min-width:0}.opx-tool-card-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.opx-tool-badge{font-size:11px;font-weight:750;padding:5px 9px;border-radius:99px;border:1px solid currentColor;background:#eef1f5;color:#43586a;white-space:nowrap}
+.opx-tool-badge:is(.opx-tool-healthy,.opx-tool-ready,.opx-tool-completed,.opx-tool-resolved){background:#e4f7eb;color:#176543}
+.opx-tool-badge:is(.opx-tool-attention,.opx-tool-reserved,.opx-tool-inspection,.opx-tool-open,.opx-tool-working){background:#fff3d8;color:#805814}
+.opx-tool-badge:is(.opx-tool-offline,.opx-tool-cancelled){background:#ffe5e7;color:#a13445}
+.opx-tool-badge:is(.opx-tool-charging,.opx-tool-issued){background:#e3f1ff;color:#2466a1}
+.opx-tool-readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.opx-tool-readings>div{display:grid;gap:4px;min-width:0}.opx-tool-readings small{font-size:11px;color:#577363}.opx-tool-readings strong{font-size:13px;overflow-wrap:anywhere}
+.opx-pack-row{padding:9px;background:#fff}.opx-pack-row .opx-button{font-size:11px;padding:7px}.opx-tool-panel button:disabled{opacity:.48;cursor:not-allowed}
+@media(max-width:650px){.opx-energy-tool-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.opx-tool-form-grid{grid-template-columns:1fr}.opx-tool-metrics{gap:6px}.opx-tool-metric{padding:9px 8px}.opx-tool-metric>small,.opx-tool-metric>span{font-size:11px}.opx-tool-metric>strong{font-size:18px}.opx-tool-row>label{max-width:none}.opx-tool-allocation{text-align:left}}
+@media(max-width:380px){.opx-tool-metrics{grid-template-columns:1fr}.opx-tool-metric{grid-template-columns:1fr auto;align-items:center}.opx-tool-metric>span{grid-column:1/-1}}

@@ -8,7 +8,7 @@ test("normal lazy modules use the fingerprinted version; fallback on module netw
  const calls=[];const mock=async(url)=>{calls.push(url);return {name:"profile"};};
  assert.deepEqual(await loadClientModule("profile.mjs",{baseUrl:base,importer:mock}),{name:"profile"});
  assert.deepEqual(calls,[new URL("profile.mjs",base).href]);
- for(const module of ["profile.mjs","assistance.mjs","operator.mjs"]){
+ for(const module of ["profile.mjs","assistance.mjs","operator.mjs","owner-network.mjs","operator-energy-tools.mjs"]){
   const loaded=[];const result=await loadClientModule(module,{baseUrl:base,now:()=>99,importer:async url=>{loaded.push(url);if(loaded.length===1)throw new TypeError("Failed to fetch dynamically imported module");return "loaded";}});
   assert.equal(result,"loaded");assert.deepEqual(loaded,["https://example.test/assets/cf-1234567890abcdef/"+module,"https://example.test/"+module+"?evflow-refresh=99"]);
  }

@@ -22,3 +22,17 @@
 .evflow-swap-confirm{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.5;color:var(--view-muted);margin:10px 0 15px}
 .evflow-swap-confirm input{width:19px;height:19px;flex:none;accent-color:#27a86c;margin:1px 0 0}.evflow-swap-history>.evflow-card{margin:8px 0}
 @media(max-width:480px){.evflow-bookings-header{gap:8px}.evflow-wallet-trigger{padding:9px;gap:6px}.evflow-wallet-trigger svg{width:20px;height:20px}.evflow-wallet-trigger strong{font-size:13px}.evflow-wallet-topup{grid-template-columns:1fr}.evflow-wallet-topup>.evflow-actions:last-child{justify-content:flex-start}}
+
+/* Additional owner tools. Inherit both feature themes and respect narrow phones. */
+.evflow-network-nav{margin:8px 0 15px;display:flex;gap:8px;flex-wrap:wrap}
+.evflow-network-nav button{flex:1 1 145px}
+.evflow-network-panel{gap:12px;min-width:0;overflow-wrap:anywhere;scroll-margin-top:85px}
+.evflow-network-panel .evflow-card{margin:8px 0;min-width:0}
+.evflow-network-panel .evflow-field[hidden]{display:none}
+.evflow-network-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+.evflow-network-fields .evflow-field{min-width:0}
+.evflow-network-panel input,.evflow-network-panel textarea,.evflow-network-panel select{min-width:0;max-width:100%;box-sizing:border-box}
+.evflow-network-panel .evflow-action-notice{margin:8px 0}
+.evflow-network-panel .evflow-summary-grid strong{font-size:clamp(16px,3vw,22px)}
+.evflow-network-panel .evflow-issue-photo{max-width:min(100%,280px);max-height:220px;object-fit:contain;border-radius:10px;border:1px solid var(--view-border)}
+@media(max-width:560px){.evflow-network-fields{grid-template-columns:1fr}.evflow-network-nav button{flex-basis:120px}.evflow-network-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}

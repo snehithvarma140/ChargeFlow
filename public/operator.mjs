@@ -8,7 +8,7 @@ import {DEMAND_ZONES,HEAT_RINGS,heatRadius} from "./operator-demand.mjs";
 const STATE_PREFIX="cf-operator-company-v2:";
 export const operatorStateKey=company=>STATE_PREFIX+company.key;
 export const OPERATOR_MODULES=Object.freeze([
- ["bookings","Bookings","▤","Animated points, slots, queue, amounts, subscriptions"],
+ ["bookings","Bookings","▤","Charger bookings, load balancing, equipment health, battery swapping and subscriptions"],
  ["statistics","Monthly statistics","▥","Monthly energy consumption and usage trends"],
  ["facilities","Facilities control & management","▧","Hotel, food and amenities"],
  ["demand","Demand & requests","◎","Expansion demand and requests"]

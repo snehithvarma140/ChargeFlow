@@ -1,6 +1,7 @@
 /** Operator workspace demonstration. Public directory data never implies control,
  * partnership, telemetry, real customer reservations or revenue. */
 import {renderOperatorBusiness} from './operator-business.mjs';
+import {ENERGY_TOOL_TABS,renderOperatorEnergyTools} from './operator-energy-tools.mjs';
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=String(text);if(cls)n.className=cls;return n;};
 const hash=s=>[...String(s)].reduce((a,c)=>(Math.imul(a,31)+c.charCodeAt(0))>>>0,17);
 const validId=s=>typeof s==='string'&&s.length>0&&s.length<300;
@@ -337,6 +338,12 @@ function statistics(root,ctx,stations,ops){
 export function renderOperatorOperations(root,ctx,section){
  const stations=operationStations(ctx),ops=getOperatorOps(ctx.state,ctx.provider),money=ctx.money||rupee;
  const wrap=node('div',null,'opx-workspace');wrap.append(node('p','Illustrative data • No live charger control, billing or customer records.','opx-disclaimer'));
- if(section==='bookings')bookings(wrap,ctx,stations,ops,money);else if(section==='statistics')statistics(wrap,ctx,stations,ops,money);else return;
+ if(section==='bookings'){
+  const tab=ENERGY_TOOL_TABS.some(([id])=>id===ops.energyToolTab)?ops.energyToolTab:'bookings',tabs=node('nav',null,'opx-energy-tool-tabs');
+  tabs.setAttribute('aria-label','Charging operations tools');
+  for(const [id,label] of ENERGY_TOOL_TABS){const control=btn(label,()=>persist(ctx,ops,{energyToolTab:id}),tab!==id);control.setAttribute('aria-pressed',String(tab===id));tabs.append(control);}wrap.append(tabs);
+  if(tab==='bookings')bookings(wrap,ctx,stations,ops,money);
+  else renderOperatorEnergyTools(wrap,ctx,stations,ops,tab,station=>stationPointSnapshot(station,bookingRows([station],ops)),patch=>persist(ctx,ops,patch));
+ }else if(section==='statistics')statistics(wrap,ctx,stations,ops,money);else return;
  root.append(wrap);
 }

@@ -3,6 +3,7 @@ export {classifyVisit};
 import {renderVehicleVisual,vehicleHealthDemo} from "./vehicle-visual.mjs";
 import {planTypes,CHARGING_PLAN_KEY,calculateChargingPlan} from "./charging-plan.mjs";
 import {makeWalletButton,renderWallet,currentWallet,money as walletMoney} from "./booking-extras.mjs";
+import {paymentMethodLabel} from "./owner-network.mjs";
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
 const money=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2}).format(n);
 const OWNER_KEY="cf-owner-v1";
@@ -95,8 +96,9 @@ export function renderChargingReceiptHistory(stats,ctx){
   for(const b of receipts){
    const r=b.receipt,receipt=el("article","evflow-checkout-panel evflow-checkout-receipt evf-history-receipt"),bill=el("div","evflow-checkout-bill");
    receipt.append(el("span","evflow-tag","✓ MOCK PAYMENT SUCCESSFUL"),el("h4",null,b.stationName||"Charging station"),el("strong","evflow-receipt-total",money(r.total)));
-   bill.append(receiptRow("Reference","DEMO-"+b.id.replace(/[^a-zA-Z0-9]/g,"").slice(-8).toUpperCase()),receiptRow("Station",b.stationName||"Charging station"),receiptRow("Charging point",b.portName||"Port"),receiptRow("Energy charged",r.energyKwh+" kWh"),receiptRow("Payment date",new Date(r.paidAt).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})+" IST"),receiptRow("Payment method",r.method==="no-charge"?"No payment needed":r.method==="wallet"?"EVFlow practice wallet":"Simulated online payment"),receiptRow("Total paid (simulated)",money(r.total)));
+   bill.append(receiptRow("Reference","DEMO-"+b.id.replace(/[^a-zA-Z0-9]/g,"").slice(-8).toUpperCase()),receiptRow("Station",b.stationName||"Charging station"),receiptRow("Charging point",b.portName||"Port"),receiptRow("Energy charged",r.energyKwh+" kWh"),receiptRow("Payment date",new Date(r.paidAt).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})+" IST"),receiptRow("Payment method",paymentMethodLabel(r)),receiptRow("Total paid (simulated)",money(r.total)));
    if(r.stoppedEarly)bill.append(receiptRow("Session outcome","Stopped early"));
+   if(r.refund?.demo===true)bill.append(receiptRow("Example prepaid amount",money(r.authorizedTotal)),receiptRow("Sample refund",money(r.refund.amount)),receiptRow("Refund status",r.refund.status==="completed"?"Completed · simulation":"Pending · simulation"));
    receipt.append(bill);history.append(receipt);
   }
  }
@@ -159,6 +161,9 @@ export function preparePartnershipDraft(input,now=Date.now()){
  return {kind,area,detail,createdAt:now,demo:true,status:"local-draft"};
 }
 function renderOwnerAdditions(page,ctx){
+ const charger=el("section","evf-health-section evop-profile-extra");
+ charger.append(el("span","evf-kicker","YOUR CHARGER"),el("h2",null,"Private charger sharing"),el("p","evf-scene-note","Prepare and manage an appointment-based charger listing. Nothing is published from this demo."));
+ const share=el("button","evf-action evf-action-primary","Manage private chargers");share.type="button";share.onclick=()=>ctx.showFeature?.("bookings",{ownerPanel:"sharing"});charger.append(share);page.append(charger);
  const section=el("section","evf-health-section evop-profile-extra");
  section.append(el("span","evf-kicker","YOUR VEHICLE BUSINESS"),el("h2",null,"Rent & sale management"),
   el("p","evf-scene-note","Manage your saved vehicle listings and sample inquiries in one place. No buyer, renter or external marketplace is connected yet."));
