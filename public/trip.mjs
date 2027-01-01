@@ -134,12 +134,11 @@ export function renderTrip(container,ctx) {
  const text=el("div");text.append(el("small",origin.actual?"YOUR CURRENT LOCATION":"CITY REFERENCE · LIVE GPS UNAVAILABLE"),el("strong",origin.name||"Current location"),el("span",origin.lat.toFixed(4)+", "+origin.lon.toFixed(4),"muted"));current.append(text);form.append(current);
  if(!origin.actual)form.append(notice("The starting point is a city reference, not your confirmed position. Return to the map to refresh GPS if needed.","warn"));
  const fields=el("div",null,"trip-fields");form.append(fields);
- const destination=selectField(fields,"Destination","destination",[["","Select a destination"],...Object.entries(CITIES).map(([k,c])=>[k,c.name]),["custom","Enter destination coordinates"]],values.destination||"");
- const coords=el("div",null,"trip-fields trip-coords");coords.hidden=destination.value!=="custom";form.append(coords);
- const latitude=inputField(coords,"Destination latitude","lat",{placeholder:"17.6868",step:"any",min:6,max:38,value:values.lat??"",required:destination.value==="custom"});
- const longitude=inputField(coords,"Destination longitude","lon",{placeholder:"83.2185",step:"any",min:67,max:98,value:values.lon??"",required:destination.value==="custom"});
- destination.onchange=()=>{const custom=destination.value==="custom";coords.hidden=!custom;latitude.required=longitude.required=custom;latitude.disabled=longitude.disabled=!custom;};
- destination.onchange();
+ const destination=inputField(fields,"Destination area","destination",{type:"text",placeholder:"Enter your destination area",value:values.destination||""});
+ destination.setAttribute("list","trip-destination-suggestions");destination.maxLength=120;destination.autocomplete="off";
+ const suggestions=el("datalist");suggestions.id="trip-destination-suggestions";
+ for(const c of Object.values(CITIES)){const option=el("option");option.value=c.name;suggestions.append(option);}
+ fields.append(suggestions);
  const demo=el("div",null,"trip-battery");
  const demoTop=el("div",null,"trip-battery-top");const demoName=el("div");demoName.append(el("small","TRIP PLANNING SCENARIO"),el("strong",defaults.name));demoTop.append(demoName,el("b",defaults.chargePercent+"%","trip-battery-percent"));demo.append(demoTop);
  const battery=el("div",null,"trip-battery-track");const fill=el("span");fill.style.width=defaults.chargePercent+"%";battery.append(fill);demo.append(battery);
@@ -151,7 +150,7 @@ export function renderTrip(container,ctx) {
  if(chargeSpec&&!chargeSpec.plugs.length)form.append(notice("Confirm your vehicle’s connector in the map filter before planning charging stops.","warn"));
  const detour=selectField(form,"Detour range (optional)","detourRangeKm",[1,3,5,8,10,15,20].map(n=>[String(n),n+" km"+(n===DEFAULT_DETOUR_KM?" (default)":"")]),String(values.detourRangeKm??DEFAULT_DETOUR_KM));
  form.append(el("p","Maximum straight-line distance from your route to a charging station. Actual driving distance may be longer.","trip-small"));
- form.append(el("p","Route calculation sends your selected start and destination coordinates to the OSRM routing service. This plan is held in this tab, not saved to an EVFlow account.","trip-small"));
+ form.append(el("p","Route calculation sends your start and selected city’s map location to the OSRM routing service. This plan is held in this tab, not saved to an EVFlow account.","trip-small"));
  const submit=el("button","Plan charging stops →","btn primary wide");submit.type="submit";if(chargeSpec&&!chargeSpec.plugs.length)submit.disabled=true;form.append(submit);
  const result=el("div",null,"trip-results");result.setAttribute("aria-live","polite");
  wrap.append(form,result);container.replaceChildren(wrap);
@@ -161,7 +160,9 @@ export function renderTrip(container,ctx) {
   ev.preventDefault();
   if(!form.reportValidity())return;
   const actualOrigin=ctx.getOrigin?.()??origin;
-  const dest=destination.value==="custom"?{name:"Selected coordinates",lat:Number(latitude.value),lon:Number(longitude.value)}:CITIES[destination.value];
+  const area=destination.value.trim().toLowerCase();
+  const dest=Object.entries(CITIES).find(([key,c])=>key.toLowerCase()===area||c.name.toLowerCase()===area)?.[1];
+  if(!dest){controller?.abort();controller=null;submit.disabled=!!chargeSpec&&!chargeSpec.plugs.length;submit.textContent="Plan charging stops →";result.replaceChildren(notice("Custom area routing is not connected in this demo. Choose a suggested city to plan a route.","warn"));return;}
   if(!dest||!Number.isFinite(dest.lat)||!Number.isFinite(dest.lon)||distanceKm(actualOrigin,dest)<.2){result.replaceChildren(notice("Choose a destination different from the start.","warn"));return;}
   if(controller)controller.abort();controller=new AbortController();const active=controller;
   submit.disabled=true;submit.textContent="Checking route and chargers…";const loader=el("div",null,"trip-plan-loader");loader.append(el("span",null,"trip-plan-spinner"),el("p","Finding the driving route and matching listed charge stops."));result.replaceChildren(loader);
@@ -172,7 +173,7 @@ export function renderTrip(container,ctx) {
    const plan=await res.json();if(!res.ok)throw Error(plan.error||"Trip planning unavailable.");
    if(disposed||active!==controller)return;
    if(!plan.route||!Array.isArray(plan.stops))throw Error("Trip planning returned an incomplete result.");
-   memory={plan,assumptions,origin:actualOrigin,destination:dest,vehicle:vehicleKey(profile,model),values:{destination:destination.value,lat:latitude.value,lon:longitude.value,...assumptions,detourRangeKm:detour.value}};
+   memory={plan,assumptions,origin:actualOrigin,destination:dest,vehicle:vehicleKey(profile,model),values:{destination:destination.value,...assumptions,detourRangeKm:detour.value}};
    renderResult(result,plan,ctx,actualOrigin,dest);
    result.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
   }catch(e){if(!disposed&&active===controller&&e.name!=="AbortError")result.replaceChildren(notice(e.message||"Trip planning unavailable. Try again.","warn"));}

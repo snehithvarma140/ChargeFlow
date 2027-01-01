@@ -126,8 +126,9 @@ test("trip entry lets driver change detour and regenerate the route while preser
   const root=new E("main"),ctx={getOrigin:()=>({...origin,actual:true,name:"Start"}),getProfile:()=>({type:"car",brand:"MG"})};
   const cleanup=renderTrip(root,ctx),find=name=>root.all().find(x=>x.name===name);
   assert.equal(find("detourRangeKm").value,"8");
-  find("destination").value="custom";find("destination").onchange();
-  find("lat").value="17";find("lon").value="81";find("detourRangeKm").value="3";
+  assert.equal(find("destination").type,"text");assert.equal(find("lat"),undefined);assert.equal(find("lon"),undefined);
+  assert.ok(root.all().some(x=>x.tag==="datalist"&&x.children.some(c=>c.value==="Kakinada")));
+  find("destination").value="Kakinada";find("detourRangeKm").value="3";
   const form=root.all().find(x=>x.tag==="form");
   await form.onsubmit({preventDefault(){}});
   assert.equal(requests[0].detourRangeKm,"3");
@@ -135,6 +136,8 @@ test("trip entry lets driver change detour and regenerate the route while preser
   find("detourRangeKm").value="15";await form.onsubmit({preventDefault(){}});
   assert.equal(requests[1].detourRangeKm,"15");assert.equal(requests[1].currentRange,requests[0].currentRange);
   assert.ok(root.all().some(x=>x.textContent.includes("Detour range: 15 km · 2 listed charging points")));
-  cleanup();const again=renderTrip(root,ctx);assert.equal(find("detourRangeKm").value,"15");assert.equal(find("destination").value,"custom");again();
+  cleanup();const again=renderTrip(root,ctx);assert.equal(find("detourRangeKm").value,"15");assert.equal(find("destination").value,"Kakinada");
+  const count=requests.length;find("destination").value="A new neighbourhood";await root.all().find(x=>x.tag==="form").onsubmit({preventDefault(){}});
+  assert.equal(requests.length,count);assert.ok(root.all().some(x=>x.textContent.includes("Custom area routing is not connected")));again();
  }finally{clearTrip();Object.assign(globalThis,old);}
 });
