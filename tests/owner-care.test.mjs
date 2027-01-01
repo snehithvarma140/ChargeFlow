@@ -66,9 +66,9 @@ test('EV Care uses issue dropdown and merged tabs, keeps workshop results and na
   tab('Parts & accessories').onclick();assert.equal(depth,2);assert.ok(container.one(x=>x.className==='oc-part-art'));assert.ok(!container.one(x=>x.textContent==='Compatibility, warranty & installation request'));
   const carReference=container.one(x=>x.src==='/assets/parts-references/evflow-xray-reference.webp');assert.ok(carReference);assert.match(carReference.alt,/car cutaway.*battery.*motor.*inverter.*cooling/i);assert.doesNotMatch(carReference.alt,/parking|service|predictive/i);assert.ok(container.one(x=>x.textContent==='REFERENCE ILLUSTRATION'));
   const first=container.one(x=>x.className==='oc-part-art').children[0].src;dropdown().value='tyres';dropdown().onchange();assert.notEqual(container.one(x=>x.className==='oc-part-art').children[0].src,first);assert.match(container.one(x=>x.className==='oc-part-art').children[0].src,/part-tyres/);
-  assert.ok(dropdown().children.some(o=>o.textContent.includes('Smart BLK 48/60/72V 32A')));assert.ok(dropdown().children.some(o=>o.textContent.includes('CY Gold 48V 1500W')));dropdown().value='cy-gold-1250';dropdown().onchange();assert.ok(container.one(x=>x.src==='/assets/parts-references/cy-gold-1250.webp'));btn('Explore spare parts').onclick();assert.deepEqual(destination,['explore',{tab:'buy',buyKind:'parts',vehicle:'auto',query:'CY Gold 48V 1250W BLDC e-rickshaw motor with controller'}]);
+  assert.ok(!dropdown().children.some(o=>o.textContent.includes('Smart BLK 48/60/72V 32A')));assert.ok(!dropdown().children.some(o=>o.textContent.includes('CY Gold 48V 1500W')));assert.ok(accessoryOptions('auto').some(x=>x.id==='cy-gold-1250'));assert.ok(accessoryOptions('bike').some(x=>x.name.includes('Smart BLK')));btn('Explore spare parts').onclick();assert.deepEqual(destination,['explore',{tab:'buy',buyKind:'parts',vehicle:'car'}]);
   btn('Shop spares & accessories').onclick();assert.deepEqual(destination,['explore',{tab:'buy',buyKind:'parts',vehicle:'car'}]);
-  tab('Find My EV').onclick();assert.ok(container.one(x=>x.textContent==='Vehicle safety & alerts'));assert.ok(container.one(x=>x.textContent==='Live location'));assert.ok(container.one(x=>x.textContent==='Around your EV'));assert.ok(btn('Mark parked & leave'));
+  tab('Find My EV').onclick();assert.ok(!container.one(x=>x.textContent==='Vehicle safety & alerts'));assert.ok(!container.one(x=>x.textContent==='Live location'));assert.ok(!container.one(x=>x.textContent==='Around your EV'));assert.ok(btn('Mark parked & leave'));
   assert.equal(back(),true);assert.ok(container.one(x=>x.textContent==='Recommended for MG'));assert.equal(back(),true);assert.ok(container.one(x=>x.textContent==='Battery Health'));assert.equal(back(),true);assert.equal(dropdown().value,'basic');assert.equal(back(),false);
  }finally{globalThis.document=old;}
 });
@@ -88,4 +88,21 @@ test('an initially empty directory loads once and refreshes service cards withou
  try{const container=new Node('main');let places=[],calls=0;renderOwnerCare(container,{getProfile:()=>({type:'car',brand:'MG'}),getCare:()=>places,refreshCare:async()=>{calls++;places=[{name:'MG centre',kind:'service',brand:'MG',vehicleTypes:['car']}];},read:(_,d)=>d,save:()=>true,toast(){}});
  assert.ok(container.one(x=>x.textContent==='Loading nearby service directory…'));const select=container.one(x=>x.tag==='select');select.value='motor';select.onchange();await new Promise(resolve=>setImmediate(resolve));assert.equal(calls,1);assert.equal(select.value,'motor');assert.ok(container.one(x=>x.textContent==='MG centre'));assert.ok(!container.one(x=>x.textContent==='Loading nearby service directory…'));
  }finally{globalThis.document=old;}
+});
+
+test('Find My EV retains a single parking card, saved photo, pin and clear action',()=>{
+ class Node{constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.attrs={};this.value='';this.isConnected=true;}append(...nodes){this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}setAttribute(k,v){this.attrs[k]=v;}all(p){return [...(p(this)?[this]:[]),...this.children.flatMap(x=>x.all?.(p)||[])];}one(p){return this.all(p)[0];}}
+ const previous=globalThis.document;globalThis.document={createElement:tag=>new Node(tag)};
+ try{
+  let record=makeParkingRecord({vehicle:'MG ZS EV',label:'Mall B2',photo:'data:image/jpeg;base64,YQ==',gpsConsent:true,coords:{lat:17,lon:81},at:1});
+  const root=new Node('main'),ctx={getProfile:()=>({type:'car',brand:'MG',model:'ZS EV'}),read:(k,d)=>k==='cf-parking-v1'?record:d,save:(k,v)=>(record=v,true),toast(){}};
+  renderOwnerCare(root,ctx,{tab:'parking'});
+  assert.equal(root.all(x=>x.className==='evflow-card oc-card').length,1);
+  assert.ok(root.one(x=>x.src==='data:image/jpeg;base64,YQ=='));
+  assert.ok(root.one(x=>x.textContent==='Open saved pin on map'));
+  assert.ok(!root.one(x=>x.textContent==='View live surroundings'));
+  root.one(x=>x.textContent==='I’m back · clear parking spot').onclick();assert.equal(record,null);assert.ok(!root.one(x=>x.textContent==='Open saved pin on map'));
+  root.one(x=>x.placeholder==='e.g. Mall parking, west entrance').value='Station B1';
+  root.one(x=>x.tag==='form').onsubmit({preventDefault(){}});assert.equal(record.label,'Station B1');assert.equal(record.locationSource,'manual');
+ }finally{globalThis.document=previous;}
 });

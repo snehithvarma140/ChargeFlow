@@ -56,13 +56,26 @@ export function operatorHomeMetrics(stations,operations={},now=Date.now()){
 }
 const HOME_SETTINGS={dynamicPricing:true,fastChargeBoost:true,gridLoadBalancing:true,maintenanceAlerts:false,discount:25};
 export function operatorHomeSettings(value){const raw=value&&typeof value==="object"?value:{};return {...HOME_SETTINGS,...Object.fromEntries(Object.keys(HOME_SETTINGS).filter(k=>k!=="discount"&&typeof raw[k]==="boolean").map(k=>[k,raw[k]])),discount:Number.isFinite(raw.discount)?Math.max(10,Math.min(50,raw.discount)):25};}
+// What-if estimates operate on a copy, never reschedule bookings, alter issued
+// invoices, or send commands to chargers. Assumptions are stated at the controls.
+export function operatorScenarioMetrics(base,value){
+ const s=operatorHomeSettings(value),round1=n=>Math.round(n*10)/10;
+ const revenue=Math.round(base.revenue*(s.dynamicPricing?1.08*(1-s.discount/100*.25):1));
+ const wait=round1(base.wait*(s.fastChargeBoost ? .8 : 1));
+ const grid=Math.min(100,Math.max(0,Math.round(base.grid*(s.fastChargeBoost?1.1:1)*(s.gridLoadBalancing ? .85 : 1))));
+ return {...base,revenue,wait,grid,maintenance:s.maintenanceAlerts?base.total-base.online:0};
+}
+function stationMatchesQuery(station,query){
+ const term=String(query).trim().toLowerCase();
+ return !term||[station.name,station.city,station.address,station.district,...(station.connectors||[]).map(c=>c.type)].some(v=>String(v||"").toLowerCase().includes(term));
+}
 function trendGraphic(value,kind){const n=el("div",null,"op-home-chart op-home-chart-"+kind);n.setAttribute("aria-hidden","true");if(kind==="gauge"){n.style.background=`conic-gradient(from 270deg,#37c5a0 0deg,#447de3 ${Math.min(180,value*9)}deg,var(--op-home-track) 0deg 180deg,transparent 180deg)`;}else if(kind==="bar"){const fill=el("i");fill.style.width=value+"%";n.append(fill);}else{for(const i of [2,4,3,6,4,7,8,6,9]){const bar=el("i");bar.style.height=(i*10)+"%";n.append(bar);}}return n;}
 function stationCard(s,onFocus){const c=el("article",null,"op-directory-card");c.append(el("small",s.operator,"op-pill"),el("strong",s.name),el("p",s.address||s.district||"Public directory record","op-muted"),el("span",(s.connectors||[]).map(v=>v.type+(v.power?" · "+v.power:"")).join(" / ")||"Connector details not published","op-muted"),el("small",s.demo?"Fictional demonstration hub · not an actual station":"Live status unknown","op-unknown"));const row=el("div",null,"op-actions");row.append(btn("Locate on map",onFocus));if(/^https:\/\//.test(s.sourceUrl||"")){const a=el("a","Source ↗","op-source");a.href=s.sourceUrl;a.target="_blank";a.rel="noopener noreferrer";row.append(a);}c.append(row);return c;}
 export function openOperatorWorkspace(root,{read,save,companyName,exit}){
  const company=companyIdentity(companyName);if(!company)throw Error("Company required");
  const STATE_KEY=operatorStateKey(company);
  loadStyles();
- let active=true,section="map",generation=0,viewCleanup=null,mapCleanup=null,allStations=[],directory=null,fetching=true,loadError="",query="",selectedStation=null,refreshMapMetrics=null;
+ let active=true,section="map",generation=0,viewCleanup=null,mapCleanup=null,allStations=[],directory=null,fetching=true,loadError="",query="",selectedStation=null,kpiStationId="",kpiQuery="",refreshMapMetrics=null;
  const demoStations=createOperatorDemoStations(company);
  const navSession=Date.now()+"-"+Math.random().toString(36).slice(2),historyApi=window.history,scrollByDepth=new Map();let navDepth=0,restoreScroll=0;
  function navEntry(id,depth){return {session:navSession,company:company.key,section:id,depth};}
@@ -85,7 +98,7 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
  const overlayContent=el("div",null,"op-overlay-content");overlay.append(overlayBar,overlayContent);root.replaceChildren(main,overlay);writeNav("map",0,true);window.addEventListener?.("popstate",onOperatorPop);
  function persist(next){if(save(STATE_KEY,next)===false)return false;state=next;return true;}
  function signOut(){if(!window.confirm("Sign out of this company demo? Its local demo records will be cleared."))return;save(STATE_KEY,null);exit();}
- function update(patch){if(!active||!patch||typeof patch!=="object")return false;if(!persist({...state,...patch})){alert("Local storage is unavailable. Your change was not saved.");return false;}refreshMapMetrics?.();render();return true;}
+ function update(patch){if(!active||!patch||typeof patch!=="object")return false;if(!persist({...state,...patch})){alert("Local storage is unavailable. Your change was not saved.");return false;}refreshMapMetrics?.();if(section!=="map")restoreScroll=overlay.scrollTop;render();return true;}
  function ctx(){const scoped=directoryFilter(allStations,company);return {stations:scoped,allStations:scoped.slice(),demoStations:demoStations.map(s=>({...s,operator:provider})),provider,state,update,saveState:next=>update(next),rerender:render,navigate,money,el,signOut};}
  function appendFeatureBlocks(body){
   const heading=el("div",null,"op-page-heading op-feature-heading");heading.id="operator-feature-blocks";heading.append(el("p","OPERATOR FEATURES","op-eyebrow"),el("h1","Manage your charging network."),el("p","Choose a feature for your company.","op-muted"));body.append(heading);
@@ -109,32 +122,51 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
   const own=directoryFilter(allStations,company),isExample=!fetching&&!own.length,mapStations=isExample?demoStations:own;
   const metrics=el("div",null,"op-kpis op-home-kpis"),homeHeader=el("div",null,"op-home-heading");
   const titleBlock=el("div");titleBlock.append(el("h1","Operator Network View · Demand & Dispatch"),el("p",provider+" · Company-only public station locations · Operational figures are simulated","op-muted"));
-  const headerActions=el("div",null,"op-home-actions"),stationSelect=el("select");stationSelect.setAttribute("aria-label","Filter this company’s stations");const allOption=el("option","All company stations");allOption.value="";stationSelect.append(allOption);
-  for(const s of mapStations){const o=el("option",s.name);o.value=s.id;stationSelect.append(o);}stationSelect.value="";
-  headerActions.append(stationSelect,el("span","Today · Sample data","op-home-date"));
-  const exportButton=btn("Export report",()=>{const current=metricValues(),csv=["Metric,Sample value",`Active chargers,${current.online}/${current.total}`,`Today's revenue INR,${current.revenue}`,`Queue wait minutes,${current.wait}`,`Utilization %,${current.utilization}`].join("\n");const href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));const a=el("a");a.href=href;a.download="EVFlow-operator-demo.csv";a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);});headerActions.append(exportButton);
-  homeHeader.append(titleBlock,headerActions);body.append(homeHeader,metrics);
-  const metricValues=()=>operatorHomeMetrics(mapStations.filter(s=>!stationSelect.value||s.id===stationSelect.value),state.operations);
-  function drawKpis(){const m=metricValues(),cards=[["Active chargers",fetching?"…":m.online+" / "+m.total,"Operational bays","trend",m.online],["Today's revenue",fetching?"…":money(m.revenue),"Completed sessions","trend",m.revenue],["Queue wait time",fetching?"…":m.wait.toFixed(1)+" mins",m.queue+" queued reservations","gauge",m.wait],["Utilization rate",fetching?"…":m.utilization.toFixed(1)+"%","Occupied bays","bar",m.utilization]];metrics.replaceChildren(...cards.map(([label,value,desc,kind,n])=>{const card=el("article",null,"op-kpi op-home-kpi");card.append(el("div",label,"op-muted"),el("strong",value),el("small",desc),trendGraphic(n,kind));return card;}));}
+  const headerActions=el("div",null,"op-home-actions"),scope=el("div",null,"op-kpi-scope"),scopeLabel=el("strong","KPI station filter","op-overline"),stationSearch=el("input"),stationSelect=el("select"),scopeCount=el("small","","op-muted");
+  stationSearch.type="search";stationSearch.placeholder="Find station or city";stationSearch.value=kpiQuery;stationSearch.setAttribute("aria-label","Search KPI station choices");
+  stationSelect.setAttribute("aria-label","Filter KPI station scope");scopeCount.setAttribute("aria-live","polite");
+  function drawStationChoices(){
+   if(!fetching&&kpiStationId&&!mapStations.some(s=>s.id===kpiStationId))kpiStationId="";
+   const matching=mapStations.filter(s=>stationMatchesQuery(s,kpiQuery));
+   const current=mapStations.find(s=>s.id===kpiStationId);
+   const allOption=el("option","All company stations");allOption.value="";
+   stationSelect.replaceChildren(allOption);
+   for(const s of current&&!matching.includes(current)?[current,...matching]:matching){const o=el("option",s.name+(s.city?" · "+s.city:""));o.value=s.id;stationSelect.append(o);}
+   stationSelect.value=kpiStationId;
+   scopeCount.textContent=fetching?"Loading station choices…":matching.length+" of "+mapStations.length+" choices"+(current&&!matching.includes(current)?" · selected station retained":"");
+  }
+  stationSearch.oninput=()=>{kpiQuery=stationSearch.value;drawStationChoices();};
+  drawStationChoices();scope.append(scopeLabel,stationSearch,stationSelect,scopeCount);headerActions.append(scope,el("span","Today · Sample data","op-home-date"));
+  let settings=operatorHomeSettings(state.homeSettings);
+  const scopeName=()=>mapStations.find(s=>s.id===kpiStationId)?.name||"All company stations";
+  const baseValues=()=>operatorHomeMetrics(mapStations.filter(s=>!kpiStationId||s.id===kpiStationId),state.operations);
+  const metricValues=()=>operatorScenarioMetrics(baseValues(),settings);
+  const exportButton=btn("Export sample report",()=>{const current=metricValues(),base=baseValues(),csv=["Metric,Sample value",`Active chargers,${current.online}/${current.total}`,`Completed revenue baseline INR,${base.revenue}`,`Projected revenue INR,${current.revenue}`,`Projected queue wait minutes,${current.wait}`,`Utilization %,${current.utilization}`,`Estimated grid load %,${current.grid}`].join("\n");const href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));const a=el("a");a.href=href;a.download="EVFlow-operator-demo.csv";a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);});headerActions.append(exportButton);
+  const kpiScopeNote=el("p","","op-kpi-note");kpiScopeNote.setAttribute("aria-live","polite");
+  homeHeader.append(titleBlock,headerActions);body.append(homeHeader,kpiScopeNote,metrics);
+  function drawKpis(){const m=metricValues(),base=baseValues(),cards=[["Active chargers",fetching?"…":m.online+" / "+m.total,"Illustrative operational bays","trend",m.online],["Projected revenue",fetching?"…":money(m.revenue),"Sample baseline "+money(base.revenue),"trend",m.revenue],["Queue wait time",fetching?"…":m.wait.toFixed(1)+" mins",m.queue+" sample reservations · estimate","gauge",m.wait],["Utilization rate",fetching?"…":m.utilization.toFixed(1)+"%","Illustrative occupied bays","bar",m.utilization]];kpiScopeNote.textContent="Sample KPIs: "+scopeName()+" · Map directory search does not change this scope.";metrics.replaceChildren(...cards.map(([label,value,desc,kind,n])=>{const card=el("article",null,"op-kpi op-home-kpi");card.append(el("div",label,"op-muted"),el("strong",value),el("small",desc),trendGraphic(n,kind));return card;}));}
   drawKpis();
   if(isExample)body.append(el("p","No company locations found. Violet pins show fictional training hubs, not actual stations.","op-demo-network-note"));
-  const searched=()=>mapStations.filter(s=>(!stationSelect.value||s.id===stationSelect.value)&&(!query||[s.name,s.city,s.address].join(" ").toLowerCase().includes(query.trim().toLowerCase())));
-  const grid=el("div",null,"op-home-grid"),panel=el("section",null,"op-panel op-map-panel op-home-map-card"),top=el("div",null,"op-panel-head"),title=el("div");title.append(el("h2","Charging demand heatmap"),el("p","Illustrative demand and expansion locations · company station pins","op-muted"));
-  const controls=el("div",null,"op-actions"),search=el("input");search.type="search";search.placeholder="Search own station or city";search.value=query;search.setAttribute("aria-label","Search operator station directory");controls.append(search);top.append(title,controls);panel.append(top);
-  const mapWrap=el("div",null,"op-map-wrap"),mapHost=el("div",null,"op-network-map");mapHost.setAttribute("aria-label","Illustrative charging demand map and own company stations in Andhra Pradesh");mapWrap.append(mapHost);
+  const searched=()=>mapStations.filter(s=>stationMatchesQuery(s,query));
+  const grid=el("div",null,"op-home-grid"),panel=el("section",null,"op-panel op-map-panel op-home-map-card"),top=el("div",null,"op-panel-head"),title=el("div");title.append(el("h2","Charging demand heatmap"),el("p","Map directory search filters company pins and the list below only. Shaded demand is illustrative.","op-muted"));
+  const controls=el("div",null,"op-actions"),search=el("input");search.type="search";search.placeholder="Filter map pins and directory";search.value=query;search.setAttribute("aria-label","Search operator station directory");controls.append(search);top.append(title,controls);panel.append(top);
+  const mapWrap=el("div",null,"op-map-wrap"),mapHost=el("div",null,"op-network-map");mapHost.setAttribute("aria-label","Illustrative charging demand map and own company stations in Andhra Pradesh");mapHost.tabIndex=-1;mapWrap.append(mapHost);
   const legend=el("div",null,"op-map-legend");for(const [color,word]of [["#1fc99a","High sample demand"],["#3c86f7","Moderate sample demand"],[isExample?"#bb87ff":"#42e79a",isExample?"Fictional demo hub":"Your company’s listed stations"],["#4b7cf3","Illustrative suggested site"]]){const row=el("span");const sw=el("i");sw.style.background=color;row.append(sw,el("span",word));legend.append(row);}mapWrap.append(legend);panel.append(mapWrap);
-  const settingsPanel=el("section",null,"op-panel op-home-settings");settingsPanel.append(el("h2","Charger status & tariffs"),el("p","Local scenario controls · no live charger control","op-muted"));
-  let settings=operatorHomeSettings(state.homeSettings);const saveSettings=patch=>{const next=operatorHomeSettings({...settings,...patch});if(!persist({...state,homeSettings:next})){window.alert?.("Your setting could not be saved locally.");return false;}settings=next;return true;};
+  const settingsPanel=el("section",null,"op-panel op-home-settings");settingsPanel.append(el("h2","Charger status & tariffs"),el("p","What-if simulation only. Changes stay on this device; no live charger control or actual tariff changes.","op-muted"));
+  const saveSettings=patch=>{const next=operatorHomeSettings({...settings,...patch});if(!persist({...state,homeSettings:next})){window.alert?.("Your setting could not be saved locally.");return false;}settings=next;refreshMapMetrics?.();return true;};
   for(const [key,label] of [["dynamicPricing","Dynamic pricing"],["fastChargeBoost","Fast-charge boost"],["gridLoadBalancing","Grid load balancing"],["maintenanceAlerts","Maintenance mode alerts"]]){const wrap=el("label",null,"op-home-toggle");const check=el("input");check.type="checkbox";check.checked=settings[key];check.setAttribute("aria-label",label);check.onchange=()=>{if(!saveSettings({[key]:check.checked}))check.checked=settings[key];};const track=el("span",null,"op-home-switch");wrap.append(el("span",label),check,track);settingsPanel.append(wrap);}
-  const discount=el("div",null,"op-home-discount"),discountVal=el("strong",settings.discount+"%"),discountLabel=el("label",null,"op-home-discount-label"),range=el("input");range.type="range";range.min="10";range.max="50";range.step="5";range.value=String(settings.discount);range.setAttribute("aria-label","Off-peak discount percent");range.oninput=()=>discountVal.textContent=range.value+"%";range.onchange=()=>{if(!saveSettings({discount:Number(range.value)})){range.value=String(settings.discount);discountVal.textContent=settings.discount+"%";}};discountLabel.append(el("span","Off-peak discount"),discountVal);const scale=el("div",null,"op-home-scale");scale.append(el("span","10%"),el("span","50%"));discount.append(discountLabel,range,scale,el("small","Example window: 10 PM–6 AM","op-muted"));settingsPanel.append(discount);
+  const discount=el("div",null,"op-home-discount"),discountVal=el("strong",settings.discount+"%"),discountLabel=el("label",null,"op-home-discount-label"),range=el("input");range.type="range";range.min="10";range.max="50";range.step="5";range.value=String(settings.discount);range.setAttribute("aria-label","Off-peak discount percent");range.oninput=()=>discountVal.textContent=range.value+"%";range.onchange=()=>{if(!saveSettings({discount:Number(range.value)})){range.value=String(settings.discount);discountVal.textContent=settings.discount+"%";}};discountLabel.append(el("span","Off-peak discount"),discountVal);const scale=el("div",null,"op-home-scale");scale.append(el("span","10%"),el("span","50%"));discount.append(discountLabel,range,scale,el("small","Assume 25% of charging occurs 10 PM–6 AM. Discount applies only with dynamic pricing.","op-muted"));settingsPanel.append(discount);
   const capacity=el("div",null,"op-home-capacity"),capacityTitle=el("div",null,"op-home-discount-label"),capacityValue=el("strong",""),capacityStatus=el("small","","op-muted"),meter=el("div",null,"op-home-capacity-meter");capacityTitle.append(el("span","Grid capacity"),capacityValue);capacity.append(capacityTitle,meter,capacityStatus);settingsPanel.append(capacity);
-  function drawCapacity(){const value=metricValues().grid;capacityValue.textContent=value+"%";capacityStatus.textContent="Illustrative load · "+(value>80?"Elevated":"Stable");meter.replaceChildren(...Array.from({length:20},(_,i)=>el("i",null,i<Math.round(value/5)?"filled":"")));}drawCapacity();refreshMapMetrics=()=>{drawKpis();drawCapacity();};
+  const impact=el("div",null,"op-scenario-impact"),impactText=el("p"),maintenanceText=el("p");impact.setAttribute("aria-live","polite");impact.append(el("strong","Illustrative scenario impact"),impactText,maintenanceText,el("small","Model assumptions: dynamic pricing +8% before discount; fast charge −20% wait and +10% grid load; load balancing −15% grid load. Maintenance alerts only flag offline example bays. Invoices and bay status stay unchanged.","op-muted"));settingsPanel.append(impact);
+  function drawCapacity(){const value=metricValues().grid;capacityValue.textContent=value+"%";capacityStatus.textContent="Estimated load · "+(value>80?"Elevated":"Stable");meter.replaceChildren(...Array.from({length:20},(_,i)=>el("i",null,i<Math.round(value/5)?"filled":"")));}
+  function drawImpact(){const base=baseValues(),m=metricValues(),delta=n=>n>0?"+"+n:String(n);impactText.textContent="Revenue "+delta(m.revenue-base.revenue)+" ₹ · wait "+delta(Math.round((m.wait-base.wait)*10)/10)+" min · grid "+delta(m.grid-base.grid)+" pts";maintenanceText.textContent=settings.maintenanceAlerts?m.maintenance+" illustrative offline bays flagged for review.":"Maintenance notifications off.";}
+  drawCapacity();drawImpact();refreshMapMetrics=()=>{drawKpis();drawCapacity();drawImpact();};
   grid.append(panel,settingsPanel);body.append(grid);
   const listing=el("section",null,"op-station-list op-home-station-list");body.append(listing);
   const source=el("p","BEE directory data as of "+(directory?.dataAsOf||"2025-10-26")+"; additional public operator listings. No station, provider partnership, availability, pricing or status is verified live. Shaded demand and suggested sites are simulated, not measured.","op-source-note");if(directory?.sourceUrl){const link=el("a","View BEE source ↗");link.href=directory.sourceUrl;link.target="_blank";link.rel="noopener noreferrer";source.append(" ",link);}body.append(source);
   if(fetching){listing.append(el("p","Loading published directory…","op-muted"));}else if(loadError){listing.append(el("p",loadError,"op-muted"),btn("Retry directory",fetchDirectory));}
   let map=null,shade=null,markers=null;
-  function focusStation(s){selectedStation=s.id;if(map){map.setView([s.lat,s.lon],13);const marker=markers.getLayers().find(m=>m.stationId===s.id);marker?.openTooltip();}drawList();}
+  function focusStation(s){selectedStation=s.id;drawList();panel.scrollIntoView?.({behavior:"smooth",block:"start"});mapHost.focus?.({preventScroll:true});if(map){map.invalidateSize?.();map.setView([s.lat,s.lon],13);const marker=markers.getLayers().find(m=>m.stationId===s.id);marker?.openTooltip();}}
   function drawList(){
    listing.replaceChildren();const selected=searched();listing.append(el("h3",selected.length+(isExample?" fictional example hubs":" matching directory records")),el("p","Choose a station to inspect its published location and connector references.","op-muted"));
    const first=selectedStation&&selected.find(s=>s.id===selectedStation);const ordered=first?[first,...selected.filter(s=>s.id!==first.id)]:selected;
@@ -155,7 +187,7 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
 
   }
   search.oninput=()=>{query=search.value;selectedStation=null;draw();};
-  stationSelect.onchange=()=>{selectedStation=null;drawKpis();drawCapacity();draw();const station=mapStations.find(s=>s.id===stationSelect.value);if(station)focusStation(station);else map?.fitBounds(DEMAND_ZONES.map(z=>[z.lat,z.lon]).concat(mapStations.map(s=>[s.lat,s.lon])),{padding:[36,36],maxZoom:12});};
+  stationSelect.onchange=()=>{kpiStationId=stationSelect.value;refreshMapMetrics?.();};
   if(window.L){
    map=window.L.map(mapHost,{preferCanvas:true,zoomControl:true,minZoom:4,maxZoom:19,fadeAnimation:false}).setView([15.9,80.2],7);
    window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
@@ -168,7 +200,7 @@ export function openOperatorWorkspace(root,{read,save,companyName,exit}){
  async function render(){
   if(!active)return;if(section==="map"){renderMap();return;}
   const token=++generation;try{viewCleanup?.();}catch{}viewCleanup=null;
-  const body=overlayContent;body.replaceChildren();back.textContent=section==="profile"?"← Map":"← Profile";overlayTitle.textContent=section==="profile"?"Profile & features":OPERATOR_MODULES.find(m=>m[0]===section)?.[1]||"Operator";
+  const body=overlayContent;body.replaceChildren();back.textContent=section==="profile"?"← Map":"← Back";overlayTitle.textContent=section==="profile"?"Profile & features":OPERATOR_MODULES.find(m=>m[0]===section)?.[1]||"Operator";
   const m=OPERATOR_MODULES.find(v=>v[0]===section);
   if(section!=="profile"){const heading=el("div",null,"op-page-heading");heading.append(el("p","MODULE "+String(OPERATOR_MODULES.indexOf(m)+1).padStart(2,"0")+" / 04","op-eyebrow"),el("h1",m[1]),el("p",m[3],"op-muted"));body.append(heading);}
   const host=el("div",null,"op-module-host");host.append(el("p","Loading module…","op-muted"));body.append(host);

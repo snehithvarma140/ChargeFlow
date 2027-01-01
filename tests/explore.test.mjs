@@ -19,7 +19,7 @@ test('all marketplace cards use licensed or supplied reference photos (no genera
  for(const item of samples){const p=MARKET_PHOTOS[item.photo];assert.ok(p,item.title);assert.ok(p.source.startsWith('https://commons.wikimedia.org/'));assert.ok(p.author);assert.ok(p.license);assert.ok(p.licenseUrl.startsWith('http'));const path=new URL('../public/assets/marketplace/'+p.file,import.meta.url);assert.ok(existsSync(path),p.file);assert.ok(statSync(path).size>1000);}
 });
 
-import {filterMarket,renderExplore} from '../public/explore.mjs';
+import {filterMarket,renderExplore,partFit} from '../public/explore.mjs';
 import {readdirSync,readFileSync} from 'node:fs';
 test('shared catalog covers all vehicle categories with distinct, populated tabs and charging hardware first',()=>{
  const all=marketSamples();
@@ -64,12 +64,14 @@ test('Explore EVs entry point displays same all-type catalog irrespective of own
    tab('rent').click();assert.equal(cards().length,filterMarket('rent','','','bus').length);
    vehicle.value='';vehicle.onchange();tab('buy').click();
    container.one(n=>n.textContent==='Spares & accessories').click();
-   assert.equal(cards().length,filterMarket('parts').length);
+   assert.equal(cards().length,filterMarket('parts','','',profileType).length);
+   assert.equal(container.one(n=>n.textContent==='For my EV').attrs['aria-pressed'],'true');
+   container.one(n=>n.textContent==='Browse all parts').click();assert.equal(cards().length,filterMarket('parts').length);
    assert.match(cards()[0].one(n=>n.tag==='h3').textContent,/wallbox/i);
    assert.ok(container.one(n=>n.textContent==='View accessory preview ↗'));
    vehicle.value='bike';vehicle.onchange();assert.equal(cards().length,filterMarket('parts','','','bike').length);
-   assert.equal(localDepth,4);assert.equal(back(),true);assert.equal(cards().length,filterMarket('new','','','bike').length);assert.equal(back(),true);assert.equal(cards().length,filterMarket('rent','','','bike').length);
-   assert.equal(back(),true);assert.equal(cards().length,filterMarket('used','','','bike').length);assert.equal(back(),true);assert.equal(cards().length,filterMarket('new','','','bike').length);assert.equal(back(),false);
+   assert.equal(localDepth,4);assert.equal(back(),true);assert.equal(cards().length,filterMarket('new').length);assert.equal(back(),true);assert.equal(cards().length,filterMarket('rent').length);
+   assert.equal(back(),true);assert.equal(cards().length,filterMarket('used').length);assert.equal(back(),true);assert.equal(cards().length,filterMarket('new').length);assert.equal(back(),false);
    const direct=new El('div'),navigations=[];
    renderExplore(direct,{getProfile:()=>({type:profileType}),read:(_,d)=>d,save:()=>true,toast(){},showFeature:(...args)=>navigations.push(args)},{tab:'buy',buyKind:'parts',vehicle:profileType});
    assert.equal(direct.all(n=>n.className==='market-card').length,filterMarket('parts','','',profileType).length);
@@ -174,5 +176,46 @@ test('Rest Cubes is a separate Buy category with real supplier references, indep
    const search=control('Search marketplace');search.value='wooden';search.oninput();assert.equal(cards().length,1);
    search.value='';search.oninput();assert.equal(back(),true);assert.equal(cards().length,filterMarket('new','','','bus').length);assert.equal(vehicle.hidden,false);
   }
+ }finally{globalThis.document=old;}
+});
+
+test('My EV parts rejects known model mismatches and shows connector evidence only as unverified product fit',()=>{
+ const all=filterMarket('parts'),byId=id=>all.find(p=>p.id===id),zs={type:'car',brand:'MG',model:'ZS EV 2022'},comet={type:'car',brand:'MG',model:'Comet EV'};
+ const matched=partFit(byId('statiq-nectar'),zs);assert.equal(matched.match,true);assert.match(matched.source,/mgmotor/);assert.match(matched.label,/unverified/);
+ assert.equal(partFit(byId('buy-part-chademo'),zs).match,false);
+ assert.equal(partFit(byId('buy-part-powertrain'),zs).match,false);
+ assert.equal(partFit(byId('buy-part-powertrain'),{type:'car',brand:'Nissan',model:'Ariya'}).match,false);
+ assert.equal(partFit(byId('buy-part-powertrain'),{type:'car',brand:'Nissan',model:'Leaf'}).match,true);
+ assert.equal(partFit(byId('part-ccs'),comet).match,false);
+ assert.equal(partFit(byId('statiq-portable'),comet).match,true);
+ assert.equal(partFit(byId('buy-part-bikecharger'),{type:'bike',brand:'TVS',model:'iQube'}).match,false);
+ assert.equal(partFit(byId('buy-part-bikecharger'),{type:'bike',brand:'Ather',model:'450X'}).match,true);
+ assert.match(partFit(byId('part-tyre'),zs).label,/Category match only/);
+ assert.equal(partFit(byId('cy-gold-1250'),zs).match,false);
+});
+
+test('Explore entry point defaults to model-aware parts, browse all remains available, and actions disclose status',()=>{
+ class El{
+  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.dataset={};this.value='';}
+  append(...children){this.children.push(...children);}replaceChildren(...children){this.children=children;}
+  setAttribute(k,v){this.attrs[k]=v;}addEventListener(k,fn){this[k]=fn;}
+  all(p){return [...(p(this)?[this]:[]),...this.children.flatMap(n=>n.all?.(p)||[])];}
+  one(p){return this.all(p)[0];}
+ }
+ const old=globalThis.document;globalThis.document={createElement:t=>new El(t)};
+ try{
+  const root=new El('main'),profile={type:'car',brand:'MG',model:'Comet EV'};
+  renderExplore(root,{getProfile:()=>profile,read:(_,d)=>d,save:()=>true,toast(){},showFeature(){}},{tab:'buy',buyKind:'parts'});
+  const titles=()=>root.all(x=>x.className==='market-card').map(x=>x.one(n=>n.tag==='h3').textContent);
+  assert.ok(titles().some(t=>t.includes('Statiq Nectar')));
+  assert.ok(!titles().some(t=>/CHAdeMO|CCS2 charging connector|e-rickshaw motor/.test(t)));
+  assert.ok(root.one(x=>x.href==='https://www.mgmotor.co.in/vehicles/comet-ev-electric-car-in-india/specifications'));
+  assert.ok(root.one(x=>x.className==='market-action-note'&&x.textContent.includes('SUPPLIER SNAPSHOT')));
+  assert.ok(root.one(x=>x.className==='market-action-note'&&x.textContent.includes('DEMO · Local-only inquiry')));
+  root.one(x=>x.textContent==='Browse all parts').click();
+  assert.ok(titles().some(t=>t.includes('CHAdeMO')));
+  assert.ok(titles().some(t=>t.includes('e-rickshaw motor')));
+  root.one(x=>x.textContent==='For my EV').click();
+  assert.ok(!titles().some(t=>t.includes('CHAdeMO')));
  }finally{globalThis.document=old;}
 });

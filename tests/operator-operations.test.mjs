@@ -51,16 +51,17 @@ test('daily series and weekly breakdown reconcile with all selected-month totals
 test('booking entry renders animated SVG bays, slots, queue and nested subscription drafts; statistics entry renders chart and table',()=>{
  class Elem {constructor(tag){this.tagName=tag;this.children=[];this.textContent='';this.style={};this.value='';this.classList={add(){},toggle(){}};}
  append(...els){this.children.push(...els);if(this.tagName==='select'&&!this.value)this.value=els[0]?.value||'';}
- setAttribute(){}replaceChildren(...els){this.children=els;}}
+ setAttribute(k,v){this[k]=v;}replaceChildren(...els){this.children=els;}}
  const prior=globalThis.document;
  globalThis.document={createElement:tag=>new Elem(tag),createElementNS:(_ns,tag)=>new Elem(tag)};
  try{
    const state={},ctx={stations:[a,b],state,provider:'Example',update:p=>Object.assign(state,p)};
    const flatten=n=>[n,...n.children.flatMap(flatten)];
    const root=new Elem('root');renderOperatorOperations(root,ctx,'bookings');let nodes=flatten(root);
-   assert.ok(nodes.some(n=>n.tagName==='svg'));assert.ok(nodes.some(n=>n.textContent.includes('Daily charging slots')));assert.ok(nodes.some(n=>n.textContent.includes('Waiting queue')));assert.ok(nodes.some(n=>n.textContent==='Subscription plans'));assert.ok(nodes.some(n=>n.textContent==='Monthly energy'));assert.equal(nodes.filter(n=>n.className?.startsWith('opx-monthly-energy-column')).length,12);assert.ok(!nodes.some(n=>n.textContent==='Monthly energy plans'));assert.equal(nodes.filter(n=>n.className?.startsWith('opx-slot opx-slot-')).length,12);assert.equal(nodes.filter(n=>n.className==='opx-slot opx-slot-pending').length,2);assert.equal(nodes.filter(n=>n.className==='opx-queue-item').length,2);
+   assert.ok(nodes.some(n=>n.tagName==='svg'));assert.ok(nodes.some(n=>n.textContent.includes('Daily charging slots')));assert.ok(nodes.some(n=>n.textContent.includes('Waiting queue')));assert.ok(nodes.some(n=>n.textContent==='Subscription plans'));assert.ok(nodes.some(n=>n.textContent==='Monthly energy'));assert.equal(nodes.filter(n=>n.className?.startsWith('opx-monthly-energy-column')).length,0);assert.ok(nodes.some(n=>n.textContent==='View monthly energy →'));assert.ok(!nodes.some(n=>n.textContent==='Monthly energy plans'));assert.equal(nodes.filter(n=>n.className?.startsWith('opx-slot opx-slot-')).length,12);assert.equal(nodes.filter(n=>n.className==='opx-slot opx-slot-pending').length,2);assert.equal(nodes.filter(n=>n.className==='opx-queue-item').length,2);
+   const search=nodes.find(n=>n['aria-label']==='Search booking station choices'),stationSelect=nodes.find(n=>n['aria-label']==='Booking station');assert.ok(search&&stationSelect);search.value='B';search.oninput();assert.equal(stationSelect.value,a.id);assert.equal(stationSelect.children.length,2);search.value='no results';search.oninput();assert.equal(stationSelect.children.length,1);assert.equal(stationSelect.value,a.id);
    const stats=new Elem('root');renderOperatorOperations(stats,ctx,'statistics');nodes=flatten(stats);
-   assert.ok(nodes.some(n=>n.tagName==='table'));assert.ok(nodes.some(n=>n.textContent==='Energy consumption trend'));assert.ok(nodes.some(n=>n.textContent==='TOTAL ENERGY DELIVERED'));assert.equal(nodes.filter(n=>n.className?.startsWith('opx-monthly-energy-column')).length,12);assert.ok(!nodes.some(n=>/revenue|invoice|earnings/i.test(n.textContent)));const select=nodes.find(n=>n.tagName==='select');select.value='daily';select.onchange();assert.ok(flatten(stats).filter(n=>n.className==='opx-energy-column').length>=28);
+   assert.ok(nodes.some(n=>n.tagName==='table'));assert.ok(nodes.some(n=>n.textContent==='Energy consumption trend'));assert.ok(nodes.some(n=>n.textContent==='SELECTED MONTH CHANGE'));assert.equal(nodes.filter(n=>n.className?.startsWith('opx-monthly-energy-column')).length,12);assert.ok(!nodes.some(n=>/revenue|invoice|earnings/i.test(n.textContent)));const select=nodes.find(n=>n.tagName==='select');select.value='daily';select.onchange();assert.ok(flatten(stats).filter(n=>n.className==='opx-energy-column').length>=28);
    const removed=new Elem('root');renderOperatorOperations(removed,ctx,'points');assert.equal(removed.children.length,0);
  }finally{globalThis.document=prior;}
 });
@@ -91,4 +92,10 @@ test('monthly energy history covers twelve consecutive months, reconciles with m
  assert.equal(months.length,12);assert.equal(months[0].month,'2026-01');assert.equal(months.at(-1).month,end);assert.equal(months.at(-1).energy,operatorMonthly([a],end,bookingRows([a],{},now),now).energy);
  assert.deepEqual(months,monthlyEnergyHistory([a],{},end,now));assert.notDeepEqual(months,monthlyEnergyHistory([a,b],{},end,now));
  assert.ok(monthlyEnergyHistory([],{},end,now).every(x=>x.energy===0));assert.throws(()=>monthlyEnergyHistory([a],{},'2027-01',now));assert.equal(monthlyEnergyHistory([a],{},'2026-02',now)[0].month,'2025-03');
+});
+
+test('each station in a long list has consistent example bookings in the aggregate and selected scope',()=>{
+ const stations=Array.from({length:12},(_,i)=>({...a,id:'long-'+i,name:'Long '+i}));
+ const now=Date.UTC(2026,11,30),all=bookingRows(stations,{},now),single=bookingRows([stations[11]],{},now);
+ assert.equal(all.length,stations.length*11);assert.deepEqual(all.filter(r=>r.stationId===stations[11].id),single);
 });

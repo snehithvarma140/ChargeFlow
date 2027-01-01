@@ -107,3 +107,9 @@
 .opx-subscription-fold>summary{font-weight:800;cursor:pointer;padding:5px;list-style:revert}.opx-subscription-fold[open]>summary{margin-bottom:12px}
 @media(max-width:620px){.opx-monthly-summary{gap:6px}.opx-monthly-metric{padding:10px 7px}.opx-monthly-metric small,.opx-monthly-metric span{font-size:10px}.opx-monthly-metric strong{font-size:16px}.opx-monthly-energy-frame{grid-template-columns:44px minmax(0,1fr);gap:4px}.opx-monthly-energy-ticks{font-size:10px}}
 @media(max-width:380px){.opx-monthly-summary{grid-template-columns:1fr}.opx-monthly-metric{grid-template-columns:1fr auto;align-items:center}.opx-monthly-metric span{grid-column:1/-1}}
+.opx-station-picker{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;max-width:650px;margin-bottom:10px}
+.opx-station-picker strong,.opx-station-picker small{grid-column:1/-1}
+.opx-station-picker input,.opx-station-picker select{width:100%;max-width:100%;min-width:0}
+.opx-weekly-details>summary{font-weight:750;cursor:pointer;padding:4px 0}
+.opx-weekly-details[open]>summary{margin-bottom:10px}
+@media(max-width:520px){.opx-station-picker{grid-template-columns:minmax(0,1fr)}}

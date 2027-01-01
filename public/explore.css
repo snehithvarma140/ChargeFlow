@@ -73,3 +73,6 @@ html[data-theme=light] .market-tab[aria-pressed=true],html[data-theme=light] .ma
 .market-preview-link{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--view-border);border-radius:16px;padding:12px 16px;margin:10px 0;background:var(--view-card)}.market-preview-link .market-note{margin:0;flex:1;min-width:180px}
 
 .market-toolbar select[hidden]{display:none!important}
+.market-action-note,.market-card-content .market-action-note{box-sizing:border-box;width:100%;padding:9px 11px;border:1px solid var(--view-border);border-left:3px solid var(--view-accent);border-radius:9px;background:color-mix(in srgb,var(--view-accent) 8%,var(--view-card));font-size:12px;font-weight:650;line-height:1.5;color:inherit;margin:0}
+.market-action-note a{display:block;color:var(--view-accent);font-size:12px;margin-top:4px}
+.market-fit-copy{display:grid;gap:5px;flex:1;min-width:180px}

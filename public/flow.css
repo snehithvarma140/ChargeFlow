@@ -91,3 +91,13 @@ html[data-theme="light"] .evflow-actions .evflow-alert-enabled{background:#13764
 
 .evflow-stop-charge{color:#a51e2d!important;border:1px solid #cf5360!important;background:#fff0f1!important;width:100%;font-weight:800;min-height:48px}
 .evflow-charge-accrued{color:var(--view-accent);font-size:18px!important;font-variant-numeric:tabular-nums}
+
+/* Keep core charging/care actions first; heavier discovery views are secondary. */
+.evflow-secondary-nav{margin:8px 0 24px;padding:18px;border:1px solid var(--view-border);border-radius:20px;background:var(--view-card)}
+.evflow-secondary-nav .evflow-section-title{margin:0 0 12px;font-size:17px}
+.evflow-secondary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.evflow-secondary-grid .evflow-feature{min-height:92px;padding:14px;gap:5px;border-radius:13px}
+.evflow-secondary-grid .evflow-feature i{font-size:20px}
+.evflow-secondary-grid .evflow-feature strong{font-size:14px}
+.evflow-secondary-grid .evflow-feature b{display:none}
+@media(max-width:580px){.evflow-secondary-nav{padding:12px}.evflow-secondary-grid{grid-template-columns:1fr}.evflow-secondary-grid .evflow-feature{min-height:0;display:grid;grid-template-columns:26px 1fr;align-items:center;column-gap:10px}.evflow-secondary-grid .evflow-feature i{grid-row:span 2}.evflow-secondary-grid .evflow-feature small{grid-column:2}}

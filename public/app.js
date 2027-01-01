@@ -242,7 +242,7 @@ function renderAppointmentForm(place){
   }
  }
  date.addEventListener("change",renderTimes);
- form.append(jobLabel,job,reasonLabel,reason,dateLabel,date,slotLabel,timeArea,message,submit);
+ form.append(jobLabel,job,reasonLabel,reason,dateLabel,date,slotLabel,timeArea,message,e("p","Local-only appointment request. Service price and availability are unverified; the workshop is not contacted.","tiny-demo"),submit);
  form.onsubmit=ev=>{
   ev.preventDefault();try{
    const fresh=read("cf-care-appointments-v1",[]);appointments=Array.isArray(fresh)?fresh:[];
@@ -379,9 +379,9 @@ function renderDetails(){
  if(!selectedPort){
   const p=ports.find(p=>p.busyUntil<=Date.now())||ports[0];if(p){const c=e("button","View "+p.name+" slots","btn clear wide");c.onclick=()=>{selectedPort=p;selectedSlot=null;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest"});};box.append(c);}
  }
- if(selectedPort){const p=selectedPort;const h=heading("Book a slot · "+p.name);h.id="slot-heading";box.append(h,e("p",p.type+" · "+p.power+" kW · ₹"+p.price+"/kWh"+(p.discount?" · "+Math.round(p.discount*100)+"% idle discount":""),"slot-tariff"),e("p","30-minute slots · IST","muted"));
+ if(selectedPort){const p=selectedPort;const h=heading("Book a slot · "+p.name);h.id="slot-heading";box.append(h,e("p",p.type+" · "+p.power+" kW · Sample tariff ₹"+p.price+"/kWh (unverified)"+(p.discount?" · "+Math.round(p.discount*100)+"% idle discount":""),"slot-tariff"),e("p","30-minute sample slots · IST","muted"));
  const grid=e("div",null,"slot-grid");const slots=nextSlots(Date.now(),bookings,p.id,p.busyUntil,10);for(const slot of slots){const b=e("button",day(slot.from)+" · "+fmt(slot.from),"slot"+(selectedSlot?.from===slot.from?" selected":""));b.disabled=!slot.free;b.onclick=()=>{selectedSlot=slot;renderDetails();$("slot-heading")?.scrollIntoView({block:"nearest"});};grid.append(b);}box.append(grid);
- if(selectedSlot){box.append(e("p",fmt(selectedSlot.from)+" – "+fmt(selectedSlot.to)+" · Tariff ₹"+p.price+"/kWh · No payment","muted"));const confirm=e("button","Confirm demo reservation","btn primary wide");confirm.onclick=()=>{
+ if(selectedSlot){box.append(e("p",fmt(selectedSlot.from)+" – "+fmt(selectedSlot.to)+" · Sample tariff ₹"+p.price+"/kWh (unverified)","slot-tariff"),e("p","Saved only on this device. No real charger is reserved and no payment is taken.","tiny-demo"));const confirm=e("button","Confirm demo reservation","btn primary wide");confirm.onclick=()=>{
  try{bookings=read("cf-demo-bookings-v1",[]);const b=reserveSlot(bookings,selectedSlot,Date.now(),p.busyUntil);b.stationId=s.id;b.stationName=s.name;b.portName=p.name;b.tariff=p.price;b.baseTariff=p.basePrice;b.vehicleType=profile?.type??null;b.vehicleBrand=profile?.brand??null;bookings.push(b);if(!save("cf-demo-bookings-v1",bookings)){bookings.pop();throw Error("Browser storage is unavailable; reservation not saved.");}selectedSlot=null;renderDetails();renderResults();window.chargeflowTrack?.("demo_booking");toast("Demo reservation saved. No real charger has been booked.");showFeature("bookings",{reservationId:b.id});}
  catch(err){toast(err.message);renderDetails();}
  };box.append(confirm);}}
@@ -475,7 +475,7 @@ let navigationReturning=false;
 const ownerState=()=>({...(history.state||{}),evflowOwner:{id:ownerNavId,depth:viewFrames.length,local:viewFrames.at(-1)?.localDepth||0}});
 function syncOwnerBase(){if(history.state?.evflowOwner?.id!==ownerNavId||history.state?.evflowOwner?.depth!==0)history.replaceState({...history.state,evflowOwner:{id:ownerNavId,depth:0}},'');}
 
-const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",care:"EV Care",commercial:"Commercial Drivers",explore:"Explore EVs","market-management":"Rent & sale management","charging-plan":"Charging plan",experience:"Experience rankings",news:"EV News"};
+const featureNames={profile:"Profile",features:"Features",trip:"Planning trip",bookings:"Bookings",facilities:"Facilities",assistance:"Assistance",care:"EV Care",commercial:"Commercial Drivers",explore:"Explore EVs","market-management":"Rent & sale management","charging-plan":"Charging plan",experience:"Experience rankings",news:"EV News",showcase:"Vehicle showcase"};
 const view=$("evflow-view"),viewContent=$("evflow-content"),mapApp=document.querySelector(".map-app");
 function disposeFrame(frame){if(!frame)return;frame.disposed=true;try{frame.cleanup?.();}catch{}frame.node.remove();}
 // Retain each previous feature's actual DOM, inputs and scroll offset until it
@@ -485,7 +485,7 @@ function captureFrame(){const frame=viewFrames.at(-1);if(frame){frame.scroll=vie
 function presentFrame(frame,{animate=false,restore=false}={}){
  activeView=frame?.name??null;
  if(!frame){viewContent.replaceChildren();view.hidden=true;mapApp.inert=false;lastTrigger?.focus({preventScroll:true});map?.invalidateSize({pan:false});return;}
- const parent=viewFrames.at(-2);$("evflow-back").textContent=parent?"← "+featureNames[parent.name]:"← Map";
+ const parent=viewFrames.at(-2),back=$("evflow-back");back.textContent=parent||frame.localDepth?"← Back":"← Map";back.setAttribute("aria-label",frame.localDepth?"Go back within "+featureNames[frame.name]:parent?"Go back to "+featureNames[parent.name]:"Return to map");
  view.setAttribute("aria-label",featureNames[frame.name]);mapApp.inert=true;view.hidden=false;
  viewContent.replaceChildren(frame.node);view.classList.remove("opening");
  if(animate){void view.offsetWidth;view.classList.add("opening");}
@@ -516,7 +516,7 @@ window.addEventListener("popstate",event=>{
  if(viewFrames.length){
   const frame=viewFrames.at(-1);
   if(state?.id===ownerNavId&&state.depth===viewFrames.length&&(state.local||0)<frame.localDepth){
-   const next=state.local||0;while(frame.localDepth>next){frame.localDepth--;frame.onLocalBack?.();}return;
+   const next=state.local||0;while(frame.localDepth>next){frame.localDepth--;frame.onLocalBack?.();}const parent=viewFrames.at(-2),back=$("evflow-back");back.textContent=parent||frame.localDepth?"← Back":"← Map";back.setAttribute("aria-label",frame.localDepth?"Go back within "+featureNames[frame.name]:parent?"Go back to "+featureNames[parent.name]:"Return to map");return;
   }
   restoreDepth(state?.id===ownerNavId?state.depth:0);
  }
@@ -563,7 +563,17 @@ function featureBlock(name,title,desc,icon){const b=e("button",null,"evflow-feat
 async function renderMenu(frame){
  const viewContent=frame.node;
  viewContent.append(e("p","EV NETWORK","evflow-kicker"),e("h1","Your EV, beyond the map.","evflow-title"),e("p","One place to plan, charge, maintain and get help for your electric vehicle.","evflow-intro"));
- const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charging timers and receipts.","▤"),featureBlock("facilities","Facilities","Explore listed hub amenities and booking options.","▧"),featureBlock("care","EV Care","Service, battery care, parts, safety and parking.","✚"),featureBlock("explore","Explore EVs","Buy, second-hand, rent, sell and explore parts.","◇"));if(profile&&["car","bike","auto"].includes(profile.type))grid.append(featureBlock("commercial","Commercial Drivers","Pickup areas and nearby charging stops.","◷"));viewContent.append(grid);
+ const grid=e("div",null,"evflow-feature-grid");grid.append(featureBlock("trip","Planning trip","Plan a journey with listed charging stops.","↗"),featureBlock("bookings","Bookings","Slots, charging timers and receipts.","▤"),featureBlock("facilities","Facilities","Explore listed hub amenities and booking options.","▧"),featureBlock("care","EV Care","Service, battery care, parts and parking.","✚"));if(profile&&["car","bike","auto"].includes(profile.type))grid.append(featureBlock("commercial","Commercial Drivers","Pickup areas and nearby charging stops.","◷"));viewContent.append(grid);
+ const secondary=e("section",null,"evflow-secondary-nav");secondary.setAttribute("aria-label","More to explore");
+ secondary.append(e("h2","More to explore","evflow-section-title"));
+ const links=e("div",null,"evflow-secondary-grid");
+ links.append(featureBlock("explore","Explore EVs","Vehicles, spare parts and rest cubes.","◇"),featureBlock("showcase","3D vehicle showcase","Explore the systems inside an EV.","▱"),featureBlock("news","EV News","New vehicles, charging and industry updates.","▤"));
+ secondary.append(links);viewContent.append(secondary);
+ viewContent.append(e("p","Networkwide live availability, real reservations, vehicle connections and payments require operator and OEM integrations.","evflow-secondary-note"));
+}
+async function renderShowcase(frame){
+ const viewContent=frame.node;
+ viewContent.append(e("p","VEHICLE SHOWCASE","evflow-kicker"),e("h1","Explore your electric vehicle","evflow-title"),e("p","Interactive reference model and example component health. Not a scan of your vehicle.","evflow-intro"));
  const visual=e("section");viewContent.append(visual);
  const module=await loadClientModule("vehicle-visual.mjs",{baseUrl:import.meta.url});if(frame.disposed)return;
  const cleanVehicle=module.renderVehicleVisual(visual,profile,{mode:"features"});
@@ -572,8 +582,8 @@ async function renderMenu(frame){
  const cleanStory=module.renderFeatureStory?.(story,profile,{openFeature:showFeature});
  frame.cleanup=()=>{cleanVehicle?.();if(typeof cleanStory==="function")cleanStory();};
  try{const news=await loadClientModule("news.mjs",{baseUrl:import.meta.url});if(frame.disposed)return;news.renderNewsPreview(newsPreview,{showFeature});}catch{if(frame.disposed)return;const open=e("button","Explore EV News →","ev-news-action");open.type="button";open.onclick=()=>showFeature("news");newsPreview.append(open);}
- viewContent.append(e("p","Networkwide live availability, real reservations, vehicle connections and payments require operator and OEM integrations.","evflow-secondary-note"));
 }
+
 async function showFeature(name,meta={}){
  if(!featureNames[name]||operatorActive)return;
  if(navigationReturning)return;
@@ -589,6 +599,7 @@ async function showFeature(name,meta={}){
  const viewContent=frame.node;
  try{
   if(name==="features"){await renderMenu(frame);return;}
+  if(name==="showcase"){await renderShowcase(frame);return;}
   viewContent.append(e("p","Loading "+featureNames[name]+"…","evflow-loading"));
   let module,renderer;
   if(name==="profile"){module=await loadClientModule("profile.mjs",{baseUrl:import.meta.url});renderer=module.renderProfile;}
@@ -602,7 +613,7 @@ async function showFeature(name,meta={}){
   else{module=await loadClientModule("journey.mjs",{baseUrl:import.meta.url});renderer={bookings:module.renderBookings,facilities:module.renderFacilities,commercial:module.renderCommercial,experience:module.renderExperience}[name];}
   if(frame.disposed)return;viewContent.replaceChildren();frame.cleanup=renderer?.(viewContent,{...ctx,registerBack:fn=>{frame.onLocalBack=fn;},pushLocalNavigation:()=>{
    if(frame.disposed||viewFrames.at(-1)!==frame)return;
-   frame.localDepth++;history.pushState(ownerState(),'');
+   frame.localDepth++;history.pushState(ownerState(),'');$("evflow-back").textContent="← Back";$("evflow-back").setAttribute("aria-label","Go back within "+featureNames[frame.name]);
   }},meta);
   if(same&&viewFrames.at(-1)===frame)view.scrollTop=frame.scroll;
  }catch(err){if(!frame.disposed){viewContent.replaceChildren(e("p","This feature could not load. Retry or reload EVFlow to pick up its latest version. Your saved profile and bookings stay on this device.","evflow-empty"));const retry=e("button","Retry feature","btn primary wide");retry.onclick=()=>showFeature(name,meta);const refresh=e("button","Reload EVFlow","btn clear wide");refresh.onclick=()=>window.location.reload();viewContent.append(retry,refresh);console.warn("Feature unavailable",err.message);}}

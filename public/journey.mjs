@@ -1,4 +1,4 @@
-import {renderFacilityShowcase} from "./facility-showcase.mjs";
+import {renderFacilityShowcase,FACILITY_KEY,cancelFacilityVisit} from "./facility-showcase.mjs";
 import {bookingState,createSession,sessionConsumption,stopDemoSession,commercialSuggestions,rankByExperience,reviewScore} from "./flow-tools.mjs";
 import {makeWalletButton,renderWallet,renderSwaps,currentWallet,performWalletPayment,performOnlinePayment,withBookingLock} from "./booking-extras.mjs";
 const e=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
@@ -23,11 +23,10 @@ function field(label,input){const l=e("label",label,"evflow-field");l.append(inp
 function inputNumber(value,min,max,step=1){const i=e("input");i.type="number";i.min=min;i.max=max;i.step=step;i.value=value;i.required=true;return i;}
 function select(options){const s=e("select");for(const [value,label] of options){const o=e("option",label);o.value=value;s.append(o);}return s;}
 function card(...contents){const c=e("article",null,"evflow-card");c.append(...contents);return c;}
-const FACILITY_KEY="cf-facility-visits-v1";
 const external=(label,url)=>{const a=e("a",label,"evflow-secondary");a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a;};
 const CONNECTORS=[["any","Not sure — verify before travel"],["CCS2","CCS2"],["Type 2","Type 2"],["LEV DC","LEV DC"],["Bharat AC001","Bharat AC001"],["Bharat DC001","Bharat DC001"],["CHAdeMO","CHAdeMO"]];
 export function renderBookings(container,ctx,selection={}){
- let timer,signature="",walletOpen=false,disposed=false;const processing=new Set();
+ let timer,signature="",walletOpen=false,disposed=false,facilityFeedback="";const processing=new Set();
  const getBookings=()=>{const saved=ctx.read("cf-demo-bookings-v1",ctx.getBookings());return Array.isArray(saved)?saved:[];};
  const statusSignature=()=>getBookings().map(b=>b.id+":"+bookingState(b)).join("|")+";"+currentWallet(ctx).balance;
  const render=()=>{if(disposed)return;signature=statusSignature();
@@ -44,10 +43,10 @@ export function renderBookings(container,ctx,selection={}){
    const c=card(e("span",labels[state],"evflow-tag"),e("h3",b.stationName||"Charging station"));c.classList.add("evflow-booking-card");
    const details=e("div",null,"evflow-booking-details");
    details.append(bookingRow("Charging point",b.portName||"Port"),bookingRow("Reserved for",fmt(b.from)+" – "+clockTime(b.to)+" IST"));
-   if(Number.isFinite(b.tariff))details.append(bookingRow("Tariff",money(b.tariff)+"/kWh"));
+   if(Number.isFinite(b.tariff))details.append(bookingRow("Sample tariff · unverified",money(b.tariff)+"/kWh"));
    c.append(details,demoSteps(state));
    if(state==="reserved"){
-    const confirmed=e("section",null,"evflow-checkout-panel");confirmed.append(e("h3","Your slot is reserved"),e("p","One-minute charging simulation · 12 kWh target."));
+    const confirmed=e("section",null,"evflow-checkout-panel");confirmed.append(e("h3","Your sample slot is reserved"),e("p","One-minute accelerated charging simulation · 12 kWh target."),e("p","Local demo only: no actual reservation or charger control.","evflow-action-notice"));
     confirmed.append(group(action("Start simulation",()=>{try{if(!ctx.changeBooking(b,createSession(b,12,1,Date.now())))return;ctx.toast("Charging simulation started.");render();}catch(err){ctx.toast(err.message);}},true),action("Cancel reservation",()=>{ctx.changeBooking(b,null);render();})));c.append(confirmed);
    }else if(state==="charging"){
     const charging=e("section",null,"evflow-checkout-panel evflow-checkout-charging");
@@ -57,8 +56,8 @@ export function renderBookings(container,ctx,selection={}){
     const p=e("progress");p.setAttribute("aria-label","Demo charging progress");p.dataset.booking=b.id;p.max=Math.max(1,b.session.endAt-b.session.startedAt);p.value=Math.max(0,Math.min(p.max,Date.now()-b.session.startedAt));
     const energy=e("span","0.0 / "+b.session.energyKwh+" kWh","evflow-charge-energy");energy.dataset.booking=b.id;
     const accrued=e("strong",money(sessionConsumption(b).total),"evflow-charge-accrued");accrued.dataset.booking=b.id;
-    const cost=e("div",null,"evflow-booking-row");cost.append(e("span","Amount used so far"),accrued);
-    charging.append(top,timer,p,energy,cost,e("p","Stop at any time and review the energy used."));
+    const cost=e("div",null,"evflow-booking-row");cost.append(e("span","Simulated amount used so far"),accrued);
+    charging.append(top,timer,p,energy,cost,e("p","Stop at any time and review the energy used."),e("p","Demo meter and tariff only. This button will not stop a physical charger.","evflow-action-notice"));
     const stop=action("Stop charging & review payment",async()=>{
      if(processing.has(b.id))return;
      const stoppedAt=Date.now();processing.add(b.id);stop.disabled=true;
@@ -73,7 +72,7 @@ export function renderBookings(container,ctx,selection={}){
    }else if(state==="completed"){
     const pay=e("section",null,"evflow-demo-payment evflow-checkout-panel");
     pay.append(e("h3","Simulated payment"),e("p",stopped?"Only energy delivered before stopping is billed.":"Review the bill before payment."));
-    const bill=e("div",null,"evflow-checkout-bill");bill.append(bookingRow("Energy charged",b.session.energyKwh+" kWh"),bookingRow("Charging tariff",money(b.tariff)+"/kWh"),bookingRow("Payment method",b.session.estimatedTotal===0?"No payment needed":"Simulated online payment"),bookingRow("Total amount",money(b.session.estimatedTotal)));
+    const bill=e("div",null,"evflow-checkout-bill");bill.append(bookingRow("Simulated energy charged",b.session.energyKwh+" kWh"),bookingRow("Sample tariff · unverified",money(b.tariff)+"/kWh"),bookingRow("Payment method",b.session.estimatedTotal===0?"No payment needed":"Simulated online payment"),bookingRow("Sample total amount",money(b.session.estimatedTotal)));
     if(stopped){bill.append(bookingRow("Charging time",demoTimeLeft(Math.floor((b.session.endAt-b.session.startedAt)/1000))),bookingRow("Original target",b.session.plannedEnergyKwh+" kWh"),bookingRow("Amount not charged",money(Math.max(0,b.session.plannedTotal-b.session.estimatedTotal))));}
     const payDemo=async method=>{if(processing.has(b.id))return;processing.add(b.id);for(const control of paymentButtons.querySelectorAll("button"))control.disabled=true;try{await withBookingLock(()=>method==="wallet"?performWalletPayment(ctx,b):performOnlinePayment(ctx,b));ctx.toast("Receipt saved.");}catch(err){ctx.toast(err.message);}finally{processing.delete(b.id);render();}};
     const balance=currentWallet(ctx).balance;
@@ -83,7 +82,7 @@ export function renderBookings(container,ctx,selection={}){
     const paymentButtons=group(action(zero?"Save zero-cost receipt":"Simulate payment",()=>payDemo("online"),true));
     if(!zero)paymentButtons.append(walletPayment);
     if(!zero&&walletPayment.disabled)paymentButtons.append(action("Add practice credits",()=>{walletOpen=true;render();container.querySelector(".evflow-wallet-trigger")?.scrollIntoView({block:"center",behavior:"smooth"});}));
-    pay.append(bill,e("strong",money(b.session.estimatedTotal)),e("p","No actual money moves. No payment details needed."),paymentButtons);c.append(pay);
+    pay.append(bill,e("strong",money(b.session.estimatedTotal)),e("p","No actual money moves. Receipt saved on this device only.","evflow-action-notice"),paymentButtons);c.append(pay);
    }else if(state==="paid"){
     const receipt=e("section",null,"evflow-checkout-panel evflow-checkout-receipt");
     receipt.append(e("span","✓ SIMULATED PAYMENT SUCCESSFUL","evflow-tag"),e("h3","Payment receipt"),e("strong",money(b.receipt.total),"evflow-receipt-total"));
@@ -105,8 +104,25 @@ export function renderBookings(container,ctx,selection={}){
   alertButton.setAttribute("aria-pressed",String(enabled()));alertButton.classList.toggle("evflow-alert-enabled",enabled());
   alerts.append(group(alertButton),e("p",enabled()?(deviceAllowed()?"In-app alerts and device notifications enabled.":"In-app alerts enabled · device notifications not enabled."):"Alerts off. Completed sessions still appear in Bookings.","evflow-secondary-note"));
   const swapping=renderSwaps(ctx,render);
-  const saved=ctx.read(FACILITY_KEY,[]);const visits=card(e("h3","Facility visits"),e("p","Local requests only; not confirmed by venues."));
-  for(const v of Array.isArray(saved)?saved:[]){const item=card(e("strong",v.name),e("p",v.facility+" · "+fmt(v.at)+" IST · "+v.guests+" guest(s)"+(Number.isFinite(v.total)?" · "+money(v.total)+" total":"")),group(action("Cancel booking",()=>{ctx.save(FACILITY_KEY,saved.filter(x=>x.id!==v.id));render();})));visits.append(item);}
+  const stored=ctx.read(FACILITY_KEY,[]),saved=Array.isArray(stored)?stored:[];
+  const visits=card(e("h3","Facility visits"),e("p","Local requests only; not confirmed by venues."));
+  visits.classList.add("facility-visit-list");
+  const activeCount=saved.filter(v=>v?.status!=="cancelled").length;
+  visits.append(e("p",activeCount+" active local request(s) · "+(saved.length-activeCount)+" cancelled","evflow-secondary-note"));
+  if(facilityFeedback){const message=e("p",facilityFeedback,"facility-visit-feedback");message.setAttribute("role","status");visits.append(message);}
+  for(const v of saved.slice().reverse()){
+   const cancelled=v.status==="cancelled";
+   const item=card(e("span",cancelled?"CANCELLED LOCALLY":"REQUEST SAVED LOCALLY","facility-visit-state"+(cancelled?" cancelled":"")),e("strong",v.name),e("p",v.facility+" · "+fmt(v.at)+" IST · "+v.guests+" guest(s)"+(Number.isFinite(v.total)?" · "+money(v.total)+" sample total":"")));
+   if(cancelled)item.append(e("p","Request cancelled"+(Number.isFinite(v.cancelledAt)?" · "+fmt(v.cancelledAt)+" IST":"")+". No venue booking or payment was affected."));
+   else item.append(group(action("Cancel booking",async()=>{
+    if(processing.has("facility:"+v.id))return;processing.add("facility:"+v.id);
+    try{await withBookingLock(()=>{
+     if(!ctx.save(FACILITY_KEY,cancelFacilityVisit(ctx.read(FACILITY_KEY,[]),v.id)))throw Error("Could not save cancellation. Please retry.");
+    });facilityFeedback="Facility request cancelled on this device. No venue payment or reservation was affected.";ctx.toast(facilityFeedback);}
+    catch(err){facilityFeedback=err.message;ctx.toast(err.message);}finally{processing.delete("facility:"+v.id);render();}
+   })));
+   visits.append(item);
+  }
   if(!saved.length)visits.append(e("p","No facility bookings saved."));visits.append(group(action("Find facilities",()=>ctx.showFeature("facilities"))));
   container.append(alerts,swapping,visits);
  };

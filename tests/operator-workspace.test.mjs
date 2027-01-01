@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {OPERATOR_MODULES,directoryFilter,densityCells,normalizeOperatorState,operatorStateKey,createOperatorDemoStations,operatorHomeMetrics,operatorHomeSettings} from "../public/operator.mjs";
+import {OPERATOR_MODULES,directoryFilter,densityCells,normalizeOperatorState,operatorStateKey,createOperatorDemoStations,operatorHomeMetrics,operatorHomeSettings,operatorScenarioMetrics} from "../public/operator.mjs";
 import {companyIdentity,companyMatches} from "../public/operator-company.mjs";
 import {operatorDirectory} from "../src/stations.mjs";
 import handler from "../api/operator-directory.js";
@@ -54,23 +54,41 @@ test("workspace always uses bright mode, ignores an old dark preference, and kee
   constructor(tag){this.tag=tag;this.tagName=tag;this.children=[];this.attrs={};this.dataset={};this.style={};this.textContent="";this.value="";this.scrollTop=0;this.classList={add:()=>{},remove:()=>{},toggle:()=>{}};}
   append(...x){this.children.push(...x);if(this.tag==="select"&&!this.value&&x[0]?.tag==="option")this.value=x[0].value;}replaceChildren(...x){this.children=x;this.textContent="";}setAttribute(k,v){this.attrs[k]=v;}
   get firstChild(){return this.children[0];}
+  scrollIntoView(){this.revealed=true;}focus(){this.focused=true;}
   all(fn){return [...(fn(this)?[this]:[]),...this.children.flatMap(n=>n.all?.(fn)||[])];}
  }
- const original={document:globalThis.document,window:globalThis.window,fetch:globalThis.fetch};
+ const original={document:globalThis.document,window:globalThis.window,fetch:globalThis.fetch,requestAnimationFrame:globalThis.requestAnimationFrame};
  const root=new N("main"),head=new N("head"),writes=[],own=operatorDirectory("RenEV").stations,other=operatorDirectory("Ather").stations[0];let url="";
  globalThis.document={createElement:t=>new N(t),createElementNS:(_,t)=>new N(t),querySelectorAll:()=>[],head};
  const entries=[null];let index=0,popListener=null;
  const history={get state(){return entries[index];},replaceState(v){entries[index]=v;},pushState(v){entries.splice(++index,Infinity,v);},back(){this.go(-1);},go(n){index=Math.max(0,Math.min(entries.length-1,index+n));popListener?.({state:entries[index]});}};
- globalThis.window={confirm:()=>true,history,addEventListener:(type,fn)=>{if(type==="popstate")popListener=fn;},removeEventListener:(type,fn)=>{if(type==="popstate"&&popListener===fn)popListener=null;}};globalThis.fetch=async q=>{url=q;return {ok:true,json:async()=>({stations:[...own,other],company:"RenEV",dataAsOf:"2025-10-26"})}};
+ const mapCalls=[],map={setView(coords,zoom){mapCalls.push([coords,zoom]);return this;},fitBounds(){return this;},invalidateSize(){},remove(){}};
+ const layer=()=>({layers:[],addTo(){return this;},clearLayers(){this.layers=[];},getLayers(){return this.layers;}});
+ const marker=()=>({addTo(target){target.layers?.push(this);return this;},bindTooltip(){return this;},on(){return this;},openTooltip(){this.opened=true;}});
+ globalThis.requestAnimationFrame=fn=>fn();
+ globalThis.window={L:{map:()=>map,tileLayer:()=>({addTo(){return this;}}),layerGroup:layer,circle:marker,circleMarker:marker},confirm:()=>true,history,addEventListener:(type,fn)=>{if(type==="popstate")popListener=fn;},removeEventListener:(type,fn)=>{if(type==="popstate"&&popListener===fn)popListener=null;}};globalThis.fetch=async q=>{url=q;return {ok:true,json:async()=>({stations:[...own,other],company:"RenEV",dataAsOf:"2025-10-26"})}};
  let cleanup;
  try{
   cleanup=openOperatorWorkspace(root,{read:()=>({appearance:"dark"}),save:(k,v)=>{writes.push([k,v]);return true;},companyName:"RenEV",exit:()=>{}});
   await new Promise(r=>setImmediate(r));assert.equal(url,"/api/operator-directory?company=RenEV");
   assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
   assert.ok(!root.all(n=>n.textContent.includes("Ather")).length);
-  for(const label of ["Active chargers","Today's revenue","Queue wait time","Utilization rate","Charging demand heatmap","Charger status & tariffs"])assert.ok(root.all(n=>n.textContent===label).length,label);
-  const toggle=root.all(n=>n.attrs["aria-label"]==="Dynamic pricing")[0];assert.ok(toggle.checked);toggle.checked=false;toggle.onchange();assert.equal(writes.at(-1)[1].homeSettings.dynamicPricing,false);
+  for(const label of ["Active chargers","Projected revenue","Queue wait time","Utilization rate","Charging demand heatmap","Charger status & tariffs"])assert.ok(root.all(n=>n.textContent===label).length,label);
+  const kpi=(label)=>root.all(n=>n.className==="op-kpi op-home-kpi"&&n.all(x=>x.textContent===label).length)[0].all(n=>n.tag==="strong")[0].textContent;
+  const toggle=root.all(n=>n.attrs["aria-label"]==="Dynamic pricing")[0];assert.ok(toggle.checked);const revenue=kpi("Projected revenue");toggle.checked=false;toggle.onchange();assert.equal(writes.at(-1)[1].homeSettings.dynamicPricing,false);assert.notEqual(kpi("Projected revenue"),revenue);
+  const boost=root.all(n=>n.attrs["aria-label"]==="Fast-charge boost")[0];const wait=kpi("Queue wait time");boost.checked=false;boost.onchange();assert.notEqual(kpi("Queue wait time"),wait);
+  const balance=root.all(n=>n.attrs["aria-label"]==="Grid load balancing")[0];const load=root.all(n=>n.className==="op-home-capacity")[0].all(n=>n.tag==="strong")[0].textContent;balance.checked=false;balance.onchange();assert.notEqual(root.all(n=>n.className==="op-home-capacity")[0].all(n=>n.tag==="strong")[0].textContent,load);
+  const maintenance=root.all(n=>n.attrs["aria-label"]==="Maintenance mode alerts")[0];maintenance.checked=true;maintenance.onchange();assert.ok(root.all(n=>n.textContent.includes("illustrative offline bays flagged")).length);
   const discount=root.all(n=>n.attrs["aria-label"]==="Off-peak discount percent")[0];discount.value="35";discount.oninput();discount.onchange();assert.equal(writes.at(-1)[1].homeSettings.discount,35);
+  const kpiSearch=root.all(n=>n.attrs["aria-label"]==="Search KPI station choices")[0],kpiSelect=root.all(n=>n.attrs["aria-label"]==="Filter KPI station scope")[0],directorySearch=root.all(n=>n.attrs["aria-label"]==="Search operator station directory")[0];
+  const allKpis=kpi("Active chargers");kpiSearch.value=own[0].name;kpiSearch.oninput();assert.ok(kpiSelect.children.some(n=>n.value===own[0].id));assert.equal(kpi("Active chargers"),allKpis);
+  assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
+  kpiSelect.value=own[0].id;kpiSelect.onchange();const oneKpi=kpi("Active chargers");assert.notEqual(oneKpi,allKpis);
+  assert.ok(root.all(n=>n.textContent==="2 matching directory records").length);
+  directorySearch.value=own[1].name;directorySearch.oninput();assert.equal(kpi("Active chargers"),oneKpi);
+  assert.ok(root.all(n=>n.textContent==="1 matching directory records").length);
+  root.all(n=>n.textContent==="Locate on map")[0].onclick();assert.ok(root.all(n=>n.className?.includes("op-home-map-card")&&n.revealed).length);assert.deepEqual(mapCalls.at(-1),[[own[1].lat,own[1].lon],13]);
+  directorySearch.value="";directorySearch.oninput();kpiSelect.value="";kpiSelect.onchange();assert.equal(kpi("Active chargers"),allKpis);
   assert.equal(root.dataset.appearance,"light");
   assert.equal(root.all(n=>n.attrs["aria-label"]==="Switch to dark mode"||n.attrs["aria-label"]==="Switch to bright mode").length,0);
   assert.equal(writes.at(-1)[0],operatorStateKey(companyIdentity("RenEV")));assert.equal(writes.at(-1)[1].appearance,"light");
@@ -88,7 +106,7 @@ test("workspace always uses bright mode, ignores an old dark preference, and kee
     await waitFor(()=>root.all(n=>n.textContent.includes(marker)).length>0);
     assert.equal(root.all(n=>n.textContent.includes("unable to load")).length,0,name);assert.equal(root.dataset.appearance,"light",name);
     assert.equal(root.all(n=>n.textContent.includes("Ather")).length,0,name);
-    assert.ok(root.all(n=>n.textContent==="← Profile").length);
+    assert.ok(root.all(n=>n.textContent==="← Back").length);
     history.back();
     await waitFor(()=>root.all(n=>n.className==="op-feature-card").length===4);assert.equal(overlay.scrollTop,350);assert.equal(root.dataset.appearance,"light");
   }
@@ -107,4 +125,14 @@ test("network home metrics are derived from fictional company booking data and s
  assert.ok(m.total>0&&m.online<=m.total&&m.queue>0&&m.revenue>0&&m.wait>0&&m.utilization<=100);
  assert.deepEqual(operatorHomeMetrics([]),{total:0,online:0,revenue:0,queue:0,wait:0,utilization:0,grid:0});
  assert.equal(operatorHomeSettings({discount:99}).discount,50);assert.equal(operatorHomeSettings({discount:-7}).discount,10);assert.equal(operatorHomeSettings({dynamicPricing:false}).dynamicPricing,false);
+});
+
+test("scenario assumptions affect projections but never mutate sample booking baselines",()=>{
+ const base={total:12,online:10,revenue:10000,queue:6,wait:10,utilization:50,grid:60};
+ const initial=operatorScenarioMetrics(base,{dynamicPricing:false,fastChargeBoost:false,gridLoadBalancing:false,maintenanceAlerts:false,discount:25});
+ assert.deepEqual(initial,{...base,maintenance:0});
+ const changed=operatorScenarioMetrics(base,{dynamicPricing:true,fastChargeBoost:true,gridLoadBalancing:true,maintenanceAlerts:true,discount:25});
+ assert.equal(changed.revenue,10125);assert.equal(changed.wait,8);assert.equal(changed.grid,56);assert.equal(changed.maintenance,2);assert.equal(changed.online,10);assert.equal(changed.utilization,50);assert.equal(base.revenue,10000);
+ assert.equal(operatorScenarioMetrics(base,{dynamicPricing:true,discount:50}).revenue,9450);
+ assert.equal(operatorScenarioMetrics(operatorHomeMetrics([]),{}).revenue,0);
 });

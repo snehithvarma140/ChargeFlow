@@ -40,7 +40,7 @@ export function walletPayBooking(booking,topups,bookings,now=Date.now()){
 // Serialize demo ledger writes in tabs that support Web Locks. Local writes
 // are otherwise synchronous, and never represent actual financial transactions.
 export async function withBookingLock(fn){
- if(globalThis.navigator?.locks?.request)return navigator.locks.request("evflow-local-demo-ledger",fn);
+ if(globalThis.navigator?.locks?.request)return navigator.locks.request("evflow-local-demo-ledger",async()=>fn());
  return fn();
 }
 function localBookings(ctx){const b=ctx.read(BOOKING_KEY,ctx.getBookings());return Array.isArray(b)?b:[];}
@@ -107,7 +107,7 @@ export function renderWallet(ctx,onChange){
  const amount=e("input");amount.type="number";amount.min="10";amount.max="5000";amount.step=".01";amount.required=true;amount.value="500";amount.inputMode="decimal";
  form.append(field("Add practice credits (₹)",amount));
  form.append(group(...[100,500,1000].map(n=>btn(money(n),()=>{amount.value=String(n);}))));
- const submit=e("button","Add practice credits","evflow-primary");submit.type="submit";form.append(group(submit));
+ const submit=e("button","Add practice credits","evflow-primary");submit.type="submit";form.append(e("p","Local demo credits only. No bank account linked or charged.","evflow-action-notice"),group(submit));
  form.onsubmit=async ev=>{ev.preventDefault();if(submit.disabled)return;submit.disabled=true;
   try{await withBookingLock(()=>{
    const next=walletTopup(ctx.read(WALLET_KEY,[]),localBookings(ctx),amount.valueAsNumber);
@@ -146,7 +146,7 @@ export function renderSwaps(ctx,onChange){
   const check=e("label",null,"evflow-swap-confirm");check.append(confirm,e("span","I understand this demo assumes a compatible vehicle and that real compatibility must be verified with its manufacturer/provider."));
   const cost=e("div",null,"evflow-swap-estimate");cost.append(e("span","Illustrative swap total (₹90 per demo pack; not a provider tariff)"),total);
   form.append(field("Battery provider",network),field("Battery count",pack),field("Preferred time",slot),cost,check);
-  const submit=e("button","Reserve demo swap","evflow-primary");submit.type="submit";form.append(group(submit));
+  const submit=e("button","Reserve demo swap","evflow-primary");submit.type="submit";form.append(e("p","Saved on this device only. No pack reserved, provider notified or payment made.","evflow-action-notice"),group(submit));
   form.onsubmit=async ev=>{ev.preventDefault();if(submit.disabled)return;submit.disabled=true;try{await withBookingLock(()=>{
    const next=demoSwapReservation(ctx.read(SWAP_KEY,[]),profile,network.value,Number(pack.value),Number(slot.value),confirm.checked);
    if(!ctx.save(SWAP_KEY,next))throw Error("Unable to save this demo swap.");
@@ -159,7 +159,7 @@ export function renderSwaps(ctx,onChange){
    const item=card(e("span",r.status.toUpperCase()+" · PRACTICE","evflow-tag"),e("strong",providers.find(p=>p.id===r.providerId)?.name||"Sample swap network"),e("p",fmt(r.scheduledAt)+" · "+r.packCount+" pack(s) · "+money(r.amount)+" estimated cost"));
    if(r.status==="reserved"){
     const update=async status=>{try{await withBookingLock(()=>{if(!ctx.save(SWAP_KEY,updateDemoSwap(ctx.read(SWAP_KEY,[]),r.id,status)))throw Error("Could not save sample status.");});ctx.toast(status==="completed"?"Sample swap completed. No battery or funds transferred.":"Demo swap cancelled.");onChange();}catch(err){ctx.toast(err.message);}};
-    item.append(group(btn("Complete swap simulation",()=>update("completed"),true),btn("Cancel demo swap",()=>update("cancelled"))));
+    item.append(e("p","These controls update only the local practice record.","evflow-action-notice"),group(btn("Complete swap simulation",()=>update("completed"),true),btn("Cancel demo swap",()=>update("cancelled"))));
    }else if(r.status==="completed")item.append(e("p","Sample session record only. No payment was collected."));
    history.append(item);
   }box.append(history);

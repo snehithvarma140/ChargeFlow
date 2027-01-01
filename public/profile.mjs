@@ -1,6 +1,6 @@
 import {renderAppointmentHistory,classifyVisit} from "./appointments.mjs";
 export {classifyVisit};
-import {renderVehicleVisual,vehicleHealthDemo} from "./vehicle-visual.mjs";
+import {vehicleHealthDemo} from "./vehicle-visual.mjs";
 import {planTypes,CHARGING_PLAN_KEY,calculateChargingPlan} from "./charging-plan.mjs";
 import {makeWalletButton,renderWallet,currentWallet,money as walletMoney} from "./booking-extras.mjs";
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
@@ -227,7 +227,7 @@ export function renderProfile(container,ctx){
   phone:typeof stored.phone==="string"?stored.phone.slice(0,20):"",
   registration:typeof stored.registration==="string"&&stored.registrationVehicleKey===registrationKey?stored.registration.slice(0,16):""
  };
- let cleanScene=()=>{};
+
  const page=el("article","evf-profile");container.append(page);
  const intro=el("section","evf-profile-intro");
  const introTop=el("div","evf-profile-top");
@@ -250,7 +250,7 @@ export function renderProfile(container,ctx){
  const validation=el("p","evop-status");validation.setAttribute("role","alert");form.append(validation);
  const save=el("button","evf-action evf-action-primary","Save profile");save.type="submit";
  const edit=el("button","evf-action","Change vehicle");edit.type="button";edit.onclick=()=>ctx.editVehicle?.();
- const actions=el("div","evf-form-actions");actions.append(save,edit);form.append(actions);
+ const actions=el("div","evf-form-actions");actions.append(save,edit);form.append(el("p","evf-scene-note","Saving updates this device only; it does not register or connect your vehicle."),actions);
  form.onsubmit=ev=>{
   ev.preventDefault();validation.textContent="";
   try{
@@ -274,10 +274,10 @@ export function renderProfile(container,ctx){
  renderChargingReceiptHistory(stats,ctx);
  page.append(stats);
  renderChargingPlanCTA(page,ctx,profile);
- cleanScene=renderVehicleVisual(page,profile,{mode:"profile"});
+ const showcase=el("section","evf-stat-section");showcase.append(el("h2",null,"Vehicle showcase"),el("p","evf-scene-note","See the interactive reference model and example components separately."));const openShowcase=el("button","evf-action","Open 3D vehicle showcase");openShowcase.type="button";openShowcase.onclick=()=>ctx.showFeature?.("showcase");showcase.append(openShowcase);page.append(showcase);
  const health=el("section","evf-health-section");
  const heading=el("div","evf-health-head");heading.append(el("div",null),el("span","evf-demo-tag","Simulated"));heading.firstChild.append(el("span","evf-kicker","SYSTEMS"),el("h2",null,"Vehicle condition"));
- health.append(heading,el("p","evf-health-summary","Example battery health: 94%. Not measured from your EV."));
+ health.append(heading,el("p","evf-health-summary","Separate component illustration: 94% example battery health (SOH), independent of the EV Care diagnostic scenario and your current charge."));
  const hs=el("div","evf-health-grid");
  for(const part of vehicleHealthDemo()){
   const card=el("div","evf-health-card");
@@ -292,5 +292,5 @@ export function renderProfile(container,ctx){
  const out=el("section","evf-signout");
  out.append(el("h2",null,"Switch to another EV"),el("p",null,"Sign out of this local profile to choose a friend’s or relative’s vehicle."));
  const button=el("button","evf-action evf-signout-button","Sign out");button.type="button";button.onclick=()=>ctx.signOut?.();out.append(button);page.append(out);
- return ()=>cleanScene();
+ return ()=>{};
 }

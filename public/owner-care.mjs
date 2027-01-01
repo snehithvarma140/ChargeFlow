@@ -49,7 +49,7 @@ export function makeParkingRecord({vehicle,label='',level='',note='',photo='',ph
  return {vehicle,label:place||'Parked vehicle',level:String(level).trim(),note:String(note).trim(),at,locationSource:pin?'gps':'manual',...(pin?{lat:coords.lat,lon:coords.lon,accuracy:typeof coords.accuracy==='number'&&Number.isFinite(coords.accuracy)&&coords.accuracy>=0?coords.accuracy:null,fixAt:Number.isFinite(coords.fixAt)?coords.fixAt:at}:{}),photo:safePhoto,photoAt:safePhoto&&Number.isFinite(photoAt)?photoAt:null};
 }
 
-export function accessoryOptions(type='car'){return [...ACCESSORIES.filter(a=>a.types.includes(type)),...EV_PARTS_REFERENCES.map(p=>({id:p.id,name:p.title+' · '+(p.type==='bike'?'Scooter / bike':'E-rickshaw'),detail:p.features[0],area:p.area,condition:p.features.slice(1).join(' '),reference:p}))];}
+export function accessoryOptions(type='car'){return [...ACCESSORIES.filter(a=>a.types.includes(type)),...EV_PARTS_REFERENCES.filter(p=>p.type===type).map(p=>({id:p.id,name:p.title+' · '+(p.type==='bike'?'Scooter / bike':'E-rickshaw'),detail:p.features[0],area:p.area,condition:p.features.slice(1).join(' '),reference:p}))];}
 // Stable illustrative samples, not manufacturer specifications or sensor readings.
 export function demoBattery(profile,records){
  const type=profile?.type||'car';
@@ -85,12 +85,12 @@ function accessoryPreview(a,vehicleType){
 }
 function batteryDashboard(d){
  const shell=card();shell.className+=' oc-health-dashboard';
- const top=el('div',null,'oc-health-head');top.append(el('h2','Battery Health'),el('span','Example values','evflow-tag'));shell.append(top);
+ const top=el('div',null,'oc-health-head');top.append(el('h2','Battery Health'),el('span','Separate diagnostic scenario','evflow-tag'));shell.append(top);
  const summary=el('div',null,'oc-health-summary'),ring=el('div',null,'oc-health-ring');ring.setAttribute('style','--oc-soh:'+d.soh+'%');ring.setAttribute('role','img');ring.setAttribute('aria-label','Example battery state of health '+d.soh+' percent');
  ring.append(el('strong',d.soh+'%'),el('small','Illustrative SOH'));
  function metric(label,value,extra){const item=el('div',null,'oc-health-metric');item.append(el('span',label),el('strong',value));if(extra)item.append(el('small',extra));return item;}
- const hero=el('div',null,'oc-health-primary');hero.append(metric('Current charge',d.charge+'%',d.manual?'Manual entry':null),metric('Estimated range',d.range+' km',null));summary.append(ring,hero);shell.append(summary);
- const rows=el('div',null,'oc-health-grid');rows.append(metric('Battery temperature',d.temp+'°C'),metric('Original capacity',d.capacity+' kWh'),metric('Current full-charge capacity',d.fullCapacity+' kWh'),metric('Charge cycles',String(d.cycles)),metric('Battery age',d.age+' years'),metric('Warranty remaining',d.warranty+' years'));shell.append(rows,note('Not live diagnostics, OEM specifications, warranty entitlement or a safety assessment.'));
+ const hero=el('div',null,'oc-health-primary');hero.append(metric('Current charge',d.charge+'%',d.manual?'Your manual entry':'Scenario example'),metric('Illustrative range',d.range+' km','Based on example full range'));summary.append(ring,hero);shell.append(summary);
+ const rows=el('div',null,'oc-health-grid');rows.append(metric('Battery temperature',d.temp+'°C'),metric('Original capacity',d.capacity+' kWh'),metric('Current full-charge capacity',d.fullCapacity+' kWh'),metric('Charge cycles',String(d.cycles)),metric('Battery age',d.age+' years'),metric('Warranty remaining',d.warranty+' years'));shell.append(rows,note('Independent battery diagnostic scenario. Range may differ from trip and workday scenarios; not live diagnostics, OEM specifications, warranty entitlement or a safety assessment.'));
  return shell;
 }
 export function renderOwnerCare(container,ctx,selection={}){
@@ -117,9 +117,9 @@ export function renderOwnerCare(container,ctx,selection={}){
  };
  const requestForm=(title,type,placeholder,extra=[])=>{
   const form=el('form',null,'oc-form');const area=el('textarea');area.placeholder=placeholder;area.maxLength=500;area.required=true;area.rows=3;
-  form.append(...extra,field('Details',area));const b=el('button','Save request draft','evflow-primary');b.type='submit';form.append(actions(b));
+  form.append(...extra,field('Details',area));const b=el('button','Save request draft','evflow-primary');b.type='submit';form.append(el('p','LOCAL ONLY · No provider is contacted or appointment confirmed.','oc-action-note'),actions(b));
   form.onsubmit=ev=>{ev.preventDefault();const detail=extra.map(x=>{const i=x.querySelector('input,select');const value=i?.selectedOptions?.[0]?.textContent??i?.value??'';return value.trim()?x.dataset.label+': '+value.trim():'';}).filter(Boolean).join(' · ');if(add(type,[detail,area.value.trim()].filter(Boolean).join(' · ')))render();};
-  return card(el('h3',title),note('Prepare a request to discuss with a qualified provider. This does not send anything.'),form);
+  return card(el('h3',title),note('Prepare a request to discuss with a qualified provider.'),form);
  };
  const renderRepair=()=>{
   const block=card(heading('Service & repair','Explore care options for '+vehicle+'. Choose your concern, then find a nearby source-listed workshop.'));
@@ -140,7 +140,7 @@ export function renderOwnerCare(container,ctx,selection={}){
    const jobs=safeArray(p.jobs).filter(j=>typeof j==='string'&&j.trim());
    if(jobs.length){const list=el('ul',null,'oc-service-jobs');for(const j of jobs)list.append(el('li',j));x.append(el('strong','Listed services'),list);}
    else x.append(note('Specific supported jobs are not published. Ask before visiting.'));
-   const a=actions(button('View / appointment',()=>ctx.openCare?.(p),true));
+   x.append(el('p','DIRECTORY ONLY · Current service, pricing and availability are unverified. Appointments are local drafts.','oc-action-note'));const a=actions(button('View / appointment',()=>ctx.openCare?.(p),true));
    if(p.sourceUrl&&/^https:\/\//i.test(p.sourceUrl)){const l=el('a','Original listing','evflow-secondary');l.href=p.sourceUrl;l.target='_blank';l.rel='noopener noreferrer';a.append(l);}x.append(a);return x;
   }
   const show=()=>{
@@ -179,7 +179,7 @@ export function renderOwnerCare(container,ctx,selection={}){
   form.append(field('Original usable capacity (kWh)',rated),field('Tested usable capacity (kWh)',measured));
   const calc=el('button','Estimate SOH','evflow-primary');calc.type='submit';
   const save=button('Save reported assessment',()=>{const value=result();if(value===null){ctx.toast('Enter valid capacity figures (tested ≤ original).');return;}if(add('Battery assessment','Estimated SOH '+value+'% from owner-entered tested capacity '+measured.value+' / '+rated.value+' kWh. Not a certified report.'))render();});
-  form.append(actions(calc,save),out);
+  form.append(el('p','LOCAL ONLY · Owner-entered assessment, not a certified diagnosis.','oc-action-note'),actions(calc,save),out);
   form.onsubmit=ev=>{ev.preventDefault();const p=result();out.replaceChildren();if(p===null){out.append(el('p','Enter valid positive comparable usable capacities. Tested capacity cannot exceed original in this simple estimate.'));return;}
    const meter=el('progress');meter.max=100;meter.value=p;meter.setAttribute('aria-label','Illustrative estimated state of health');out.append(el('strong',p+'%','oc-stat'),meter,note('Capacity ratio only; not a certified diagnostic finding. Test conditions and OEM methodology matter.'));};
   panel.append(card(el('h3','Record an existing battery test'),note('Use values from a technician-approved capacity test only. EVFlow is not connected to your BMS.'),form));
@@ -190,15 +190,15 @@ export function renderOwnerCare(container,ctx,selection={}){
   const opts=accessoryOptions(profile?.type||'car');
   const selector=sel(opts.map(a=>[a.id,a.name]));selector.value=opts[0]?.id||'';
   const preview=el('div',null,'oc-part-selection'),description=el('div',null,'oc-accessory-info');
-  const shell=card(heading('Parts & accessories','Explore vehicle components and accessories. Supplier references include scooters and e-rickshaws; these are not confirmed to fit your '+vehicle+'.'),accessoryReference(),field('Accessory to explore',selector),preview,description);
+  const shell=card(heading('Parts & accessories','Explore components and accessories for '+vehicle+'. Filtered by vehicle category; exact model fit requires confirmation.'),accessoryReference(),field('Accessory to explore',selector),preview,description);
   const shop=ref=>ctx.showFeature?.('explore',ref?{tab:'buy',buyKind:'parts',vehicle:ref.type,query:ref.title}:{tab:'buy',buyKind:'parts',vehicle:profile?.type||''});
-  const update=()=>{const a=opts.find(x=>x.id===selector.value);if(!a)return;preview.replaceChildren(accessoryPreview(a,profile?.type));description.replaceChildren(el('h3',a.name),el('p',a.detail),note(a.condition));if(a.reference){const ref=a.reference;description.append(el('span','Supplier reference · Compatibility unverified','evflow-tag'),note(Number.isFinite(ref.price)?money(ref.price)+' supplier listing snapshot (31 Dec 2026). Stock and pricing may change.':'Supplier pricing varies; confirm exact quote and minimum order.'));}description.append(actions(button('Explore spare parts',()=>shop(a.reference),true)));};
+  const update=()=>{const a=opts.find(x=>x.id===selector.value);if(!a)return;preview.replaceChildren(accessoryPreview(a,profile?.type));description.replaceChildren(el('h3',a.name),el('p',a.detail),note(a.condition));if(a.reference){const ref=a.reference;description.append(el('span','Supplier reference · Compatibility unverified','evflow-tag'),note(Number.isFinite(ref.price)?money(ref.price)+' supplier listing snapshot (31 Dec 2026). Stock and pricing may change.':'Supplier pricing varies; confirm exact quote and minimum order.'));}description.append(el('p','REFERENCE ONLY · Verify fit and current supplier price before ordering.','oc-action-note'),actions(button('Explore spare parts',()=>shop(a.reference),true)));};
   selector.onchange=update;update();panel.append(shell);
   const rec=card(heading('Recommended for '+vehicle,'Example suggestions for your vehicle category.'));
   const rows=el('div',null,'oc-recommendation-grid');
   for(const r of partRecommendations(profile?.type||'car')){
    const tile=el('section',null,'oc-recommendation'),meter=el('progress');meter.max=100;meter.value=r.sampleScore;meter.setAttribute('aria-label','Illustrative sample condition score '+r.sampleScore+'%');
-   tile.append(el('h3',r.title),el('p',r.detail),el('strong',r.sampleScore+'% example condition'),meter,actions(button('Browse spare parts',()=>shop(),true)));rows.append(tile);
+   tile.append(el('h3',r.title),el('p',r.detail),el('strong',r.sampleScore+'% example condition'),meter,el('p','Example only · Confirm exact model fit.','oc-action-note'),actions(button('Browse spare parts',()=>shop(),true)));rows.append(tile);
   }
   rec.append(rows,note('Not an actual condition diagnosis. Confirm exact model fit before replacing parts.'),actions(button('Shop spares & accessories',()=>shop(),true)));panel.append(rec);
  };
@@ -207,23 +207,15 @@ export function renderOwnerCare(container,ctx,selection={}){
   const kind=sel([['buyback','Buy-back assessment'],['exchange','Exchange / replacement'],['recycle','Authorised recycling'],['second-life','Second-life suitability assessment']]);
   panel.append(grid,requestForm('Prepare a battery lifecycle request','Battery lifecycle','Describe the battery and request. A provider must confirm eligibility and safe handling.',[field('Service needed',kind)]),note('Do not transport or handle a damaged battery yourself. Seek manufacturer/qualified assistance. No recycler partner or valuation is currently verified.'));history(['Battery lifecycle']);
  };
- const parkingCameraCard=(record)=>{
-  const camera=card(heading('Around your EV','See the parking-area reference you saved. Live video and security events require a compatible, authorised vehicle camera.'));
-  if(record?.vehicle===vehicle&&typeof record.photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(record.photo)){
-   const img=el('img');img.className='oc-parking-photo';img.src=record.photo;img.alt='Parking surroundings photo you added';camera.append(img,el('span','STILL REFERENCE · NOT LIVE','evflow-tag'),note('Added '+date(record.photoAt||record.at)+'. This image does not show what is happening now.'));
-  }
-  const stage=el('div',null,'oc-camera-offline');stage.append(el('span','▣','oc-camera-icon'),el('strong','Live view unavailable'),el('small','No authorised vehicle camera connected'));
-  const live=button('View live surroundings',()=>{},true);live.disabled=true;live.title='Requires an authorised compatible vehicle camera API';
-  const alerts=button('Enable theft / unusual activity alerts',()=>{});alerts.disabled=true;alerts.title='Requires authorised vehicle camera and event integration';
-  camera.append(stage,actions(live,alerts),note('Monitoring and alerts are inactive. EVFlow will require a supported vehicle/dashcam, the manufacturer’s or camera provider’s remote-view API, and your explicit access approval. No camera or background location is activated by this page.'));
-  return camera;
- };
  const renderParking=()=>{
-  const record=ctx.read(PARK,null),b=card(heading('Find my EV','When you park and leave your vehicle, mark its position now. Find the same safe parking point later.'));
+  const record=ctx.read(PARK,null),b=card(heading('Find my EV','Save your parking spot and find it again later.'));
   if(record&&record.vehicle===vehicle){
    const saved=el('div',null,'oc-park-saved');saved.append(el('span','PARKING SPOT SAVED · LAST KNOWN','evflow-tag'),el('h3',record.label||'Saved parking spot'),note([record.level&&'Level: '+record.level,record.note,'Marked '+date(record.at)].filter(Boolean).join(' · ')));
    if(validParkingPin(record.lat,record.lon)){const map=el('a','Open saved pin on map','evflow-secondary');map.href='https://www.openstreetmap.org/?mlat='+encodeURIComponent(record.lat)+'&mlon='+encodeURIComponent(record.lon)+'#map=19/'+encodeURIComponent(record.lat)+'/'+encodeURIComponent(record.lon);map.target='_blank';map.rel='noopener noreferrer';saved.append(note('GPS pin'+(typeof record.accuracy==='number'?' · approx. ±'+Math.round(record.accuracy)+' m':'')+' · last position recorded '+date(record.fixAt||record.at)+'. Not live.'),actions(map));}
    else saved.append(note('Manual parking location. No GPS coordinates stored.'));
+   if(typeof record.photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(record.photo)){
+    const img=el('img');img.className='oc-parking-photo';img.src=record.photo;img.alt='Saved parking-area reference photo';saved.append(img,note('Saved photo · '+date(record.photoAt||record.at)+' · Not live.'));
+   }
    saved.append(actions(button('I’m back · clear parking spot',()=>{if(ctx.save(PARK,null)){ctx.toast('Parking spot cleared.');render();}else ctx.toast('Could not clear saved spot.');})));b.append(saved);
   }
   const location=el('p','GPS is optional. By default no coordinates will be requested or stored.','oc-note');location.setAttribute('role','status');
@@ -237,7 +229,7 @@ export function renderOwnerCare(container,ctx,selection={}){
   const refresh=()=>{save.disabled=processing||locating;save.textContent=locating?'Marking parking location…':'Mark parked & leave';};
   useGPS.onchange=()=>{location.textContent=useGPS.checked?'GPS permission will be requested only when you mark this parking spot.':'GPS is optional. By default no coordinates will be requested or stored.';};
   file.onchange=async()=>{photo='';photoAt=null;const token=++photoSeq,f=file.files?.[0];processing=false;refresh();if(!f)return;if(f.size>8*1024*1024||!['image/jpeg','image/png','image/webp'].includes(f.type)){fileStatus.textContent='Please choose a JPEG, PNG or WebP up to 8 MB.';file.value='';return;}processing=true;refresh();const url=URL.createObjectURL(f);try{const img=new Image();img.src=url;await img.decode();if(token!==photoSeq)return;const size=Math.min(1,720/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.naturalWidth*size));c.height=Math.max(1,Math.round(img.naturalHeight*size));c.getContext('2d').drawImage(img,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.72);photoAt=Date.now();fileStatus.textContent='Reference photo ready; original metadata removed during re-encoding.';}catch{if(token===photoSeq)fileStatus.textContent='Unable to process this photo.';}finally{URL.revokeObjectURL(url);if(token===photoSeq){processing=false;refresh();}}};
-  form.append(field('Parking place / description (required without GPS)',label),field('Level / zone',level),field('Landmark',desc),consent,location,field('Parking-area reference photo',file),fileStatus,actions(save),note('Mark only while safely parked near the vehicle. Automatic detection of leaving the EV needs authorised vehicle/Bluetooth integration; this web app does not detect it.'));
+  form.append(field('Parking place / description (required without GPS)',label),field('Level / zone',level),field('Landmark',desc),consent,location,field('Parking-area reference photo',file),fileStatus,el('p','LOCAL ONLY · Save while safely parked. This marks a last-known location, not live tracking.','oc-action-note'),actions(save));
   form.onsubmit=ev=>{
    ev.preventDefault();if(processing||locating)return;
    const draft={vehicle,label:label.value,level:level.value,note:desc.value,photo,photoAt,gpsConsent:useGPS.checked};
@@ -246,17 +238,12 @@ export function renderOwnerCare(container,ctx,selection={}){
    if(!navigator.geolocation){location.textContent='GPS unavailable. Uncheck GPS and use a parking description.';return;}
    locating=true;refresh();location.textContent='Waiting for your one-time location permission…';
    navigator.geolocation.getCurrentPosition(pos=>{if(closed||!form.isConnected)return;const {latitude,longitude,accuracy}=pos.coords;if(!useGPS.checked){locating=false;refresh();location.textContent='GPS consent removed. Mark again without GPS.';return;}if(!validParkingPin(latitude,longitude)){locating=false;refresh();location.textContent='Invalid GPS location returned. Try again or save manually.';return;}finish({lat:latitude,lon:longitude,accuracy,fixAt:pos.timestamp});},()=>{if(closed||!form.isConnected)return;locating=false;refresh();location.textContent='Location unavailable or permission denied. Uncheck GPS and save a description, or try again.';},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
-  };b.append(form);panel.append(b,parkingCameraCard(record));
- };
- const renderSafety=()=>{
-  panel.append(card(heading('Vehicle safety & alerts','EVFlow cannot confirm whether your EV is locked, moving or protected. The selected vehicle is not connected.')));
-  const checks=[['Live location','Requires a verified vehicle connection and owner permission.'],['Lock status / remote lock','No manufacturer-authorised control connected.'],['Movement and towing alerts','Requires authorised real-time telemetry.'],['Theft / unusual activity / geofence alerts','Requires authorised vehicle security-event and location feeds. No monitoring or alert delivery is active.']];
-  const x=el('div',null,'oc-two');for(const [title,desc] of checks)x.append(card(el('span','NOT CONNECTED','evflow-tag'),el('h3',title),el('p',desc)));panel.append(x,card(el('h3','Use your vehicle’s authorised app or emergency contact'),note('Use official manufacturer services for actual lock/location and security features. In suspected theft or danger, contact local authorities. EVFlow does not dispatch help.'),actions(button('Ask assistance',()=>ctx.showFeature?.('assistance')))));
+  };b.append(form);panel.append(b);
  };
  const render=()=>{
   tabs.replaceChildren();panel.replaceChildren();
   for(const [id,label,icon] of TYPES){const t=el('button',null,'oc-tab');t.type='button';t.append(el('span',icon),el('span',label));t.setAttribute('aria-pressed',String(active===id));t.onclick=()=>navigate(id);tabs.append(t);}
-  ({repair:renderRepair,battery:()=>{renderBattery();renderCycle();},parts:renderParts,parking:()=>{renderParking();renderSafety();}})[active]();
+  ({repair:renderRepair,battery:()=>{renderBattery();renderCycle();},parts:renderParts,parking:renderParking})[active]();
  };render();
  return ()=>{closed=true;};
 }

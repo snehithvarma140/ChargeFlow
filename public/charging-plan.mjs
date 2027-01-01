@@ -281,10 +281,11 @@ export function compatibleWorkdayListings(stations,origin,area,profile){
 }
 function renderWorkdayTimeline(target,plan,input,sample=false,manualBattery=false,onEdit){
  target.replaceChildren();
- const header=node("div",null,"evwd-hero-head"),heading=node("div");heading.append(node("p",sample?"EXAMPLE PLAN":"YOUR DAILY ESTIMATE","evflow-kicker"),node("h2","My Workday Plan"),node("p",input.workArea+" · "+(input.preference[0].toUpperCase()+input.preference.slice(1))+" charging preference"));
+ const header=node("div",null,"evwd-hero-head"),heading=node("div");heading.append(node("p",sample?"WORKDAY EXAMPLE":"YOUR DAILY ESTIMATE","evflow-kicker"),node("h2","My Workday Plan"),node("p",input.workArea+" · "+(input.preference[0].toUpperCase()+input.preference.slice(1))+" charging preference"));
  header.append(heading,node("span",sample?"Illustrative":"Estimate","evflow-tag"));
- const stats=node("div",null,"evwd-stats");stats.append(metric("Working hours",formatWorkTime(plan.workStart)+" – "+formatWorkTime(plan.workEnd)),metric("Starting battery",number(plan.startingBattery)+"%",manualBattery?"Manual profile value":"Planner input"),metric("Estimated distance",number(plan.estimatedKm)+" km","Includes return"),metric("Charging stops",String(plan.chargeCount),"Unconfirmed opportunities"));
+ const stats=node("div",null,"evwd-stats");stats.append(metric("Working hours",formatWorkTime(plan.workStart)+" – "+formatWorkTime(plan.workEnd)),metric("Starting battery",number(plan.startingBattery)+"%",manualBattery?"Manual profile value":sample?"Separate workday scenario":"Planner input"),metric("Estimated distance",number(plan.estimatedKm)+" km","Includes return"),metric("Charging stops",String(plan.chargeCount),"Unconfirmed opportunities"));
  target.append(header,stats);
+ if(sample)target.append(node("p","This workday uses its own time, distance and energy assumptions; it is separate from trip and battery-health examples.","evwd-note"));
  if(onEdit){const edit=button("Edit workday details ↓",onEdit);edit.className="evflow-secondary evwd-edit";target.append(edit);}
  const events=node("div",null,"evwd-timeline");
  for(const event of plan.events){

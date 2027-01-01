@@ -41,5 +41,9 @@
 .facility-confirmation h2{font-size:25px}.facility-confirmation .evflow-actions{justify-content:center;margin-top:12px}
 .facility-credits{font-size:11px;color:var(--view-muted);line-height:1.6;margin-top:20px}
 .facility-credits a{display:inline-block;margin-right:10px;color:var(--view-accent)}
+.evflow-action-notice{border:1px solid #b48a4680;border-left:4px solid #a26b20;border-radius:10px;background:#bf8b2f15;color:inherit!important;font-size:12px!important;font-weight:650;line-height:1.5;padding:11px 13px;margin:10px 0!important}
+.facility-visit-state{display:inline-flex;align-items:center;width:max-content;max-width:100%;padding:6px 10px;border-radius:999px;background:#299d5222;color:var(--view-accent);border:1px solid #299d5266;font-size:10px;font-weight:800;letter-spacing:.5px}
+.facility-visit-state.cancelled{background:#d66a2c18;border-color:#d66a2c80;color:inherit}
+.facility-visit-feedback{border-radius:10px;border:1px solid var(--view-border);border-left:4px solid var(--view-accent);background:var(--view-card);padding:12px 14px;color:inherit!important;font-weight:700}
 @media(max-width:740px){.facility-hub{flex-direction:column;align-items:flex-start;padding:18px}.facility-grid{grid-template-columns:1fr;gap:14px}.facility-card-body{padding:15px}.facility-form-grid{grid-template-columns:1fr;gap:0}.facility-checkout{padding:17px}.facility-price strong{font-size:20px}}
 @media(prefers-reduced-motion:reduce){.facility-photo img{transition:none}.facility-card:hover .facility-photo img{transform:none}}

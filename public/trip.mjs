@@ -139,11 +139,11 @@ export function renderTrip(container,ctx) {
  destination.onchange=()=>{const custom=destination.value==="custom";coords.hidden=!custom;latitude.required=longitude.required=custom;latitude.disabled=longitude.disabled=!custom;};
  destination.onchange();
  const demo=el("div",null,"trip-battery");
- const demoTop=el("div",null,"trip-battery-top");const demoName=el("div");demoName.append(el("small","VEHICLE EXAMPLE"),el("strong",defaults.name));demoTop.append(demoName,el("b",defaults.chargePercent+"%","trip-battery-percent"));demo.append(demoTop);
+ const demoTop=el("div",null,"trip-battery-top");const demoName=el("div");demoName.append(el("small","TRIP PLANNING SCENARIO"),el("strong",defaults.name));demoTop.append(demoName,el("b",defaults.chargePercent+"%","trip-battery-percent"));demo.append(demoTop);
  const battery=el("div",null,"trip-battery-track");const fill=el("span");fill.style.width=defaults.chargePercent+"%";battery.append(fill);demo.append(battery);
  const demoStats=el("div",null,"trip-battery-stats");
  demoStats.append(stat("Remaining range",km(defaults.currentRange)),stat("Range after charge",km(defaults.chargedRange)),stat("Connector",defaults.connector));demo.append(demoStats);
- demo.append(el("p","Example charge and range at 80%. Not live readings or OEM specifications.","trip-small"));
+ demo.append(el("p","Separate trip example at "+defaults.chargePercent+"% charge. These planning ranges are not the profile battery reading, live diagnostics or OEM specifications.","trip-small"));
  form.append(demo);
  const detour=selectField(form,"Detour range (optional)","detourRangeKm",[1,3,5,8,10,15,20].map(n=>[String(n),n+" km"+(n===DEFAULT_DETOUR_KM?" (default)":"")]),String(values.detourRangeKm??DEFAULT_DETOUR_KM));
  form.append(el("p","Maximum straight-line distance from your route to a charging station. Actual driving distance may be longer.","trip-small"));

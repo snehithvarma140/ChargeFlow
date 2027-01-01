@@ -69,8 +69,13 @@ test('sample render shows image, example occupancy and reservation arrival',()=>
   const cancel=nodes.find(n=>n.textContent==='Cancel reservation');cancel.onclick();
   assert.equal(ctx.state.operatorFacilityRequests.find(r=>r.id==='sample-booking-101').status,'cancelled-demo');
   assert.equal(ctx.state.operatorFacilityRequests.length,9);
+  assert.equal(ctx.state.operatorFacilityRequests[0].id,'sample-booking-101');
   const nextRoot=new Elem('root');renderOperatorBusiness(nextRoot,ctx,'facilities');
   assert.ok(flatten(nextRoot).some(n=>n.textContent==='Today · 2 booked / 10 available rooms'));
+  const cancelled=flatten(nextRoot).find(n=>n.className==='opbiz-record'&&flatten(n).some(x=>x.textContent.includes('Booking 101')));
+  assert.ok(flatten(cancelled).some(n=>n.textContent==='CANCELLED'));
+  assert.ok(flatten(cancelled).some(n=>n.textContent.includes('3 rooms released')));
+  assert.ok(!flatten(cancelled).some(n=>n.textContent==='Cancel reservation'));
  } finally {globalThis.document=prior;}
 });
 

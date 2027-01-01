@@ -19,7 +19,15 @@ export function demoFacilityTimes(date,now=Date.now()){
 export function makeFacilityVisit({facilityId,date,time,quantity},now=Date.now(),id=globalThis.crypto.randomUUID()){
  const o=FACILITY_OPTIONS.find(f=>f.id===facilityId),at=Date.parse(date+"T"+time+":00+05:30");
  if(!o||!demoFacilityTimes(date,now).includes(time)||!Number.isInteger(quantity)||quantity<1||quantity>8)throw Error("Choose a sample time and valid quantity.");
- return {id,name:FACILITY_HUB.name,stationId:FACILITY_HUB.id,facility:o.name,facilityId:o.id,at,guests:quantity,quantity,unit:o.unit,total:o.price*(o.unit==="room"?Math.ceil(quantity/2):quantity),demo:true};
+ return {id,name:FACILITY_HUB.name,stationId:FACILITY_HUB.id,facility:o.name,facilityId:o.id,at,guests:quantity,quantity,unit:o.unit,total:o.price*(o.unit==="room"?Math.ceil(quantity/2):quantity),status:"requested",demo:true};
+}
+// Keep a cancellation record, including legacy local requests without a status.
+// Never imply that a venue has received, confirmed or cancelled a reservation.
+export function cancelFacilityVisit(records,id,now=Date.now()){
+ const rows=Array.isArray(records)?records:[];
+ const visit=rows.find(v=>v?.id===id);
+ if(!visit||visit.status==="cancelled"||!Number.isFinite(now))throw Error("This local request is no longer active.");
+ return rows.map(v=>v===visit?{...v,status:"cancelled",cancelledAt:now}:v);
 }
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node};
 const action=(text,fn,main=false)=>{const b=el("button",text,main?"evflow-primary":"evflow-secondary");b.type="button";b.onclick=fn;return b};
@@ -57,9 +65,9 @@ export function renderFacilityShowcase(container,ctx,selection={}){
    total.textContent=money(option.price*(option.unit==="room"?Math.ceil(n/2):n));
   }
   date.addEventListener("change",updateTimes);quantity.addEventListener("input",updateTotal);updateTimes();updateTotal();
-  fields.append(field("Visit date",date),field(option.stock,time),field(option.reservation,quantity));
-  const totalText=el("div");totalText.append(el("span","Illustrative total"),total);summary.append(totalText,el("p","No payment required · no real booking"));
-  const submit=el("button","Save booking request","evflow-primary");submit.type="submit";form.append(fields,summary,actions(submit));booking.append(form);
+  fields.append(field("Visit date",date),field("Example "+option.stock.toLowerCase(),time),field(option.reservation,quantity));
+  const totalText=el("div");totalText.append(el("span","Sample total · unverified"),total);summary.append(totalText,el("p","Not a venue quote or verified availability."));
+  const submit=el("button","Save demo booking request","evflow-primary");submit.type="submit";form.append(fields,summary,el("p","Saved on this device only. No reservation sent and no payment made.","evflow-action-notice"),actions(submit));booking.append(form);
   form.onsubmit=ev=>{ev.preventDefault();try{
    if(current!==option)return;
    const r=makeFacilityVisit({facilityId:option.id,date:date.value,time:time.value,quantity:quantity.valueAsNumber});
@@ -74,7 +82,7 @@ export function renderFacilityShowcase(container,ctx,selection={}){
   photo.append(image,el("span",o.category,"facility-category"),el("span","Illustrative photo","facility-photo-label"));
   const content=el("div",null,"facility-card-body"),tag=el("span",o.tag,"facility-verification"),caption=el("div",null,"facility-card-caption");
   const title=el("div");title.append(el("h2",o.name),el("p",o.detail));caption.append(title);
-  const cost=el("div",null,"facility-price");cost.append(el("strong",money(o.price)),el("small",o.price===0?"Free":"/ "+o.unit));caption.append(cost);
+  const cost=el("div",null,"facility-price");cost.append(el("strong",money(o.price)),el("small",o.price===0?"Sample price":"Sample / "+o.unit));caption.append(cost);
   const book=action("Choose "+({restaurant:"table",hotel:"room",market:"pickup",lounge:"visit"}[o.id]),()=>showBooking(o),true);book.dataset.facility=o.id;book.setAttribute("aria-pressed","false");content.append(tag,caption,el("p",o.length,"facility-duration"),actions(book));card.append(photo,content);grid.append(card);
  }
  root.append(grid,booking);
