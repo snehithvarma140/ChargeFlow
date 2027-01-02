@@ -7,6 +7,7 @@ import { DAY_NAMES, istDateKey, addDays, dailyHours, timeLabel, openingState, ap
 import { nextSlots, reserveSlot, SLOT_MS } from "./booking.mjs";
 import {priceForPort,bookingState} from "./flow-tools.mjs";
 import {createStationActivityIndicator,refreshVisibleStationActivity} from "./station-activity.mjs";
+import {createFlowScoreCard} from "./flow-score.mjs";
 import {EMPTY_STATION_FILTER,stationFilterOptions,stationMatchesFilters} from "./station-filters.mjs";
 import {VEHICLE_PLUG_KEY,PLUG_LABELS,vehiclePlugProfile,storeVehiclePlug,stationPlugCode,matchesVehicleStation,examplePower} from "./vehicle-plugs.mjs";
 const $=id=>document.getElementById(id);
@@ -442,7 +443,7 @@ function renderDetails(){
  else if(s.source)box.append(e("p",s.source,"muted"));
  if(s.independent)box.append(e("span","Independent operator listing · confirm access and status","care-detail-badge"));
  if(s.phone&&/^\+?[0-9]{7,15}$/.test(s.phone)){const call=e("a","Call station","btn clear wide care-link");call.href="tel:"+s.phone;box.append(call);}
- const location=e("p",s.distanceKm.toFixed(1)+" km from your location (straight-line)","detail-distance");box.append(location,createStationActivityIndicator(s.id));box.append(pointRouteControls(s,"Route to station ↗"));
+ const location=e("p",s.distanceKm.toFixed(1)+" km from your location (straight-line)","detail-distance");box.append(createFlowScoreCard(s,spec,stationFilters.connector,origin));box.append(location,createStationActivityIndicator(s.id));box.append(pointRouteControls(s,"Route to station ↗"));
  const match=e("section",null,"care-detail-note");
  match.append(e("strong","Your EV charging plugs"),e("p",plugText(spec)||"Vehicle charging plug not confirmed","muted"),e("p",spec.basis+" · "+(spec.note?spec.note+" ":"")+"Only matching listed plugs shown. Confirm actual connector, voltage, access and equipment with the operator.","muted"));
  if(spec.source){const link=e("a","Vehicle connector reference ↗","muted");link.href=spec.source;link.target="_blank";link.rel="noopener noreferrer";match.append(link);}
